@@ -211,6 +211,9 @@ Examples:
   across it, with coins, floating platforms and steps up to a lookout
   (`moveprofile 3`, started by `games/platformer/mapscripts/pathlevel.lua`
   for any map whose `-art.cfg` sets `mappath`).
+* `examples/path_graph.py` joins squares by such paths: in a square the
+  player walks freely and leaves by the path it chooses (`movenode` and
+  `moveedge`, in the map's `mapgraph`).
 * `examples/sculpt_to_mesh.py` turns ground shaped in the editor into a
   smooth mesh (see above).
 * `bench_terrain.sh` builds the three and prints the frame rate of each at
