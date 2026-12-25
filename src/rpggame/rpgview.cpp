@@ -7,7 +7,9 @@
 // These profiles let a game package pick something else without new code:
 // a camera that follows the player from a fixed angle (side, top-down,
 // isometric, chase) and movement that goes where the keys point on screen,
-// optionally locked to a vertical plane for side-scrolling platformers.
+// optionally locked to a vertical plane for side-scrolling platformers, or
+// to a strip along a curved path, seen from the side, for platformers and
+// brawlers in the manner of Klonoa or Golden Axe.
 //
 // Everything is plain variables, so packages, map scripts and the console
 // can change them at any time; config/rpg/profiles.cfg has ready presets.
@@ -35,8 +37,12 @@ namespace view
 	//   0: free; the mouse turns the player and keys move relative to the view
 	//   1: screen; keys move relative to the follow camera and the player turns to face where it goes
 	//   2: plane; like 1, but only left and right, locked to the vertical plane facing the camera
-	// 1 and 2 need the follow camera; with the engine camera they behave as 0.
-	VARF(moveprofile, 0, 0, 2, resetstate());
+	//   3: path; left and right go along the path (movepath), up and down
+	//      across it, within movepathwidth; the camera looks at the path
+	//      from the side where the player is, turning as it curves
+	// 1 to 3 need the follow camera; with the engine camera they behave as 0.
+	VARF(moveprofile, 0, 0, 3, resetstate());
+	FVAR(movepathwidth, 0, 32, 4096);  // for 3: how wide the strip along the path is
 	VAR(airjumps, 0, 0, 100);          // extra jumps allowed before landing again
 
 	// What the player uses (the "hover" reference, see worlduse)
@@ -52,15 +58,106 @@ namespace view
 	static vec camfocus(0, 0, 0);
 	static int jumpsused = 0;
 
+	// The path of moveprofile 3: points on the ground (x, y) and how far
+	// along it each one is. Where the player is on it is kept from frame to
+	// frame, so that a path passing near itself doesn't make it jump.
+	static vector<vec2> path;
+	static vector<float> pathlen;
+	static float pathat = -1, pathcamyaw = 0;
+	static bool pathcamset = false;
+
 	static void resetstate()
 	{
-		planeset = camset = false;
+		planeset = camset = pathcamset = false;
+		pathat = -1;
 		jumpsused = 0;
 	}
 
+	// on respawning or teleporting: the path stays
 	void reset()
 	{
 		resetstate();
+	}
+
+	// on a new map: its script sets a path again if it wants one
+	void newmap()
+	{
+		resetstate();
+		path.setsize(0);
+		pathlen.setsize(0);
+	}
+
+	// movepath "x1 y1 x2 y2 ...": the path for moveprofile 3, through these
+	// points on the ground; "" clears it
+	ICOMMAND(movepath, "s", (const char *points),
+	{
+		path.setsize(0);
+		pathlen.setsize(0);
+		vector<char *> list;
+		explodelist(points, list);
+		for(int i = 0; i + 1 < list.length(); i += 2)
+		{
+			vec2 p(parsefloat(list[i]), parsefloat(list[i+1]));
+			if(path.length() && path.last().dist(p) < 1e-3f) continue;
+			pathlen.add(path.length() ? pathlen.last() + path.last().dist(p) : 0);
+			path.add(p);
+		}
+		list.deletearrays();
+		resetstate();
+	});
+
+	// movepathlength: how long the path is
+	ICOMMAND(movepathlength, "", (), floatret(pathlen.length() ? pathlen.last() : 0));
+
+	// movepathat: how far along the path the player is
+	ICOMMAND(movepathat, "", (), floatret(max(pathat, 0.0f)));
+
+	// the point at a distance along the path
+	static vec2 pathpoint(float at)
+	{
+		if(path.empty()) return vec2(0, 0);
+		if(at <= 0) return path[0];
+		loopi(path.length() - 1) if(at <= pathlen[i+1])
+		{
+			float seg = pathlen[i+1] - pathlen[i];
+			return vec2(path[i]).lerp(path[i+1], seg > 0 ? (at - pathlen[i]) / seg : 0);
+		}
+		return path.last();
+	}
+
+	// which way the path goes there, smoothed over its corners
+	static vec2 pathdir(float at)
+	{
+		vec2 dir = vec2(pathpoint(at + 24)).sub(pathpoint(at - 24));
+		if(dir.iszero() && path.length() > 1) dir = vec2(path.last()).sub(path[0]);
+		return dir.iszero() ? vec2(1, 0) : dir.normalize();
+	}
+
+	// how far along the path the point nearest to p is: near where the player
+	// was if it can (within 64 units), otherwise anywhere
+	static float pathproject(const vec2 &p, float near)
+	{
+		float best = -1, bestdist = 1e16f;
+		loopk(2)
+		{
+			loopi(path.length() - 1)
+			{
+				if(!k && near >= 0 && (pathlen[i+1] < near - 64 || pathlen[i] > near + 64)) continue;
+				vec2 a = path[i], ab = vec2(path[i+1]).sub(a);
+				float len2 = ab.squaredlen(),
+				      t = len2 > 0 ? clamp(vec2(p).sub(a).dot(ab) / len2, 0.0f, 1.0f) : 0;
+				float d = vec2(a).add(vec2(ab).mul(t)).dist(p);
+				if(d < bestdist) { bestdist = d; best = pathlen[i] + t * (pathlen[i+1] - pathlen[i]); }
+			}
+			if(best >= 0 && (near < 0 || bestdist <= movepathwidth)) break;
+			if(near < 0) break;
+		}
+		return max(best, 0.0f);
+	}
+
+	static bool onpath()
+	{
+		return path.length() >= 2;
 	}
 
 	void defaults()
@@ -88,7 +185,9 @@ namespace view
 
 	static int effectivemove()
 	{
-		return camprofile == 1 ? moveprofile : 0;
+		if(camprofile != 1) return 0;
+		if(moveprofile == 3 && !onpath()) return 1; // no path yet: move as on screen
+		return moveprofile;
 	}
 
 	static vec planenormal()
@@ -115,7 +214,25 @@ namespace view
 		rpgent *d = game::player1;
 		if(!active() || camprofile != 1 || !d) return false;
 
+		float yawnow = camyaw;
 		vec target = vec(d->o).add(vec(0, 0, camheight));
+		if(effectivemove() == 3)
+		{
+			// from the side of the path, looking across it at its middle
+			if(pathat < 0) pathat = pathproject(vec2(d->o), -1);
+			vec2 t = pathdir(pathat), mid = pathpoint(pathat);
+			float want = atan2f(-t.y, -t.x) / RAD; // the yaw that looks along (t.y, -t.x)
+			if(!pathcamset || camsmooth <= 0) { pathcamyaw = want; pathcamset = true; }
+			else
+			{
+				float diff = want - pathcamyaw;
+				while(diff > 180) diff -= 360;
+				while(diff < -180) diff += 360;
+				pathcamyaw += diff * (1 - expf(-float(curtime) / (camsmooth * 3)));
+			}
+			yawnow = pathcamyaw;
+			target = vec(mid.x, mid.y, d->o.z + camheight);
+		}
 		if(!camset || camsmooth <= 0 || camfocus.dist(target) > max(camdist * 4, 256.0f))
 		{
 			camfocus = target;
@@ -127,7 +244,7 @@ namespace view
 			camfocus.add(vec(target).sub(camfocus).mul(t));
 		}
 
-		vec dir(camyaw * RAD, campitch * RAD);
+		vec dir(yawnow * RAD, campitch * RAD);
 		float dist = camdist;
 		if(camcollide && dist > 0)
 		{
@@ -155,7 +272,7 @@ namespace view
 		tempcamera.reset();
 		tempcamera.type = ENT_CAMERA;
 		tempcamera.o = vec(camfocus).sub(vec(dir).mul(dist));
-		tempcamera.yaw = camyaw;
+		tempcamera.yaw = yawnow;
 		tempcamera.pitch = campitch;
 		tempcamera.roll = 0;
 
@@ -191,6 +308,14 @@ namespace view
 		    side = int(d->k_right) - int(d->k_left);
 
 		vec forward(camyaw * RAD, 0.0f), right(-forward.y, forward.x, 0); // what strafing right does at this yaw
+		if(profile == 3)
+		{
+			// right goes along the path, up away from the camera, across it
+			if(pathat < 0) pathat = pathproject(vec2(d->o), -1);
+			vec2 t = pathdir(pathat);
+			right = vec(t.x, t.y, 0);
+			forward = vec(t.y, -t.x, 0);
+		}
 		vec want = vec(forward).mul(fwd).add(vec(right).mul(side));
 
 		if(want.iszero())
@@ -277,10 +402,38 @@ namespace view
 	// need not name it again
 	ICOMMAND(hovermarked, "", (), intret(marked ? 1 : 0));
 
+	// Keep the player within the strip along the path, and on it between its ends.
+	static void keeponpath(rpgent *d)
+	{
+		pathat = pathproject(vec2(d->o), pathat);
+		vec2 mid = pathpoint(pathat), t = pathdir(pathat), n(-t.y, t.x);
+		vec2 off = vec2(d->o).sub(mid);
+		float across = off.dot(n), along = off.dot(t), half = movepathwidth / 2;
+		vec push(0, 0, 0);
+		if(fabs(across) > half) push.add(vec(n.x, n.y, 0).mul((fabs(across) - half) * (across > 0 ? -1 : 1)));
+		// past either end: only the part beyond it
+		if((pathat <= 0 && along < 0) || (pathat >= pathlen.last() && along > 0)) push.add(vec(t.x, t.y, 0).mul(-along));
+		if(push.iszero()) return;
+
+		vec o = d->o, newpos = d->newpos;
+		d->o.add(push);
+		d->newpos.add(push);
+		if(collide(d))
+		{
+			d->o = o;
+			d->newpos = newpos;
+		}
+		vec dir = vec(push).normalize();
+		float out = -dir.dot(d->vel);
+		if(out > 0) d->vel.add(vec(dir).mul(out));
+	}
+
 	// Keep the player on the plane after it moved.
 	void postmove(rpgent *d)
 	{
-		if(d != game::player1 || !active() || effectivemove() != 2) return;
+		if(d != game::player1 || !active()) return;
+		if(effectivemove() == 3) { keeponpath(d); return; }
+		if(effectivemove() != 2) return;
 
 		vec n = planenormal();
 		if(!planeset)

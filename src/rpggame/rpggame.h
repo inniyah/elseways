@@ -363,6 +363,7 @@ namespace view
 {
 	extern int camprofile;
 	extern void reset();
+	extern void newmap();
 	extern void defaults();
 	extern bool mousemove(int &dx, int &dy, float &cursens);
 	extern bool recomputecamera(physent *&camera1, physent &tempcamera, bool &detachedcamera);

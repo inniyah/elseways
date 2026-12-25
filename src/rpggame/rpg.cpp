@@ -631,7 +631,7 @@ namespace game
 		entities::genentlist();
 		ai::clearwaypoints();
 		camera::cleanup(false);
-		view::reset();
+		view::newmap();
 		firstupdate = true;
 		if(!name)
 			return;
