@@ -399,11 +399,25 @@ namespace view
 		return 0;
 	}
 
+	static bool followyawset = false;
+	static float followyaw = 0;
+
+	// which way the follow camera looks, if it is the one in use: the
+	// minimap turns with it rather than with the player, who turns about
+	// whenever it goes the other way along a path
+	bool camerayaw(float &yaw)
+	{
+		if(!followyawset) return false;
+		yaw = followyaw;
+		return true;
+	}
+
 	bool recomputecamera(physent *&camera1, physent &tempcamera, bool &detachedcamera)
 	{
 		rpgent *d = game::player1;
 		viewcut = modelcut = 0;
 		viewfov = 0;
+		followyawset = false;
 		if(!active() || camprofile != 1 || !d) return false;
 		viewfov = camfov; // narrow, from far away, flattens the view like a long lens
 
@@ -562,6 +576,8 @@ namespace view
 		tempcamera.type = ENT_CAMERA;
 		tempcamera.o = vec(camfocus).sub(vec(dir).mul(dist));
 		tempcamera.yaw = yawnow;
+		followyaw = yawnow;
+		followyawset = true;
 		tempcamera.pitch = liftnow > 0.05f ? pitchnow - liftnow : pitchnow;
 		tempcamera.roll = 0;
 

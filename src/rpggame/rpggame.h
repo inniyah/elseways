@@ -367,6 +367,7 @@ namespace view
 	extern void defaults();
 	extern bool mousemove(int &dx, int &dy, float &cursens);
 	extern bool recomputecamera(physent *&camera1, physent &tempcamera, bool &detachedcamera);
+	extern bool camerayaw(float &yaw);
 	extern void premove(rpgent *d);
 	extern void postmove(rpgent *d);
 	extern bool usenearby();

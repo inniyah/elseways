@@ -50,7 +50,7 @@ namespace game
 
 	VARP(minimapmaxdist, 128, 1536, 16384);
 	FVARP(minimapfrac, .1, .5, 1);
-	VARP(minimapup, 0, 1, 1);
+	VARP(minimapup, 0, 1, 1); // 1: turned the way the view looks (the follow camera's, or the player's)
 	VARP(minimap, 0, 1, 1);
 
 	void drawminimap(rpgent *d, float x, float y, float dx, float dy)
@@ -61,7 +61,9 @@ namespace game
 
 		pushhudmatrix();
 		hudmatrix.translate(x + dx / 2, y + dy / 2, 0);
-		if(minimapup) hudmatrix.rotate((d->yaw + 180) * RAD, vec(0, 0, -1));
+		float upyaw = d->yaw;
+		if(d == game::player1) view::camerayaw(upyaw);
+		if(minimapup) hudmatrix.rotate((upyaw + 180) * RAD, vec(0, 0, -1));
 		flushhudmatrix();
 
 		if(curmap->flags & mapinfo::F_NOMINIMAP)
