@@ -310,6 +310,8 @@ extern float viewcut; // the main view shows nothing nearer than this, measured 
                       // sets it, 0 for none
 extern float viewcutnear; // the nearest the cut comes to the camera along its view, in the frame drawn
 extern float modelcut; // nor small map models (trees, rocks) whose middle is nearer than this, level
+extern bool modelcutover; // nor those that reach over modelcutpos, as a tree's crown
+extern vec modelcutpos;
 extern float raymodelmin; // rays (raycube with RAY_POLY) go through map models smaller than this
 extern float viewfov; // the game's field of view in place of the player's, 0 for none
 extern vec worldpos, camdir, camright, camup;

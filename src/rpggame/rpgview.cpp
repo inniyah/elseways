@@ -416,6 +416,7 @@ namespace view
 	{
 		rpgent *d = game::player1;
 		viewcut = modelcut = 0;
+		modelcutover = false;
 		viewfov = 0;
 		followyawset = false;
 		if(!active() || camprofile != 1 || !d) return false;
@@ -522,8 +523,18 @@ namespace view
 			vec2 ahead(dir.x, dir.y);
 			if(!ahead.iszero()) ahead.normalize();
 			stripcut = max(vec2(mid).sub(vec2(cam)).dot(ahead) - keep - camcutmargin, 0.0f);
-			// trees and rocks in front of it are never drawn
+			// trees and rocks in front of it are never drawn, nor, in a square
+			// (where the camera is high, and the player anywhere in it), those
+			// clearly nearer to the camera than the player
 			modelcut = stripcut;
+			if(nodes.inrange(curnode))
+				modelcut = max(modelcut, vec2(d->o).sub(vec2(cam)).dot(ahead) - 16);
+			// and while the camera is high, those whose crown reaches over the player
+			if(nodeblend > 0.05f)
+			{
+				modelcutover = true;
+				modelcutpos = d->o;
+			}
 		}
 
 		if(cutting)

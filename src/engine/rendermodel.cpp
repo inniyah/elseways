@@ -554,6 +554,7 @@ static inline void renderbatchedmodel(model *m, const batchedmodel &b)
 }
 
 VAR(maxmodelradiusdistance, 10, 200, 1000);
+FVAR(modelcutmin, 0, 24, 1000); // map models in front of the player (modelcut) go if at least this big: not grass
 
 static inline void enablecullmodelquery()
 {
@@ -932,15 +933,23 @@ void rendermapmodel(int idx, int anim, const vec &o, float yaw, float pitch, flo
         return;
 
     vec4 color = colorscale;
-    float cut = max(viewcut, modelcut);
-    if(cut > 0 && !shadowmapping && !drawtex && radius <= 160)
+    // In front of where the player is (modelcut), only what could hide it
+    // goes: not grass and small bushes, which don't, and would come and go
+    // as the path turns. In front of a view cut, everything small does.
+    float cut = max(viewcut, radius >= modelcutmin ? modelcut : 0.0f);
+    if(cut > 0 && !drawtex && radius <= 160)
     {
-        // a view cut goes through it, or it stands in front of where the
-        // player is (modelcut): leave it out when its middle is in front of
-        // the cut, rather than show it sliced, and whole otherwise. Not big
-        // things (the ground's tiles, buildings): those are shown in section.
+        // leave it out when its middle is in front of the cut, rather than
+        // show it sliced, and whole otherwise; its shadow too. Not big things
+        // (the ground's tiles, buildings): those are shown in section.
         float along = vec(camera1->yaw*RAD, 0.0f).dot(vec(center).sub(camera1->o)); // level, as the cut is
         if(along < cut) return;
+    }
+    if(modelcutover && radius >= modelcutmin && radius <= 160 && !drawtex)
+    {
+        // seen from high up, a tree whose crown reaches over the player
+        // covers it
+        if(vec2(center).dist(vec2(modelcutpos)) < radius * 0.8f) return;
     }
 
     batchedmodel &b = batchedmodels.add();

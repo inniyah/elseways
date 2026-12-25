@@ -1550,6 +1550,8 @@ FVAR(nearplane, 0.01f, 0.54f, 2.0f);
 // the main view shows nothing nearer than this, when the game sets it: a cut
 // through what stands between the camera and the player (0: off)
 float viewcut = 0, viewcutnear = 0, modelcut = 0;
+bool modelcutover = false;
+vec modelcutpos(0, 0, 0);
 bool cutcaps = false; // drawing the g-buffer with back faces, for the sections of a cut
 FVAR(cutdissolve, 0, 0, 1024); // how far behind a view cut walls dissolve into it, in a pattern of holes (0: they don't)
 
