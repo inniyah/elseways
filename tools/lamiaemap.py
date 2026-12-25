@@ -896,15 +896,15 @@ class Map:
         return [self.add_entity("mapmodel", (x, y, z), [first + i, 0, 0, 0, 0])
                 for i, (name, x, y) in enumerate(models)]
 
-    def flood(self, height, level, area=None, floor=0, cell=16):
+    def flood(self, height, level, area=None, floor=0, cell=8):
         """Water from floor up to level, only in the columns of cell x cell
-        where the ground (height(x, y)) is lower than level: not under hills,
-        where a cut view would show it."""
+        whose middle is lower than level on the ground (height(x, y)): not
+        under hills, where a cut view would show it."""
         x0, y0, x1, y1 = area or (0, 0, self.worldsize, self.worldsize)
         cells = 0
         for y in range(int(y0), int(y1), cell):
             for x in range(int(x0), int(x1), cell):
-                if min(height(x + dx, y + dy) for dx in (0, cell / 2, cell) for dy in (0, cell / 2, cell)) < level:
+                if height(x + cell / 2.0, y + cell / 2.0) < level:
                     self.set_material((x, y, floor), (x + cell, y + cell, level), MAT_WATER)
                     cells += 1
         return cells
