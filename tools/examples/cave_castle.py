@@ -46,7 +46,9 @@ def height(x, y):
 
 
 terrain = lm.TerrainMesh(height, area=(0, 0, 1024, 1024), tile=256, grid=8)
-terrain.flatten((32, Y - 80), (992, Y + 80), GROUND, margin=48)
+# the ground along the path a little below the floors of the cave and the
+# castle, so that the two don't fight over which shows
+terrain.flatten((32, Y - 80), (992, Y + 80), GROUND - 2, margin=48)
 terrain.path([(48, Y), (976, Y)], width=WIDTH + 8, grade=0)
 terrain.material("textures/blindabuser/ba_dirtstones.png",
                  lambda x, y, z, slope: terrain.near_path(x, y),
