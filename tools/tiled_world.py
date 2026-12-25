@@ -27,8 +27,8 @@ example and the tileset, and tools/README.md):
   terreno         a tile layer of the terreno.tsx tileset: each tile's
   (terrain)       altura (height) and suelo (ground: hierba, tierra, arena,
                   roca)
-  plazas          ellipses: places where paths meet, as big as drawn
-  (squares)       corte (cut): auto, nunca, siempre
+  plazas          ellipses: places where paths meet, as big as drawn, or
+  (squares)       radio (radius) units; corte (cut): auto, nunca, siempre
   caminos         polylines, smoothed into curves; an end on a square joins
   (paths)         it. ancho (width), corte (cut), monedas (coins): true
   objetos         points and shapes by their class: inicio (start, a point),
@@ -43,6 +43,7 @@ and must be a multiple of 256 units a side; the tiles must be square.
 import math
 import os
 import re
+import shutil
 import sys
 import time
 
@@ -187,7 +188,8 @@ def build(path, root, name=None, out=print):
             continue
         cx, cy = o.middle()
         x, y = world(cx, cy)
-        r = max(8.0, (o.width + o.height) / 4.0 * scale)
+        r = float(prop(o.properties, "radio", 0)) or (o.width + o.height) / 4.0 * scale
+        r = max(8.0, r)
         cut = CUTS.get(es(prop(o.properties, "corte", "")), "")
         squares.append((x, y, r, cut, o.name or str(len(squares) + 1)))
     for x, y, r, cut, label in squares:
@@ -245,12 +247,26 @@ def build(path, root, name=None, out=print):
     # --- grounds ---------------------------------------------------------------
     terrain.material(GROUNDS["arena"][0], lambda x, y, z, slope: z < water + 6 or ground(x, y) == "arena",
                      normalmap=GROUNDS["arena"][1])
+    def insquare(x, y, extra=0):
+        return any(math.hypot(x - sx, y - sy) <= r + extra for sx, sy, r, _, _ in squares)
+
     terrain.material(GROUNDS["tierra"][0], lambda x, y, z, slope: terrain.near_path(x, y)
-                     or terrain.on_flat(x, y) or ground(x, y) == "tierra", normalmap=GROUNDS["tierra"][1])
+                     or insquare(x, y, 4) or ground(x, y) == "tierra", normalmap=GROUNDS["tierra"][1])
     terrain.material(GROUNDS["roca"][0], lambda x, y, z, slope: slope > 34 or ground(x, y) == "roca",
                      normalmap=GROUNDS["roca"][1])
     terrain.material(GROUNDS["hierba"][0], normalmap=GROUNDS["hierba"][1])
-    models = terrain.write(root, "generated/" + name, bottom=BASE + 1)
+    # each time in a folder of its own: the game keeps the models it has
+    # loaded, and would show the ground made before under the same names
+    gendir = os.path.join(root, "media", "models", "generated", name)
+    build = "b%d" % int(time.time())
+    if os.path.isdir(gendir):
+        for old in os.listdir(gendir):
+            p = os.path.join(gendir, old)
+            if os.path.isdir(p) and (old.startswith("b") and old[1:].isdigit() or old.startswith("tile_")):
+                shutil.rmtree(p)
+            elif old == "flat_n.png":
+                os.remove(p)
+    models = terrain.write(root, "generated/%s/%s" % (name, build), bottom=BASE + 1)
 
     m = lm.Map.new(worldsize)
     m.fill((0, 0, 0), (worldsize, worldsize, BASE), tex=STONE)
@@ -316,7 +332,7 @@ def build(path, root, name=None, out=print):
 
     def clear(x, y, z, slope):
         return (z > water + 8 and slope < 30 and not terrain.near_path(x, y, extra=width / 2 + 12)
-                and not terrain.on_flat(x, y, extra=16))
+                and not insquare(x, y, 16))
 
     for poly in forests:
         xs, ys = [p[0] for p in poly], [p[1] for p in poly]
@@ -328,7 +344,7 @@ def build(path, root, name=None, out=print):
     # grass where it is seen: by the paths and the squares
     props.scatter(terrain.height, GRASS, spacing=24, chance=0.4, room=6, scale=(70, 130), area=(0, 0, W, H),
                   where=lambda x, y, z, slope: clear(x, y, z, slope) and (terrain.near_path(x, y, extra=160)
-                                                                       or terrain.on_flat(x, y, extra=160)))
+                                                                       or insquare(x, y, 160)))
     m.add_models(models)
     m.add_props(props, first=len(models))
     m.vars.update({"atmo": 1, "skylight": 0x505868, "sunlight": 0xE0D0A0,

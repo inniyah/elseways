@@ -19,6 +19,11 @@
             "drawFill": true,
             "members": [
                 {
+                    "name": "radio",
+                    "type": "int",
+                    "value": 0
+                },
+                {
                     "name": "corte",
                     "type": "string",
                     "value": "auto"

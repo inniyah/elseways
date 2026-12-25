@@ -247,7 +247,10 @@ and made into a level:
     python3 tools/tiled_world.py tools/tiled/mundo.tmx . --watch
 
 The second keeps watching, and makes the level again whenever the map is
-saved; in the game, F8 loads the map again. The map is added to
+saved; in the game, F8 loads the map again. Each time the ground goes in
+a folder of its own (`media/models/generated/<name>/b<time>/`, the one
+before removed): the game keeps the models it has loaded, and would show
+the old ground under the same names. The map is added to
 `games/platformer.cfg` the first time, so `/map mundo` (its `nombre`)
 plays it.
 
@@ -270,8 +273,9 @@ their properties. `tools/tiled/mundo.tmx` is an example to start from.
   192, 224, 264, 320 peak) and a `suelo` (`hierba`, `tierra`, `arena`,
   `roca`); the numbers on the tiles are their heights. Steep ground turns
   to rock, the ground by water to sand, paths and squares to earth.
-* **`plazas`**: ellipses, squares where paths meet, as big as drawn;
-  `corte` `auto`, `nunca` or `siempre` (the view cut, `camcut`).
+* **`plazas`**: ellipses, squares where paths meet, as big as drawn, or
+  `radio` units if set (handy with `escala`); `corte` `auto`, `nunca` or
+  `siempre` (the view cut, `camcut`).
 * **`caminos`**: polylines, drawn with a few points and made into curves.
   An end on (or near) a square joins it; an end elsewhere is a dead end.
   `ancho` (width), `corte`, `monedas` (coins along it, true).
