@@ -206,6 +206,11 @@ Examples:
   and the houses, a villager for each house that walks to the square
   and back, and groves, pines, bushes, grass and stones around. Try it
   with `/profile_chase`.
+* `examples/path_level.py` makes a level along a path over the hills,
+  seen from the side: left and right go along it, up and down a little
+  across it, with coins, floating platforms and steps up to a lookout
+  (`moveprofile 3`, started by `games/platformer/mapscripts/pathlevel.lua`
+  for any map whose `-art.cfg` sets `mappath`).
 * `examples/sculpt_to_mesh.py` turns ground shaped in the editor into a
   smooth mesh (see above).
 * `bench_terrain.sh` builds the three and prints the frame rate of each at
