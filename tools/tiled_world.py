@@ -257,15 +257,10 @@ def build(path, root, name=None, out=print):
     terrain.material(GROUNDS["hierba"][0], normalmap=GROUNDS["hierba"][1])
     # each time in a folder of its own: the game keeps the models it has
     # loaded, and would show the ground made before under the same names
+    # (removing the one before only at the end, once the map uses the new:
+    # the game may load the map while this one is being made)
     gendir = os.path.join(root, "media", "models", "generated", name)
-    build = "b%d" % int(time.time())
-    if os.path.isdir(gendir):
-        for old in os.listdir(gendir):
-            p = os.path.join(gendir, old)
-            if os.path.isdir(p) and (old.startswith("b") and old[1:].isdigit() or old.startswith("tile_")):
-                shutil.rmtree(p)
-            elif old == "flat_n.png":
-                os.remove(p)
+    build = "b%d" % int(time.time() * 1000)
     models = terrain.write(root, "generated/%s/%s" % (name, build), bottom=BASE + 1)
 
     m = lm.Map.new(worldsize)
@@ -352,7 +347,8 @@ def build(path, root, name=None, out=print):
 
     mapdir = os.path.join(root, "games", "platformer", "maps")
     os.makedirs(mapdir, exist_ok=True)
-    m.save(os.path.join(mapdir, name + ".ogz"))
+    # the map and its -art.cfg swapped in at once, each as a whole
+    m.save(os.path.join(mapdir, name + ".ogz.new"))
 
     with open(os.path.join(HERE, "..", "games", "platformer", "maps", "side-art.cfg")) as f:
         art = f.read().replace("mapmodelreset\n", "mapmodelreset\n" + lm.mapmodel_cfg(models)
@@ -367,8 +363,19 @@ def build(path, root, name=None, out=print):
     art += "// the squares and the paths between them (mapscripts/pathlevel.lua)\n"
     art += "mapgraph = [\n\t" + "\n\t".join(graph) + "\n]\n"
     art += "mappathwidth = %d\n" % width
-    with open(os.path.join(mapdir, name + "-art.cfg"), "w") as f:
+    with open(os.path.join(mapdir, name + "-art.cfg.new"), "w") as f:
         f.write(art)
+    os.replace(os.path.join(mapdir, name + "-art.cfg.new"), os.path.join(mapdir, name + "-art.cfg"))
+    os.replace(os.path.join(mapdir, name + ".ogz.new"), os.path.join(mapdir, name + ".ogz"))
+    # now that nothing uses them, the grounds made before
+    for old in os.listdir(gendir):
+        p = os.path.join(gendir, old)
+        if old == build:
+            continue
+        if os.path.isdir(p) and (old.startswith("b") and old[1:].isdigit() or old.startswith("tile_")):
+            shutil.rmtree(p, ignore_errors=True)
+        elif old == "flat_n.png":
+            os.remove(p)
 
     # the game runs the path level's script on it
     cfg = os.path.join(root, "games", "platformer.cfg")
