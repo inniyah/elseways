@@ -1048,6 +1048,8 @@ class TerrainMesh:
         self.paths = []
         self.grades = []
         self._gradecells = None
+        self._pathcells = None
+        self._pathcount = 0
         self.area = tuple(int(v) for v in area)
         self.tile = int(tile)
         self.grid = int(grid)
@@ -1204,13 +1206,32 @@ class TerrainMesh:
 
     def near_path(self, x, y, extra=0):
         """Whether (x, y) is on a path, or within extra units of one."""
-        for points, width in self.paths:
-            for (ax, ay), (bx, by) in zip(points, points[1:]):
-                dx, dy = bx - ax, by - ay
-                l2 = dx * dx + dy * dy
-                t = max(0.0, min(1.0, ((x - ax) * dx + (y - ay) * dy) / l2)) if l2 else 0.0
-                if math.hypot(x - ax - t * dx, y - ay - t * dy) <= width / 2.0 + extra:
-                    return True
+        cells = self._pathcells
+        if cells is None or self._pathcount != len(self.paths):
+            # the segments by cells of 64 units that they come within their
+            # half width of, so a point only looks at those near it
+            cells = self._pathcells = {}
+            self._pathcount = len(self.paths)
+            for pi, (points, width) in enumerate(self.paths):
+                reach = width / 2.0
+                for si, ((ax, ay), (bx, by)) in enumerate(zip(points, points[1:])):
+                    for cx in range(int((min(ax, bx) - reach) // 64), int((max(ax, bx) + reach) // 64) + 1):
+                        for cy in range(int((min(ay, by) - reach) // 64), int((max(ay, by) + reach) // 64) + 1):
+                            cells.setdefault((cx, cy), []).append((pi, si))
+        seen = set()
+        for cx in range(int((x - extra) // 64), int((x + extra) // 64) + 1):
+            for cy in range(int((y - extra) // 64), int((y + extra) // 64) + 1):
+                for key in cells.get((cx, cy), ()):
+                    if key in seen:
+                        continue
+                    seen.add(key)
+                    points, width = self.paths[key[0]]
+                    (ax, ay), (bx, by) = points[key[1]], points[key[1] + 1]
+                    dx, dy = bx - ax, by - ay
+                    l2 = dx * dx + dy * dy
+                    t = max(0.0, min(1.0, ((x - ax) * dx + (y - ay) * dy) / l2)) if l2 else 0.0
+                    if math.hypot(x - ax - t * dx, y - ay - t * dy) <= width / 2.0 + extra:
+                        return True
         return False
 
     def normal(self, x, y, e=1.0):
@@ -1238,9 +1259,24 @@ class TerrainMesh:
         rows = -(-(y1 - y0) // self.tile) * (self.weights - 1) + 1
         n = len(self.materials)
         w = [[[0.0] * cols for _ in range(rows)] for _ in range(n)]
+        # the heights once, and the slopes from the neighbouring samples
+        # (as pick() would find them, but without four more heights each)
+        h = [[self.height(x0 + c * step, y0 + r * step) for c in range(cols)] for r in range(rows)]
         for r in range(rows):
+            hr, hd, hu = h[r], h[max(r - 1, 0)], h[min(r + 1, rows - 1)]
+            dyd = step * (min(r + 1, rows - 1) - max(r - 1, 0)) or 1.0
             for c in range(cols):
-                w[self.pick(x0 + c * step, y0 + r * step)][r][c] = 1.0
+                cl, cr = max(c - 1, 0), min(c + 1, cols - 1)
+                dx = (hr[cr] - hr[cl]) / (step * (cr - cl) or 1.0)
+                dy = (hu[c] - hd[c]) / dyd
+                slope = math.degrees(math.atan(math.hypot(dx, dy)))
+                x, y, z = x0 + c * step, y0 + r * step, hr[c]
+                k = n - 1
+                for i, (_, when, _, _) in enumerate(self.materials):
+                    if when is None or when(x, y, z, slope):
+                        k = i
+                        break
+                w[k][r][c] = 1.0
         radius = int(round(self.blend / (4.0 * step)))  # two box passes: about blend wide
         if radius > 0:
             for k in range(n):

@@ -22,7 +22,8 @@ example and the tileset, and tools/README.md):
 
   map properties  agua (water): the water level, 144; ancho (width): of
                   the paths, 32; suavizado (smoothing): how round the
-                  ground is, in pixels, 64
+                  ground is, in pixels, 64; escala (scale): units of the
+                  game a pixel is, 1 (2 or 4 for a bigger world)
   terreno         a tile layer of the terreno.tsx tileset: each tile's
   (terrain)       altura (height) and suelo (ground: hierba, tierra, arena,
                   roca)
@@ -34,8 +35,9 @@ example and the tileset, and tools/README.md):
   (objects)       arbol (tree, a point), bosque (forest, a rectangle or
                   polygon), moneda (coin, a point)
 
-1 pixel in Tiled is 1 unit in the game; the map must be a multiple of 256
-pixels a side, and its tiles square.
+1 pixel in Tiled is escala units in the game (1 by default); the world is
+the smallest the engine has that holds it (1024, 2048, ... 65536 a side),
+and must be a multiple of 256 units a side; the tiles must be square.
 """
 
 import math
@@ -122,25 +124,35 @@ def build(path, root, name=None, out=print):
     tw, th = src.tilewidth, src.tileheight
     if tw != th:
         raise Problem("the map's tiles must be square (they are %dx%d)" % (tw, th))
-    W, H = src.width * tw, src.height * th
+    scale = float(prop(src.properties, "escala", 1))
+    if scale <= 0 or scale != int(scale):
+        raise Problem("escala (units per pixel) must be a whole number: 1, 2, 4 ...")
+    PW, PH = src.width * tw, src.height * th          # in Tiled's pixels
+    W, H = int(PW * scale), int(PH * scale)          # in the game's units
     if W % 256 or H % 256:
-        raise Problem("the map must be a multiple of 256 pixels a side (it is %dx%d): with tiles of %d, "
-                      "a multiple of %d tiles" % (W, H, tw, 256 // tw))
+        raise Problem("the map must make a multiple of 256 units a side (it makes %dx%d): with tiles of %d "
+                      "pixels and escala %d, a multiple of %d tiles" % (W, H, tw, scale, max(1, int(256 // (tw * scale)))))
     worldsize = 1024
     while worldsize < max(W, H):
         worldsize *= 2
+    if worldsize > 1 << 16:
+        raise Problem("the world would be %d units a side; the engine's largest is 65536" % worldsize)
+    T = tw * scale                                   # a tile, in units
     name = name or prop(src.properties, "nombre") or os.path.splitext(os.path.basename(path))[0]
     name = re.sub(r"[^A-Za-z0-9_]", "_", name)
     water = float(prop(src.properties, "agua", 144))
     width = float(prop(src.properties, "ancho", 32))
-    smoothing = float(prop(src.properties, "suavizado", 64))
+    smoothing = float(prop(src.properties, "suavizado", 64)) * scale
 
     def world(px, py):
         """Tiled's pixels (y down) to the world (y up, north at the top)."""
-        return (float(px), float(H - py))
+        return (float(px) * scale, float(PH - py) * scale)
 
     def where(px, py):
         return "(%d, %d) in Tiled" % (px, py)
+
+    def where_world(x, y):
+        return where(x / scale, PH - y / scale)
 
     # --- the ground: heights and grounds from the terrain layer -------------
     layer = src.layer("terreno") or src.layer("terrain")
@@ -157,11 +169,11 @@ def build(path, root, name=None, out=print):
             gr.append(es(prop(props, "suelo", "hierba")))
         rows.append(hr)
         grounds.append(gr)
-    height = lm.HeightGrid(rows, origin=(tw / 2.0, tw / 2.0), step=tw).smoothed(smoothing)
+    height = lm.HeightGrid(rows, origin=(T / 2.0, T / 2.0), step=T).smoothed(smoothing)
 
     def ground(x, y):
-        i = min(max(int(x // tw), 0), src.width - 1)
-        j = min(max(int(y // tw), 0), src.height - 1)
+        i = min(max(int(x // T), 0), src.width - 1)
+        j = min(max(int(y // T), 0), src.height - 1)
         return grounds[j][i]
 
     terrain = lm.TerrainMesh(height, area=(0, 0, W, H), tile=256, grid=8)
@@ -175,7 +187,7 @@ def build(path, root, name=None, out=print):
             continue
         cx, cy = o.middle()
         x, y = world(cx, cy)
-        r = max(8.0, (o.width + o.height) / 4.0)
+        r = max(8.0, (o.width + o.height) / 4.0 * scale)
         cut = CUTS.get(es(prop(o.properties, "corte", "")), "")
         squares.append((x, y, r, cut, o.name or str(len(squares) + 1)))
     for x, y, r, cut, label in squares:
@@ -226,9 +238,9 @@ def build(path, root, name=None, out=print):
             if run > 0:
                 angle = math.degrees(math.atan(abs(terrain.height(bx, by) - terrain.height(ax, ay)) / run))
                 if angle > 30 and (steep is None or angle > steep[0]):
-                    steep = (angle, ax, H - ay)
+                    steep = (angle, ax, ay)
         if steep:
-            out("aviso: a path is too steep to walk (%d degrees) at %s" % (steep[0], where(steep[1], steep[2])))
+            out("aviso: a path is too steep to walk (%d degrees) at %s" % (steep[0], where_world(steep[1], steep[2])))
 
     # --- grounds ---------------------------------------------------------------
     terrain.material(GROUNDS["arena"][0], lambda x, y, z, slope: z < water + 6 or ground(x, y) == "arena",
@@ -313,8 +325,10 @@ def build(path, root, name=None, out=print):
                       where=lambda x, y, z, slope, poly=poly: inside(poly, x, y) and clear(x, y, z, slope))
         props.scatter(terrain.height, BUSHES, spacing=40, chance=0.4, room=10, scale=(70, 130), area=area,
                       where=lambda x, y, z, slope, poly=poly: inside(poly, x, y) and clear(x, y, z, slope))
-    props.scatter(terrain.height, GRASS, spacing=24, chance=0.4, room=6, scale=(70, 130),
-                  area=(0, 0, W, H), where=clear)
+    # grass where it is seen: by the paths and the squares
+    props.scatter(terrain.height, GRASS, spacing=24, chance=0.4, room=6, scale=(70, 130), area=(0, 0, W, H),
+                  where=lambda x, y, z, slope: clear(x, y, z, slope) and (terrain.near_path(x, y, extra=160)
+                                                                       or terrain.on_flat(x, y, extra=160)))
     m.add_models(models)
     m.add_props(props, first=len(models))
     m.vars.update({"atmo": 1, "skylight": 0x505868, "sunlight": 0xE0D0A0,

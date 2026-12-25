@@ -255,11 +255,16 @@ Open `tools/tiled/lamiae.tiled-project` in Tiled (File > Open Project):
 the object classes below then show in the class list of an object, with
 their properties. `tools/tiled/mundo.tmx` is an example to start from.
 
-* **1 pixel is 1 unit** in the game. The map is a multiple of 256 pixels a
-  side (8 tiles of 32), its tiles square. North is at the top.
+* **1 pixel is 1 unit** in the game, or `escala` units: with `escala` 2 a
+  map of 1024 pixels makes a world of 2048, with 4 one of 4096. The world
+  is the smallest the engine has that holds it (1024, 2048, ... 65536 a
+  side). It must be a multiple of 256 units a side, the tiles square.
+  North is at the top. Squares, forests and the hills' tiles grow with
+  `escala`; the paths' width (`ancho`) and heights are in the game's units.
+  Making the example takes about 2 s at 1024, 8 s at 2048, 30 s at 4096.
 * **Map properties:** `agua` the water's level (144), `ancho` the paths'
   width (32), `suavizado` how round the ground is, in pixels (64),
-  `nombre` the map's name.
+  `escala` units a pixel is (1), `nombre` the map's name.
 * **`terreno`**, a tile layer of the tileset `terreno.tsx`: each tile has
   an `altura` (height: 104 deep water, 128 water, 150 shore, 168 flat,
   192, 224, 264, 320 peak) and a `suelo` (`hierba`, `tierra`, `arena`,
