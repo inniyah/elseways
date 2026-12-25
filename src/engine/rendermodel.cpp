@@ -948,8 +948,10 @@ void rendermapmodel(int idx, int anim, const vec &o, float yaw, float pitch, flo
     if(modelcutover && radius >= modelcutmin && radius <= 160 && !drawtex)
     {
         // seen from high up, a tree whose crown reaches over the player
-        // covers it
-        if(vec2(center).dist(vec2(modelcutpos)) < radius * 0.8f) return;
+        // covers it: how far it spreads sideways, not how tall it is (a slim
+        // poplar is tall, and its round bound wide, but its crown narrow)
+        float spread = max(bbradius.x, bbradius.y) * size;
+        if(vec2(center).dist(vec2(modelcutpos)) < spread) return;
     }
 
     batchedmodel &b = batchedmodels.add();
