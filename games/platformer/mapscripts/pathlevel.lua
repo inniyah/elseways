@@ -19,8 +19,12 @@ local function onpath()
 	else
 		e.movepath(e.getalias("mappath"))
 	end
-	e.campitch = -12
-	e.camdist = 150
+	-- a long lens: narrow and from far away, the view is nearly flat, as a
+	-- drawing, and walls cut open by camcut show square sections
+	e.camfov = 35
+	e.campitch = -5
+	e.camdist = 520
+	e.movenodedist = 380
 	e.camheight = 12
 	e.airjumps = 1
 	e.camcollide = 1
