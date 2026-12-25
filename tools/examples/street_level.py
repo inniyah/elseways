@@ -1,0 +1,132 @@
+#!/usr/bin/env python3
+"""A wide street seen from the side, as in Double Dragon: the strip the player
+can walk is wide (mappathwidth 128), so there is room in depth for things at
+different heights in front and behind: a wooden dock whose steps climb towards
+the back, a raised walkway behind crates, and a warehouse with a roof, where
+the view is cut open (camcut 1 cuts only indoors, under a roof).
+
+    python3 tools/examples/street_level.py ROOT [mapname]
+
+writes, under ROOT (the repository, or your home folder for the engine):
+  games/platformer/maps/<mapname>.ogz          the map
+  games/platformer/maps/<mapname>-art.cfg      textures and the path (mappath, mappathwidth)
+
+then, in the platformer game: /map <mapname> (street by default).
+"""
+
+import os
+import sys
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, os.path.join(HERE, ".."))
+import lamiaemap as lm
+
+ROOT = sys.argv[1] if len(sys.argv) > 1 else "."
+NAME = sys.argv[2] if len(sys.argv) > 2 else "street"
+GROUND = 128
+WIDTH = 128                # how far the player can move across the street, in depth
+Y = 512                    # the street runs along y = 512, west to east
+FRONT, BACK = Y + WIDTH // 2, Y - WIDTH // 2   # the camera is on the front side (+y)
+STONE, WOOD, FLOOR, ROCK, BRICK = 4, 3, 6, 7, 8
+EXTRA_TEXTURES = """
+setshader bumpworld
+texture 0 "textures/blindabuser/ba_rock_new.png" // 7
+texture n "textures/blindabuser/ba_rock_new_nm.png"
+
+setshader bumpworld
+texture 0 "textures/blindabuser/ba_brickwall.png" // 8
+texture n "textures/blindabuser/ba_brickwall_nm.png"
+"""
+
+m = lm.Map.new(1024)
+m.fill((0, 0, 0), (1024, 1024, GROUND), tex=STONE)
+coins = []
+
+
+def light(x, y, z, radius=128, colour=(255, 200, 140)):
+    m.add_entity("light", (x, y, z), [radius] + list(colour))
+
+
+# a tall wall behind the whole street, just past where the player can go
+m.fill((0, BACK - 48, GROUND), (1024, BACK - 8, GROUND + 160), tex=(BRICK, STONE))
+
+# --- the dock: steps 4 high, which the player walks up without jumping,
+# climbing from the middle of the street to a deck at the back ---------------
+DX0, DX1 = 128, 320
+STEP = 4
+top = GROUND
+y = Y + 8
+while y > BACK + 16:
+    top += STEP
+    m.fill((DX0, y - 8, GROUND), (DX1, y, top), tex=(WOOD, FLOOR))
+    y -= 8
+deck = top
+m.fill((DX0, BACK - 8, GROUND), (DX1, y, deck), tex=(WOOD, FLOOR))
+for x in range(DX0 + 24, DX1, 48):
+    coins.append((x, BACK + 8, deck + 6))
+# a crate on the deck, to jump onto
+m.fill((DX1 - 48, BACK - 8, deck), (DX1 - 16, BACK + 24, deck + 24), tex=(WOOD, WOOD))
+coins.append((DX1 - 32, BACK + 8, deck + 30))
+
+# --- a raised walkway at the back, reached by jumping from crates in front --
+WX0, WX1 = 400, 624
+WALK = GROUND + 32
+m.fill((WX0, BACK - 8, GROUND), (WX1, BACK + 32, WALK), tex=(STONE, FLOOR))
+for i, x in enumerate(range(WX0 + 16, WX1 - 16, 64)):
+    near = Y + 32 + 16 * (i % 2)      # some crates nearer the front than others
+    m.fill((x, near - 16, GROUND), (x + 24, near + 8, GROUND + 16), tex=(WOOD, WOOD))
+    coins.append((x + 12, near - 4, GROUND + 22))
+for x in range(WX0 + 32, WX1, 48):
+    coins.append((x, BACK + 12, WALK + 6))
+
+# --- the warehouse: a roof and a front wall, so the view is cut open inside -
+HX0, HX1 = 688, 944
+ROOF = GROUND + 112
+# its front wall stands 16 in front of the street (camcutmargin is 12), so
+# that the cut takes all of it
+m.fill((HX0, BACK - 48, GROUND), (HX1, FRONT + 32, ROOF + 16), tex=(BRICK, STONE))
+m.carve((HX0 + 16, BACK - 8, GROUND), (HX1 - 16, FRONT + 16, ROOF))
+# doors in its side walls, as wide as the street
+for x0 in (HX0, HX1 - 16):
+    m.carve((x0, BACK, GROUND), (x0 + 16, FRONT, GROUND + 72))
+# shelves at the back, one above the other, and a crate to start the climb
+m.fill((HX0 + 48, BACK - 8, GROUND), (HX0 + 80, BACK + 24, GROUND + 20), tex=(WOOD, WOOD))
+SHELF1, SHELF2 = GROUND + 40, GROUND + 72
+m.fill((HX0 + 96, BACK - 8, SHELF1 - 8), (HX0 + 176, BACK + 24, SHELF1), tex=(WOOD, FLOOR))
+m.fill((HX0 + 160, BACK - 8, SHELF2 - 8), (HX1 - 40, BACK + 24, SHELF2), tex=(WOOD, FLOOR))
+for x in range(HX0 + 112, HX0 + 176, 24):
+    coins.append((x, BACK + 8, SHELF1 + 6))
+for x in range(HX0 + 176, HX1 - 40, 24):
+    coins.append((x, BACK + 8, SHELF2 + 6))
+# crates near the front, low
+for x in (HX0 + 64, HX0 + 144):
+    m.fill((x, FRONT - 32, GROUND), (x + 24, FRONT - 8, GROUND + 16), tex=(WOOD, WOOD))
+    coins.append((x + 12, FRONT - 20, GROUND + 22))
+light((HX0 + HX1) // 2 - 64, Y, ROOF - 16)
+light((HX0 + HX1) // 2 + 64, Y, ROOF - 16)
+
+# coins along the open street, from front to back
+for i, x in enumerate(range(64, 128, 24)):
+    coins.append((x, FRONT - 16 - 32 * i, GROUND + 6))
+for x in (352, 368, 640, 656):
+    coins.append((x, Y, GROUND + 6))
+for x, y, z in coins:
+    m.add_entity("item", (x, y, z), [0, 1], name="coin")
+
+m.add_entity("playerstart", (64, Y, GROUND + 4), [270])
+m.optimize()
+m.vars.update({"atmo": 1, "skylight": 0x505868, "sunlight": 0xE0D0A0,
+               "sunlightpitch": 40.0, "sunlightyaw": 300.0})
+
+mapdir = os.path.join(ROOT, "games", "platformer", "maps")
+os.makedirs(mapdir, exist_ok=True)
+m.save(os.path.join(mapdir, NAME + ".ogz"))
+with open(os.path.join(HERE, "..", "..", "games", "platformer", "maps", "side-art.cfg")) as f:
+    art = f.read()
+art += EXTRA_TEXTURES
+art += "\n// the path to move along (mapscripts/pathlevel.lua)\n"
+art += 'mappath = "48 %d 976 %d"\n' % (Y, Y)
+art += "mappathwidth = %d\n" % WIDTH
+with open(os.path.join(mapdir, NAME + "-art.cfg"), "w") as f:
+    f.write(art)
+print("wrote %d coins and %s" % (len(coins), os.path.join(mapdir, NAME + ".ogz")))

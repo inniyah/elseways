@@ -1549,7 +1549,7 @@ matrix4 cammatrix, projmatrix, camprojmatrix, invcammatrix, invcamprojmatrix, in
 FVAR(nearplane, 0.01f, 0.54f, 2.0f);
 // the main view shows nothing nearer than this, when the game sets it: a cut
 // through what stands between the camera and the player (0: off)
-float viewcut = 0;
+float viewcut = 0, modelcut = 0;
 bool cutcaps = false; // drawing the g-buffer with back faces, for the sections of a cut
 FVAR(cutdissolve, 0, 0, 1024); // how far behind a view cut walls dissolve into it, in a pattern of holes (0: they don't)
 
@@ -2022,6 +2022,11 @@ float calcfogcull()
     return log(fogcullintensity) / (M_LN2*calcfogdensity(fog - (fog+64)/8));
 }
 
+// While the view is cut, the section of the ground shows the inside of the
+// world's far edges, which the fog would paint as if nothing were there: the
+// fog starts this much further away then.
+FVAR(cutfog, 0, 2048, 1e5f);
+
 static void setfog(int fogmat, float below = 0, float blend = 1, int abovemat = MAT_AIR)
 {
     float start = 0, end = 0;
@@ -2030,6 +2035,7 @@ static void setfog(int fogmat, float below = 0, float blend = 1, int abovemat = 
     curfogcolor = vec(0, 0, 0);
     blendfog(fogmat, below, blend, logblend, start, end, curfogcolor);
     if(blend < 1) blendfog(abovemat, 0, 1-blend, 1-logblend, start, end, curfogcolor);
+    if(viewcut > 0 && !(fogmat&MATF_VOLUME)) { start += cutfog; end += cutfog; }
     curfogcolor.mul(ldrscale);
 
     GLOBALPARAM(fogcolor, curfogcolor);

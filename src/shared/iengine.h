@@ -306,6 +306,8 @@ extern void removetrackeddynlights(physent *owner = NULL);
 // rendergl
 extern physent *camera1;
 extern float viewcut; // the main view shows nothing nearer than this; the game sets it, 0 for none
+extern float modelcut; // nor small map models (trees, rocks) whose middle is nearer than this
+extern float raymodelmin; // rays (raycube with RAY_POLY) go through map models smaller than this
 extern float viewfov; // the game's field of view in place of the player's, 0 for none
 extern vec worldpos, camdir, camright, camup;
 extern float curfov, fovy, aspect;

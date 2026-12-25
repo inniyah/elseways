@@ -219,7 +219,16 @@ Examples:
   (`camcut`): what stands in front isn't drawn and shows dark where cut.
   For that, the ground has to be solid: `terrain.write(..., bottom=...)`
   closes it underneath, and `m.flood(terrain.height, level)` puts water
-  only where the ground is low, not under the hills.
+  only where the ground is low, not under the hills. The cut is made only
+  indoors, under a roof, while walls hide the player; a wall in front of
+  the path should stand 16 or more in front of the strip, so that the cut
+  takes all of it.
+* `examples/street_level.py` makes a wide street (`mappathwidth 128`), as
+  in Double Dragon: room in depth for things at different heights in front
+  and behind, such as a dock whose steps climb towards the back, a walkway
+  behind crates, and a warehouse with a roof, which is seen cut open. A
+  path of a graph can have its own width and say whether to cut:
+  `moveedge from to "points" width cut`.
 * `examples/sculpt_to_mesh.py` turns ground shaped in the editor into a
   smooth mesh (see above).
 * `bench_terrain.sh` builds the three and prints the frame rate of each at

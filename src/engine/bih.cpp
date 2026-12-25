@@ -308,6 +308,8 @@ BIH::~BIH()
     delete[] tribbs;
 }
 
+float raymodelmin = 0;
+
 bool mmintersect(const extentity &e, const vec &o, const vec &ray, float maxdist, int mode, float &dist)
 {
     model *m = loadmapmodel(e.attr[0]);
@@ -315,6 +317,7 @@ bool mmintersect(const extentity &e, const vec &o, const vec &ray, float maxdist
     if((mode&RAY_ENTS)!=RAY_ENTS && (!m->collide || e.flags&EF_NOCOLLIDE)) return false;
     if(!m->bih && !m->setBIH()) return false;
     float scale = e.attr[4] ? 100.0f/e.attr[4] : 1.0f;
+    if(raymodelmin > 0 && sqrtf(m->bih->entradius) < raymodelmin*scale) return false;
     vec mo = vec(o).sub(e.o).mul(scale), mray(ray);
     float v = mo.dot(mray), inside = m->bih->entradius - mo.squaredlen();
     if((inside < 0 && v > 0) || inside + v*v < 0) return false;

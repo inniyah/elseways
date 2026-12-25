@@ -926,13 +926,15 @@ void rendermapmodel(int idx, int anim, const vec &o, float yaw, float pitch, flo
         return;
 
     vec4 color = colorscale;
-    if(viewcut > 0 && !shadowmapping && !drawtex && radius <= 96)
+    float cut = max(viewcut, modelcut);
+    if(cut > 0 && !shadowmapping && !drawtex && radius <= 96)
     {
-        // a view cut goes through it: leave it out when its middle is in
-        // front of the cut, rather than show it sliced, and whole otherwise.
-        // Not big things (ground, buildings): those are shown in section.
+        // a view cut goes through it, or it stands in front of where the
+        // player is (modelcut): leave it out when its middle is in front of
+        // the cut, rather than show it sliced, and whole otherwise. Not big
+        // things (ground, buildings): those are shown in section.
         float along = vec(camera1->yaw*RAD, camera1->pitch*RAD).dot(vec(center).sub(camera1->o));
-        if(along < viewcut) return;
+        if(along < cut) return;
     }
 
     batchedmodel &b = batchedmodels.add();

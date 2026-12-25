@@ -35,8 +35,12 @@ namespace view
 	FVAR(camfov, 0, 0, 150);           // the follow camera's field of view; 0: the player's own (fov)
 	VAR(camcut, 0, 0, 2);              // on paths (moveprofile 3), don't draw what stands between the camera and the strip:
 	                                   // 1 when walls (not the ground's mesh, nor trees) hide the player, 2 always
-	FVAR(camcutmargin, 0, 8, 1024);    // how far before the strip the cut is
+	FVAR(camcutmargin, 0, 12, 1024);   // how far before the strip the cut is, at the player's feet: walls further
+	                                   // than that in front of the strip go; it leans away higher up
 	VAR(camcuttime, 0, 250, 10000);    // milliseconds the cut takes to come in from the camera, or go back
+	FVAR(camcutroof, 0, 256, 4096);    // with camcut 1: how high above the player a roof makes a place indoors
+	VAR(camlift, 0, 1, 1);             // on paths, where nothing is cut: raise the camera over what hides the player
+	FVAR(camliftmax, 0, 40, 80);       // how many degrees at most
 
 	// Movement profiles
 	//   0: free; the mouse turns the player and keys move relative to the view
@@ -76,8 +80,12 @@ namespace view
 		vector<vec2> pts;
 		vector<float> len;
 		int from, to; // ids of the nodes at its ends; -1: a dead end
+		float width;  // how wide the strip along it is; 0: movepathwidth
+		int cut;      // the view cut on it: -1 never, 0 as camcut says, 1 always
 
-		pathedge() : from(-1), to(-1) {}
+		pathedge() : from(-1), to(-1), width(0), cut(0) {}
+
+		float half() const { return (width > 0 ? width : movepathwidth) / 2; }
 
 		float length() { return len.length() ? len.last() : 0; }
 
@@ -118,7 +126,7 @@ namespace view
 					float d = vec2(a).add(vec2(ab).mul(t)).dist(p);
 					if(d < bestdist) { bestdist = d; best = len[i] + t * (len[i+1] - len[i]); }
 				}
-				if(near < 0 || (best >= 0 && bestdist <= movepathwidth)) break;
+				if(near < 0 || (best >= 0 && bestdist <= 2*half())) break;
 			}
 			dist = bestdist;
 			return max(best, 0.0f);
@@ -130,6 +138,7 @@ namespace view
 		int id;
 		vec2 o;
 		float radius;
+		int cut; // as a path's
 	};
 
 	static vector<pathedge> edges;
@@ -137,7 +146,8 @@ namespace view
 	static int curedge = -1, curnode = -1, camside = 1; // camside: the camera on the left (1) or right (-1) of the path
 	static float pathat = -1, pathcamyaw = 0, nodeblend = 0; // nodeblend: 0 on a path, 1 in a node, between them while going
 	static float cutamount = 0; // how far in the cut has come, 0 to 1
-	static int cutseen = 0;     // when walls last hid the player
+	static int cutseen = 0;     // when walls last hid the player indoors
+	static float liftnow = 0;   // degrees the camera is raised by to see the player
 	static bool pathcamset = false;
 
 	static void resetstate()
@@ -148,6 +158,7 @@ namespace view
 		camside = 1;
 		pathat = -1;
 		jumpsused = 0;
+		liftnow = 0;
 	}
 
 	// on respawning or teleporting: the paths stay
@@ -167,6 +178,14 @@ namespace view
 	void newmap()
 	{
 		clearpaths();
+	}
+
+	// "never" (or "no", "0"): -1; "always" ("yes", "1"): 1; anything else, as camcut says: 0
+	static int parsecut(const char *s)
+	{
+		if(!strcmp(s, "never") || !strcmp(s, "no") || !strcmp(s, "0")) return -1;
+		if(!strcmp(s, "always") || !strcmp(s, "yes") || !strcmp(s, "1")) return 1;
+		return 0;
 	}
 
 	static void parsepoints(const char *points, pathedge &e)
@@ -202,24 +221,30 @@ namespace view
 		return -1;
 	}
 
-	// movenode id x y radius: a place where paths meet, round, free to walk across
-	ICOMMAND(movenode, "ifff", (int *id, float *x, float *y, float *radius),
+	// movenode id x y radius [cut]: a place where paths meet, round, free to
+	// walk across. cut: "never", "always", or as camcut says (left out)
+	ICOMMAND(movenode, "ifffs", (int *id, float *x, float *y, float *radius, const char *cut),
 	{
 		int i = findnode(*id);
 		pathnode &n = i >= 0 ? nodes[i] : nodes.add();
 		n.id = *id;
 		n.o = vec2(*x, *y);
 		n.radius = max(*radius, 8.0f);
+		n.cut = parsecut(cut);
 		resetstate();
 	});
 
-	// moveedge from to "x1 y1 x2 y2 ...": a path between two nodes (-1 for a
-	// dead end), from the middle of one to the middle of the other
-	ICOMMAND(moveedge, "iis", (int *from, int *to, const char *points),
+	// moveedge from to "x1 y1 x2 y2 ..." [width] [cut]: a path between two
+	// nodes (-1 for a dead end), from the middle of one to the middle of the
+	// other; width: of the strip along it (movepathwidth if left out or 0);
+	// cut: "never", "always", or as camcut says (left out)
+	ICOMMAND(moveedge, "iisfs", (int *from, int *to, const char *points, float *width, const char *cut),
 	{
 		pathedge e;
 		e.from = *from;
 		e.to = *to;
+		e.width = max(*width, 0.0f);
+		e.cut = parsecut(cut);
 		parsepoints(points, e);
 		if(e.pts.length() >= 2) edges.add(e);
 		resetstate();
@@ -337,18 +362,47 @@ namespace view
 
 	// whether the world's cubes stand between two points: walls, not map
 	// models (the ground's mesh, trees), which the view cut leaves be
-	static bool wallbetween(const vec &from, const vec &to)
+	// whether anything stands between two points: the world's cubes only
+	// (walls), or with models too (the ground's mesh, trees)
+	static bool between(const vec &from, const vec &to, bool models = false)
 	{
 		vec ray = vec(to).sub(from);
 		float mag = ray.magnitude();
 		if(mag <= 0) return false;
-		return raycube(from, ray.div(mag), mag, 0) < mag;
+		ray.div(mag);
+		float hit = raycube(from, ray, mag, models ? RAY_CLIPMAT|RAY_POLY : 0);
+		if(hit >= mag) return false;
+		// the edge of the world, on the way to a camera outside it, isn't a wall
+		vec at = vec(ray).mul(hit).add(from);
+		float edge = getworldsize() - 1;
+		return at.x > 1 && at.y > 1 && at.z > 1 && at.x < edge && at.y < edge && at.z < edge;
+	}
+
+	// indoors: under a roof of cubes, looking up from the player's head and
+	// a little to either side along the path (skylights don't count)
+	static bool roofed(rpgent *d, const vec &side)
+	{
+		loopi(3)
+		{
+			vec from = vec(d->o).add(vec(side).mul((i - 1) * 48.0f));
+			if(i != 1 && between(d->o, from)) continue; // a wall beside
+			if(raycube(from, vec(0, 0, 1), camcutroof, 0) < camcutroof) return true;
+		}
+		return false;
+	}
+
+	// what the place the player is in says about the cut
+	static int placecut()
+	{
+		if(edges.inrange(curedge)) return edges[curedge].cut;
+		if(nodes.inrange(curnode)) return nodes[curnode].cut;
+		return 0;
 	}
 
 	bool recomputecamera(physent *&camera1, physent &tempcamera, bool &detachedcamera)
 	{
 		rpgent *d = game::player1;
-		viewcut = 0;
+		viewcut = modelcut = 0;
 		viewfov = 0;
 		if(!active() || camprofile != 1 || !d) return false;
 		viewfov = camfov; // narrow, from far away, flattens the view like a long lens
@@ -398,30 +452,76 @@ namespace view
 			dist += (movenodedist - camdist) * nodeblend;
 		}
 		vec dir(yawnow * RAD, pitchnow * RAD);
-		bool cutting = camcut && effectivemove() == 3;
+		int place = effectivemove() == 3 ? placecut() : -1;
+		bool cutting = (camcut || place > 0) && place >= 0 && effectivemove() == 3;
+		if(!cutting) cutamount = 0;
+		vec side = vec(dir.y, -dir.x, 0);
+		if(!side.iszero()) side.normalize();
+		bool indoors = effectivemove() == 3 && roofed(d, side);
+
+		// on paths, where nothing is cut: up over a hill or a rock that hides
+		// the player, rather than in close to it; quickly up, slowly down.
+		// Not indoors where the view is cut: the cut shows the player there
+		float wantlift = 0;
+		if(effectivemove() == 3 && camlift && cutamount <= 0 && dist > 0 && !(cutting && indoors))
+		{
+			vec head = vec(d->o).sub(vec(0, 0, 2)), waist = vec(d->o).sub(vec(0, 0, d->eyeheight / 2));
+			// over hills and walls: small models in front (trees) aren't drawn
+			raymodelmin = 97;
+			for(float lift = 0; lift <= camliftmax; lift += 5)
+			{
+				vec cam = vec(camfocus).sub(vec(yawnow * RAD, (pitchnow - lift) * RAD).mul(dist));
+				wantlift = lift;
+				if(!between(head, cam, true) || !between(waist, cam, true)) break;
+			}
+			raymodelmin = 0;
+		}
+		float liftrate = camsmooth > 0 ? 1 - expf(-float(curtime) / (camsmooth * (wantlift > liftnow ? 2 : 8))) : 1;
+		liftnow += (wantlift - liftnow) * liftrate;
+		if(liftnow > 0.05f) dir = vec(yawnow * RAD, (pitchnow - liftnow) * RAD);
+
+		// where the strip along the path (or the node) begins on the camera's
+		// side, a little in front of it, at the player's feet: looking down, a
+		// cut there leans away above (and below, in the ground, it doesn't
+		// matter), so it must not leave the foot of a wall standing
+		float stripcut = 0;
+		if(effectivemove() == 3)
+		{
+			vec cam = vec(camfocus).sub(vec(dir).mul(dist));
+			vec2 mid = edges.inrange(curedge) ? edges[curedge].point(pathat) : nodes.inrange(curnode) ? nodes[curnode].o : vec2(d->o);
+			float keep = edges.inrange(curedge) ? edges[curedge].half() : nodes.inrange(curnode) ? nodes[curnode].radius : 0;
+			vec toward = vec(-dir.x, -dir.y, 0);
+			if(!toward.iszero()) toward.normalize();
+			vec edge = vec(mid.x, mid.y, d->o.z - d->eyeheight).add(toward.mul(keep + camcutmargin));
+			stripcut = max(vec(edge).sub(cam).dot(dir), 0.0f);
+			// trees and rocks in front of it are never drawn
+			modelcut = stripcut;
+		}
+
 		if(cutting)
 		{
 			// a cut through everything nearer than the strip along the path, or
 			// than the near side of a node: walls and rocks in front go, and the
-			// camera stays where it is. With camcut 1, only while walls hide the
-			// player (the world's cubes: the ground's mesh and trees don't
-			// count), and a little longer, so that it doesn't flicker at an edge
-			bool want = camcut >= 2;
+			// camera stays where it is. Always with camcut 2, or where the path
+			// says so; with camcut 1, only indoors (under a roof) while walls
+			// hide the player (the world's cubes: the ground's mesh and trees
+			// don't count), and a little longer, so that it doesn't flicker
+			vec cam = vec(camfocus).sub(vec(dir).mul(dist));
+			bool want = camcut >= 2 || place > 0;
 			if(!want)
 			{
-				vec cam = vec(camfocus).sub(vec(dir).mul(dist));
 				vec feet = vec(d->o).sub(vec(0, 0, d->eyeheight - 4));
-				if(wallbetween(cam, d->o) || wallbetween(cam, feet)) cutseen = lastmillis;
+				if(indoors && (between(cam, d->o) || between(cam, feet))) cutseen = lastmillis;
 				want = cutseen && lastmillis - cutseen < 500;
 			}
 			// it comes in from the camera, and goes back to it
 			float step = camcuttime > 0 ? float(curtime) / camcuttime : 1;
 			cutamount = want ? min(cutamount + step, 1.0f) : max(cutamount - step, 0.0f);
-			float keep = edges.inrange(curedge) ? movepathwidth / 2 : nodes.inrange(curnode) ? nodes[curnode].radius : 0,
-			      k = cutamount * cutamount * (3 - 2 * cutamount);
-			viewcut = max(dist - keep - camcutmargin, 0.0f) * k;
+			float k = cutamount * cutamount * (3 - 2 * cutamount);
+			viewcut = stripcut * k;
 		}
-		else if(camcollide && dist > 0)
+
+		if(!cutting && camcollide && dist > 0)
 		{
 			// a thin cone of rays rather than one, so that a slope passing
 			// beside the camera doesn't cut through the view
@@ -448,7 +548,7 @@ namespace view
 		tempcamera.type = ENT_CAMERA;
 		tempcamera.o = vec(camfocus).sub(vec(dir).mul(dist));
 		tempcamera.yaw = yawnow;
-		tempcamera.pitch = pitchnow;
+		tempcamera.pitch = liftnow > 0.05f ? pitchnow - liftnow : pitchnow;
 		tempcamera.roll = 0;
 
 		camera1 = &tempcamera;
@@ -626,7 +726,7 @@ namespace view
 			loopv(edges) if(edges[i].from == n.id || edges[i].to == n.id)
 			{
 				float across, at = edges[i].project(p, -1, across);
-				if(across <= movepathwidth / 2) { enteredge(i, at); return; }
+				if(across <= edges[i].half()) { enteredge(i, at); return; }
 			}
 			vec2 back = vec2(n.o).sub(p).mul((dist - n.radius) / dist);
 			pushback(d, vec(back.x, back.y, 0));
@@ -651,7 +751,7 @@ namespace view
 
 		vec2 mid = e.point(pathat), t = e.dir(pathat), n(-t.y, t.x);
 		vec2 off = vec2(p).sub(mid);
-		float across = off.dot(n), along = off.dot(t), half = movepathwidth / 2;
+		float across = off.dot(n), along = off.dot(t), half = e.half();
 		vec push(0, 0, 0);
 		if(fabs(across) > half) push.add(vec(n.x, n.y, 0).mul((fabs(across) - half) * (across > 0 ? -1 : 1)));
 		// past either end: only the part beyond it
@@ -662,7 +762,7 @@ namespace view
 		loopv(edges) if(i != curedge)
 		{
 			float dist, at = edges[i].project(p, -1, dist);
-			if(dist <= half) { enteredge(i, at); return; }
+			if(dist <= edges[i].half()) { enteredge(i, at); return; }
 		}
 		pushback(d, push);
 	}
