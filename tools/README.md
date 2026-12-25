@@ -288,3 +288,36 @@ It warns about what it leaves out, and where a path is too steep to walk,
 with the place in Tiled's pixels. Names may also be in English (`terrain`,
 `squares`, `paths`, `objects`, `height`, `width` ...). `tiled.py` reads
 Tiled's maps (TMX or JSON) for other tools.
+
+## Named materials
+
+`config/materials.cfg` holds ready-made materials, each an alias
+`mat_<name>` that sets up one texture slot with its shader: stone, brick,
+wood, roof tiles, metal, glass, lit windows, grass, sand, snow ... A comment
+above each one says what it is. In a map's art file:
+
+    exec "config/materials.cfg"
+    mat_ladrillo
+    mat_ventana_luz
+
+Each call adds one slot, after the ones already there. What they do:
+
+* shine (`specscale`, `gloss`), as wet rock (`roca_mojada`) or metal;
+* reflection of the nearest `envmap` entity (`roca_mojada`,
+  `metal_pulido`, `cristal`);
+* transparency (`cristal`): the cubes need the `alpha` material;
+* light of their own (`ventana_luz`, `lampara`, `cristal_luz`): it only
+  makes the surface bright; to light what is around, add a light.
+
+`materials.py` does the bookkeeping from Python: `Palette(art)` gives the
+slot of each name, in the order first used, and `cfg()` gives the lines to
+add to the art file. They also set `matslot_<name>`, so scripts can find
+the slot. `examples/village_hills.py` uses it.
+
+`texparam slot name x y z w` changes a shader value of a slot while
+playing. The day and night script uses it: `daynight_glow("ventana_luz",
+r, g, b, on, off)` lights the windows from hour `on` to hour `off`.
+
+`examples/materials_gallery.py` makes `materiales`, a street with a column
+of each material at dusk. `make_textures.py` draws the window textures in
+`media/textures/lamiae`.

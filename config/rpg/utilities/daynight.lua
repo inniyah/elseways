@@ -36,6 +36,18 @@ daynight.keys = daynight.keys or {
 -- hour, and nothing (radius 0) by day. Add groups with daynight_lights().
 daynight.lights = daynight.lights or {}
 
+-- Materials that glow at night (config/materials.cfg: as ventana_luz, lit
+-- windows): their glow colour, from on until off, fading as the lights do;
+-- nothing by day. The map's art config tells their slot (matslot_<name>).
+daynight.glows = daynight.glows or {}
+
+function daynight_glow(material, r, g, b, on, off)
+	daynight.glows[material] = {
+		r = tonumber(r) or 1, g = tonumber(g) or 1, b = tonumber(b) or 1,
+		on = tonumber(on) or 19, off = tonumber(off) or 6.5,
+	}
+end
+
 function daynight_lights(group, radius, colour, on, off)
 	daynight.lights[tonumber(group)] = {
 		radius = tonumber(radius), colour = tonumber(colour) or 0xFFD2A0,
@@ -122,6 +134,13 @@ function daynight_apply(hour)
 				math.floor((l.colour >> 16 & 0xFF) * k), math.floor((l.colour >> 8 & 0xFF) * k),
 				math.floor((l.colour & 0xFF) * k))
 			or 'result "0"'
+	end
+	for material, g in pairs(daynight.glows) do
+		local slot = tonumber(e.getalias("matslot_" .. material))
+		if slot then
+			local k = lit(g, hour)
+			e.texparam(slot, "glowcolor", g.r * k, g.g * k, g.b * k, 0)
+		end
 	end
 	local sun, sky, ambient, bright = daynight_light(hour)
 	local yaw, pitch, up = daynight_sky(hour)

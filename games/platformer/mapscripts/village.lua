@@ -8,5 +8,6 @@ local e = engine
 
 e.r_mapscript_signal("load", handler(function()
 	daynight_lights(1, 96, 0xFFC070, 18.5, 6.5)
+	daynight_glow("ventana_luz", 1.6, 1.15, 0.6, 18.5, 6.5)
 	daynight_start(600000, 8)
 end))

@@ -2542,6 +2542,21 @@ void texalpha(float *front, float *back)
 }
 COMMAND(texalpha, "ff");
 
+// texparam SLOT NAME X [Y Z W]: a shader parameter of a texture slot, changed
+// while playing, in all its variants; as the glow of windows at night
+// (setshaderparam sets them when the slot is made). Only parameters the slot
+// sets itself.
+ICOMMAND(texparam, "isffff", (int *index, const char *name, float *x, float *y, float *z, float *w),
+{
+    if(!slots.inrange(*index)) return;
+    Slot &s = *slots[*index];
+    float val[4];
+    val[0] = *x; val[1] = *y; val[2] = *z; val[3] = *w;
+    loopv(s.params) if(!strcmp(s.params[i].name, name)) memcpy(s.params[i].val, val, sizeof(val));
+    for(VSlot *vs = s.variants; vs; vs = vs->next)
+        loopv(vs->params) if(!strcmp(vs->params[i].name, name)) memcpy(vs->params[i].val, val, sizeof(val));
+});
+
 void texcolor(float *r, float *g, float *b)
 {
     if(!defslot) return;

@@ -26,23 +26,18 @@ import sys
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(HERE, ".."))
 import lamiaemap as lm
+import materials
 
 ROOT = sys.argv[1] if len(sys.argv) > 1 else "."
 NAME = sys.argv[2] if len(sys.argv) > 2 else "villagehills"
 BASE, WATER = 96, 144
 START = (512, 512)
 SQUARE = (START[0] + 56, START[1] + 40)  # the village square, a little way from where the player starts
-# slots: side-art.cfg has 4 stone, 3 wooden wall, 6 floor; this script adds 7 and 8
-STONE, WOOD, FLOOR, ROOF, BRICK = 4, 3, 6, 7, 8
-EXTRA_TEXTURES = """
-setshader bumpworld
-texture 0 "textures/blindabuser/ba_rooftile.png" // 7
-texture n "textures/blindabuser/ba_rooftile_nm.png"
-
-setshader bumpworld
-texture 0 "textures/blindabuser/ba_brickwall.png" // 8
-texture n "textures/blindabuser/ba_brickwall_nm.png"
-"""
+# named materials (config/materials.cfg), in slots after side-art.cfg's own
+with open(os.path.join(HERE, "..", "..", "games", "platformer", "maps", "side-art.cfg")) as f:
+    pal = materials.Palette(f.read())
+STONE, WOOD, FLOOR, ROOF, BRICK = pal("piedra"), pal("madera_vieja"), pal("madera"), pal("tejas"), pal("ladrillo")
+WINDOW = pal("ventana_luz")   # lit at night (mapscripts/village.lua)
 
 
 def height(x, y):
@@ -157,7 +152,8 @@ m.fill((0, 0, 0), (1024, 1024, BASE), tex=STONE)
 m.set_material((0, 0, BASE), (1024, 1024, WATER), lm.MAT_WATER)
 for x0, y0, z, w, d, door, wall, _ in plan:
     # lights in group 1, which the village's map script turns on at night
-    m.house((x0, y0, z), (w, d), wall=wall, floor=FLOOR, roof=ROOF, base=STONE, door=door, lightgroup=1)
+    m.house((x0, y0, z), (w, d), wall=wall, floor=FLOOR, roof=ROOF, base=STONE, door=door, lightgroup=1,
+            window=WINDOW)
 m.optimize()
 m.add_models(models)
 m.add_props(props, first=len(models))
@@ -180,7 +176,7 @@ with open(os.path.join(HERE, "..", "..", "games", "platformer", "maps", "side-ar
     art = f.read().replace("mapmodelreset\n", "mapmodelreset\n" + lm.mapmodel_cfg(models)
                            + props.mapmodel_cfg(first=len(models)), 1)
 with open(os.path.join(mapdir, NAME + "-art.cfg"), "w") as f:
-    f.write(art + EXTRA_TEXTURES)
+    f.write(art + pal.cfg())
 print("wrote %d houses, %d villagers, %d tiles, %d plants and stones, %d waypoints and %s" % (
     len(plan), len(reached), len(models), len(props.placed), len(waypoints.points), os.path.join(mapdir, NAME + ".ogz")))
 for x0, y0, z, w, d, door, _, _ in plan:

@@ -833,7 +833,7 @@ class Map:
         return e
 
     def house(self, lo, size, height=40, wall=3, floor=6, roof=1, base=4,
-              door="-y", windows=True, thickness=8, overhang=8, light=True, lightgroup=0):
+              door="-y", windows=True, thickness=8, overhang=8, light=True, lightgroup=0, window=None):
         """A house of cubes: lo is the (x, y, z) corner of its floor, size its
         (width along x, depth along y). Walls height units high and thickness
         thick, with a door in the wall facing door ("-x", "+x", "-y", "+y"),
@@ -845,7 +845,8 @@ class Map:
         doesn't show through the floor. With a lightgroup N, the engine asks
         the script alias light_N for the light's radius and colour every
         frame, so scripts can switch it on and off (daynight.lua does so at
-        dusk and dawn)."""
+        dusk and dawn). With a window slot, the windows have a pane of it,
+        as a lit window (materials' ventana_luz), and aren't open."""
         x0, y0, z = (int(v) for v in lo)
         w, d = (int(v) for v in size)
         x1, y1, top, t, o = x0 + w, y0 + d, z + int(height), int(thickness), int(overhang)
@@ -871,9 +872,13 @@ class Map:
             mid = ((y0 + y1) if axis == 0 else (x0 + x1)) // 2
             mid -= mid % 8
             if axis == 0:
-                self.carve((a, mid - width // 2, z0), (b, mid + width // 2, z1))
+                hole = ((a, mid - width // 2, z0), (b, mid + width // 2, z1))
             else:
-                self.carve((mid - width // 2, a, z0), (mid + width // 2, b, z1))
+                hole = ((mid - width // 2, a, z0), (mid + width // 2, b, z1))
+            if name != door and window is not None:
+                self.fill(hole[0], hole[1], tex=window)
+            else:
+                self.carve(*hole)
         # the roof: two slopes meeting at the ridge, overhanging the walls
         if w >= d:
             half = d // 2
