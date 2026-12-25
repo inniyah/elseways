@@ -2106,6 +2106,9 @@ void cascadedshadowmap::setup()
 
 VAR(csmnearplane, 1, 1, 16);
 VAR(csmfarplane, 64, 1024, 16384);
+float shadowfocus = 0;
+FVAR(csmfocusnear, 0, 0.5f, 1); // with shadowfocus: where the first map begins, and ends, as parts of it
+FVAR(csmfocusfar, 1, 1.75f, 16);
 FVAR(csmpradiustweak, 1e-3f, 1, 1e3f);
 FVAR(csmdepthrange, 0, 1024, 1e6f);
 FVAR(csmdepthmargin, 0, 0.1f, 1e3f);
@@ -2120,6 +2123,27 @@ VAR(csmcull, 0, 1, 1);
 void cascadedshadowmap::updatesplitdist()
 {
     float lambda = csmsplitweight, nd = csmnearplane, fd = csmfarplane, ratio = fd/nd;
+    if(shadowfocus > 0)
+    {
+        // a camera far from what it looks at: nothing much is near it, so the
+        // first map goes from halfway there to well behind it, where the
+        // player and what is around the player are, all in one map; the
+        // others share what is further out
+        nd = max(nd, shadowfocus*csmfocusnear);
+        float mid = shadowfocus*csmfocusfar;
+        fd = max(fd, mid*2);
+        splits[0].nearplane = nd;
+        if(csmsplits < 2) { splits[0].farplane = fd; return; }
+        float ratio2 = fd/mid;
+        for(int i = 1; i < csmsplits; ++i)
+        {
+            float si = (i - 1) / float(csmsplits - 1);
+            splits[i].nearplane = lambda*(mid*pow(ratio2, si)) + (1-lambda)*(mid + (fd - mid)*si);
+            splits[i-1].farplane = splits[i].nearplane * 1.005f;
+        }
+        splits[csmsplits-1].farplane = fd;
+        return;
+    }
     splits[0].nearplane = nd;
     for(int i = 1; i < csmsplits; ++i)
     {

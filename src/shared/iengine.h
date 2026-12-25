@@ -313,6 +313,8 @@ extern float modelcut; // nor small map models (trees, rocks) whose middle is ne
 extern bool modelcutover; // nor those that stand across the line from the camera to modelcutpos
 extern vec modelcutpos;
 extern float raymodelmin; // rays (raycube with RAY_POLY) go through map models smaller than this
+extern float shadowfocus; // how far from the camera what it looks at is, when that is far (a side view): the
+                          // sun's shadow maps are spent around it rather than near the camera; 0 for none
 extern float viewfov; // the game's field of view in place of the player's, 0 for none
 extern vec worldpos, camdir, camright, camup;
 extern float curfov, fovy, aspect;

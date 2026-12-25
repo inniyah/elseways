@@ -418,6 +418,7 @@ namespace view
 		viewcut = modelcut = 0;
 		modelcutover = false;
 		viewfov = 0;
+		shadowfocus = 0;
 		followyawset = false;
 		if(!active() || camprofile != 1 || !d) return false;
 		viewfov = camfov; // narrow, from far away, flattens the view like a long lens
@@ -466,6 +467,8 @@ namespace view
 			pitchnow += (movenodepitch - campitch) * nodeblend;
 			dist += (movenodedist - camdist) * nodeblend;
 		}
+		// far away: spend the sun's shadow maps around the player
+		if(dist >= 192) shadowfocus = dist;
 		vec dir(yawnow * RAD, pitchnow * RAD);
 		int place = effectivemove() == 3 ? placecut() : -1;
 		bool cutting = (camcut || place > 0) && place >= 0 && effectivemove() == 3;
