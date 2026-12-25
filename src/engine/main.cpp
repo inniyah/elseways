@@ -659,6 +659,9 @@ static void checkmousemotion(float &dx, float &dy)
 // SDL3 reports mouse motion in floats; carry the fractions over to the next frame
 static float mouseremx = 0, mouseremy = 0;
 
+extern bool gamepadevent(const SDL_Event &event);
+extern void updategamepads();
+
 void checkinput()
 {
     if(interceptkeysym) clearinterceptkey();
@@ -668,6 +671,7 @@ void checkinput()
     while(pumpevents(events))
     {
         SDL_Event &event = events.remove();
+        if(gamepadevent(event)) continue;
 
         bool windowevent = event.type >= SDL_EVENT_WINDOW_FIRST && event.type <= SDL_EVENT_WINDOW_LAST;
         if(focused && !windowevent) { if(grabinput != (focused>0)) inputgrab(grabinput = focused>0, shouldgrab); focused = 0; }
@@ -773,6 +777,7 @@ void checkinput()
         }
     }
     if(focused) { if(grabinput != (focused>0)) inputgrab(grabinput = focused>0, shouldgrab); focused = 0; }
+    updategamepads();
     if(mousemoved) resetmousemotion();
 }
 
@@ -1034,6 +1039,7 @@ int main(int argc, char **argv)
 
         SDL_SetAppMetadata("Lamiae", version, "org.lamiae.Lamiae");
         if(!SDL_Init(SDL_INIT_VIDEO|SDL_INIT_AUDIO)) fatal("Unable to initialize SDL: %s", SDL_GetError());
+        if(!SDL_InitSubSystem(SDL_INIT_GAMEPAD)) conoutf(CON_WARN, "no gamepads: %s", SDL_GetError());
     }
 
     logoutf("init: net");
@@ -1095,6 +1101,10 @@ int main(int argc, char **argv)
         setdefaults();
 
     execfile(game::autoexec(), false);
+    // gamepad binds for what isn't bound already, the game's own first
+    formatstring(confname, "config/%s/gamepad.cfg", game::gameident());
+    execfile(confname, false);
+    execfile("config/gamepad.cfg", false);
     initing = NOT_INITING;
 
     identflags &= ~IDF_PERSIST;

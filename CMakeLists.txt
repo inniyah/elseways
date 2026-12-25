@@ -163,7 +163,7 @@ set(SHARED_SOURCES
 set(ENGINE_SOURCES
     engine/aa.cpp engine/bih.cpp engine/blend.cpp engine/client.cpp
     engine/command.cpp engine/console.cpp engine/luascript.cpp engine/dynlight.cpp engine/grass.cpp
-    engine/light.cpp engine/main.cpp engine/material.cpp engine/movie.cpp
+    engine/light.cpp engine/main.cpp engine/gamepad.cpp engine/material.cpp engine/movie.cpp
     engine/normal.cpp engine/octa.cpp engine/octaedit.cpp engine/octarender.cpp
     engine/pvs.cpp engine/physics.cpp engine/rendergl.cpp engine/renderlights.cpp
     engine/rendermodel.cpp engine/renderparticles.cpp engine/rendersky.cpp
