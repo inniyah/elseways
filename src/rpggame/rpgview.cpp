@@ -613,6 +613,14 @@ namespace view
 		if(fabs(across) > half) push.add(vec(n.x, n.y, 0).mul((fabs(across) - half) * (across > 0 ? -1 : 1)));
 		// past either end: only the part beyond it
 		if((pathat <= 0 && along < 0) || (pathat >= e.length() && along > 0)) push.add(vec(t.x, t.y, 0).mul(-along));
+		if(push.iszero()) return;
+		// out of this path but on another, where two run together or cross:
+		// that one, so that the player can choose where they part
+		loopv(edges) if(i != curedge)
+		{
+			float dist, at = edges[i].project(p, -1, dist);
+			if(dist <= half) { enteredge(i, at); return; }
+		}
 		pushback(d, push);
 	}
 
