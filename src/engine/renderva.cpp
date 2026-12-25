@@ -515,7 +515,10 @@ static inline void rendermapmodel(extentity &e)
     if(e.attr[5])
         col = vec4(recip * ((e.attr[5] & 0xFF0000) >> 16), recip * ((e.attr[5] & 0x00FF00) >> 8), recip * (e.attr[5] & 0x0000FF), 1);
 
+    extern const extentity *rendermapmodelent;
+    rendermapmodelent = &e;
     rendermapmodel(e.attr[0], anim, e.o, e.attr[1], e.attr[2], e.attr[3], MDL_CULL_VFC | MDL_CULL_DIST, basetime, e.attr[4] > 0 ? e.attr[4] / 100.f : 1, col);
+    rendermapmodelent = NULL;
 }
 
 void rendermapmodels()

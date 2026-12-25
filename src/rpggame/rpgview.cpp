@@ -523,17 +523,14 @@ namespace view
 			vec2 ahead(dir.x, dir.y);
 			if(!ahead.iszero()) ahead.normalize();
 			stripcut = max(vec2(mid).sub(vec2(cam)).dot(ahead) - keep - camcutmargin, 0.0f);
-			// trees and rocks in front of it are never drawn, nor, in a square
-			// (where the camera is high, and the player anywhere in it), those
-			// clearly nearer to the camera than the player
+			// trees and rocks in front of it are never drawn; and while the
+			// camera is high, as in a square, where the player can be anywhere,
+			// those that stand across the line from the camera to the player
 			modelcut = stripcut;
-			if(nodes.inrange(curnode))
-				modelcut = max(modelcut, vec2(d->o).sub(vec2(cam)).dot(ahead) - 16);
-			// and while the camera is high, those whose crown reaches over the player
 			if(nodeblend > 0.05f)
 			{
 				modelcutover = true;
-				modelcutpos = d->o;
+				modelcutpos = vec(d->o).sub(vec(0, 0, d->eyeheight / 2));
 			}
 		}
 

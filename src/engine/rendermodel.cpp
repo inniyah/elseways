@@ -905,6 +905,12 @@ void clearbatchedmapmodels()
     }
 }
 
+// The map model entity being drawn, if a map model is (renderva.cpp), so
+// that what is left out in front of the player can stay out a moment.
+const extentity *rendermapmodelent = NULL;
+VAR(modelcuthold, 0, 400, 5000); // milliseconds a map model left out in front of the player stays out
+static hashtable<int, int> modelcutheld; // by entity (its address, cut down to an int)
+
 void rendermapmodel(int idx, int anim, const vec &o, float yaw, float pitch, float roll, int flags, int basetime, float size, const vec4 &colorscale)
 {
     if(!mapmodels.inrange(idx)) return;
@@ -933,25 +939,47 @@ void rendermapmodel(int idx, int anim, const vec &o, float yaw, float pitch, flo
         return;
 
     vec4 color = colorscale;
+    // In front of a view cut everything small goes: left out when its middle
+    // is in front of the cut, rather than shown sliced, and whole otherwise;
+    // its shadow too. Not big things (the ground's tiles, buildings): those
+    // are shown in section.
+    if(viewcut > 0 && !drawtex && radius <= 160 &&
+       vec(camera1->yaw*RAD, 0.0f).dot(vec(center).sub(camera1->o)) < viewcut) // level, as the cut is
+        return;
     // In front of where the player is (modelcut), only what could hide it
     // goes: not grass and small bushes, which don't, and would come and go
-    // as the path turns. In front of a view cut, everything small does.
-    float cut = max(viewcut, radius >= modelcutmin ? modelcut : 0.0f);
-    if(cut > 0 && !drawtex && radius <= 160)
+    // as the path turns.
+    if(radius >= modelcutmin && radius <= 160 && !drawtex && (modelcut > 0 || modelcutover))
     {
-        // leave it out when its middle is in front of the cut, rather than
-        // show it sliced, and whole otherwise; its shadow too. Not big things
-        // (the ground's tiles, buildings): those are shown in section.
-        float along = vec(camera1->yaw*RAD, 0.0f).dot(vec(center).sub(camera1->o)); // level, as the cut is
-        if(along < cut) return;
-    }
-    if(modelcutover && radius >= modelcutmin && radius <= 160 && !drawtex)
-    {
-        // seen from high up, a tree whose crown reaches over the player
-        // covers it: how far it spreads sideways, not how tall it is (a slim
-        // poplar is tall, and its round bound wide, but its crown narrow)
-        float spread = max(bbradius.x, bbradius.y) * size;
-        if(vec2(center).dist(vec2(modelcutpos)) < spread) return;
+        bool out = false;
+        // what stands in front of the player, from a little further than the cut
+        if(modelcut > 0 && vec(camera1->yaw*RAD, 0.0f).dot(vec(center).sub(camera1->o)) < modelcut) out = true;
+        // seen from high up, what stands across the line from the camera to
+        // the player, by its box (a slim tree is narrow), not its round bound
+        if(modelcutover)
+        {
+            float spread = max(bbradius.x, bbradius.y) * size, high = max(bbradius.z * size, 1.0f);
+            vec scale(1 / max(spread, 1.0f), 1 / max(spread, 1.0f), 1 / high);
+            vec a = vec(camera1->o).sub(center).mul(scale), b = vec(modelcutpos).sub(center).mul(scale);
+            vec ab = vec(b).sub(a);
+            float t = ab.squaredlen() > 0 ? clamp(-a.dot(ab) / ab.squaredlen(), 0.0f, 0.9f) : 0;
+            if(vec(ab).mul(t).add(a).squaredlen() < 1) out = true;
+        }
+        // once out, it stays out a moment: where the player is, in a square
+        // or on a path, and so the cut, can change back and forth, as when
+        // jumping at the edge of a square, and it would flicker
+        if(rendermapmodelent)
+        {
+            if(modelcutheld.numelems > 4096) modelcutheld.clear(); // of maps gone
+            int key = int(size_t(rendermapmodelent) >> 3);
+            if(out) modelcutheld[key] = lastmillis;
+            else
+            {
+                int *held = modelcutheld.access(key);
+                if(held && lastmillis - *held < modelcuthold && lastmillis >= *held) out = true;
+            }
+        }
+        if(out) return;
     }
 
     batchedmodel &b = batchedmodels.add();
