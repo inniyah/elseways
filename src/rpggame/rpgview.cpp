@@ -32,6 +32,8 @@ namespace view
 	VAR(camcollide, 0, 0, 1);          // pull the camera in front of walls
 	FVAR(camradius, 0, 4, 64);         // with camcollide, how far it keeps from them
 	FVAR(camturnspeed, 0, 0, 10);      // mouse turns the follow camera around the player; 0 keeps it fixed
+	VAR(camcut, 0, 0, 1);              // on paths (moveprofile 3): don't draw what stands between the camera and the strip
+	FVAR(camcutmargin, 0, 8, 1024);    // how far before the strip the cut is
 
 	// Movement profiles
 	//   0: free; the mouse turns the player and keys move relative to the view
@@ -331,6 +333,7 @@ namespace view
 	bool recomputecamera(physent *&camera1, physent &tempcamera, bool &detachedcamera)
 	{
 		rpgent *d = game::player1;
+		viewcut = 0;
 		if(!active() || camprofile != 1 || !d) return false;
 
 		float yawnow = camyaw;
@@ -378,7 +381,16 @@ namespace view
 			dist += (movenodedist - camdist) * nodeblend;
 		}
 		vec dir(yawnow * RAD, pitchnow * RAD);
-		if(camcollide && dist > 0)
+		bool cutting = camcut && effectivemove() == 3;
+		if(cutting)
+		{
+			// a cut through everything nearer than the strip along the path, or
+			// than the near side of a node: walls, rocks and hills in front go,
+			// and the camera stays where it is
+			float keep = edges.inrange(curedge) ? movepathwidth / 2 : nodes.inrange(curnode) ? nodes[curnode].radius : 0;
+			viewcut = max(dist - keep - camcutmargin, 0.0f);
+		}
+		else if(camcollide && dist > 0)
 		{
 			// a thin cone of rays rather than one, so that a slope passing
 			// beside the camera doesn't cut through the view

@@ -925,6 +925,17 @@ void rendermapmodel(int idx, int anim, const vec &o, float yaw, float pitch, flo
     else if(flags&(MDL_CULL_VFC|MDL_CULL_DIST|MDL_CULL_OCCLUDED) && cullmodel(m, center, radius, flags))
         return;
 
+    vec4 color = colorscale;
+    if(viewcut > 0 && !shadowmapping && !drawtex && radius <= 96)
+    {
+        // a view cut goes through it, or nearly: fade it out, all the way
+        // when its middle is in front of the cut, rather than show it sliced.
+        // Not big things (ground, buildings): those are shown in section.
+        float along = vec(camera1->yaw*RAD, camera1->pitch*RAD).dot(vec(center).sub(camera1->o));
+        color.a *= clamp((along - viewcut) / max(radius, 8.0f), 0.0f, 1.0f);
+        if(color.a <= 0) return;
+    }
+
     batchedmodel &b = batchedmodels.add();
     b.pos = o;
     b.center = center;
@@ -936,7 +947,7 @@ void rendermapmodel(int idx, int anim, const vec &o, float yaw, float pitch, flo
     b.basetime = basetime;
     b.basetime2 = 0;
     b.sizescale = size;
-    b.colorscale = colorscale;
+    b.colorscale = color;
     b.flags = flags | MDL_MAPMODEL;
     b.visible = visible;
     b.d = NULL;

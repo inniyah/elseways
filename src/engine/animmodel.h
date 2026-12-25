@@ -225,6 +225,7 @@ struct animmodel : model
                 opts[optslen++] = '0' + numlayers;
                 if(layerbumpmapped()) opts[optslen++] = 'n';
                 if(doublesided()) opts[optslen++] = 'c';
+                if(!shouldcullface()) opts[optslen++] = 'k'; // seen from both sides: no dark section
                 opts[optslen++] = '\0';
 
                 defformatstring(name, "model%s", opts);
@@ -241,6 +242,7 @@ struct animmodel : model
             if(envmapped()) { opts[optslen++] = 'm'; opts[optslen++] = 'e'; }
             else if(masked()) opts[optslen++] = 'm';
             if(doublesided()) opts[optslen++] = 'c';
+            if(!shouldcullface()) opts[optslen++] = 'k'; // seen from both sides: no dark section
             opts[optslen++] = '\0';
 
             defformatstring(name, "model%s", opts);
@@ -272,7 +274,7 @@ struct animmodel : model
 
         void bind(mesh &b, const animstate *as)
         {
-            if(shouldcullface())
+            if(shouldcullface() && !cutcaps)
             {
                 if(!enablecullface) { glEnable(GL_CULL_FACE); enablecullface = true; }
             }
@@ -1754,7 +1756,7 @@ struct animmodel : model
     void endrender()
     {
         if(lastvbuf || lastebuf) disablevbo();
-        if(!enablecullface) glEnable(GL_CULL_FACE);
+        if(!enablecullface && !cutcaps) glEnable(GL_CULL_FACE);
         if(enabledepthoffset) disablepolygonoffset(GL_POLYGON_OFFSET_FILL);
     }
 };

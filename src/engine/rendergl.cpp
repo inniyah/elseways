@@ -1543,6 +1543,10 @@ extern const matrix4 invviewmatrix(vec(-1, 0, 0), vec(0, 0, -1), vec(0, 1, 0));
 matrix4 cammatrix, projmatrix, camprojmatrix, invcammatrix, invcamprojmatrix, invprojmatrix;
 
 FVAR(nearplane, 0.01f, 0.54f, 2.0f);
+// the main view shows nothing nearer than this, when the game sets it: a cut
+// through what stands between the camera and the player (0: off)
+float viewcut = 0;
+bool cutcaps = false; // drawing the g-buffer with back faces, for the sections of a cut
 
 vec calcavatarpos(const vec &pos, float dist)
 {
@@ -2466,7 +2470,7 @@ void gl_drawview()
 
     farplane = worldsize*2;
 
-    projmatrix.perspective(fovy, aspect, nearplane, farplane);
+    projmatrix.perspective(fovy, aspect, max(nearplane, viewcut), farplane);
     setcamprojmatrix();
 
     glEnable(GL_CULL_FACE);

@@ -132,6 +132,7 @@ extern int vieww, viewh;
 extern int fov;
 extern float curfov, fovy, aspect, forceaspect;
 extern float nearplane;
+extern bool cutcaps;
 extern int farplane;
 extern bool hdrfloat;
 extern float ldrscale, ldrscaleb;
