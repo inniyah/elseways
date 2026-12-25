@@ -87,9 +87,11 @@ ROOF = GROUND + 112
 # it), so that the cut takes all of it
 m.fill((HX0, BACK - 48, GROUND), (HX1, FRONT + 32, ROOF + 16), tex=(BRICK, STONE))
 m.carve((HX0 + 16, BACK - 8, GROUND), (HX1 - 16, FRONT + 16, ROOF))
-# doors in its side walls, as wide as the street
+# doors in its side walls, from the back of the street to the front wall:
+# what of a side wall is left between the street and the cut would stand
+# in section in front of the door
 for x0 in (HX0, HX1 - 16):
-    m.carve((x0, BACK, GROUND), (x0 + 16, FRONT, GROUND + 72))
+    m.carve((x0, BACK, GROUND), (x0 + 16, FRONT + 16, GROUND + 72))
 # shelves at the back, one above the other, and a crate to start the climb
 m.fill((HX0 + 48, BACK - 8, GROUND), (HX0 + 80, BACK + 24, GROUND + 20), tex=(WOOD, WOOD))
 SHELF1, SHELF2 = GROUND + 40, GROUND + 72
