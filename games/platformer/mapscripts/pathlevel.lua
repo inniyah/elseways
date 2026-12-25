@@ -24,6 +24,7 @@ local function onpath()
 	e.camheight = 12
 	e.airjumps = 1
 	e.camcollide = 1
+	e.camcut = 1 -- nothing between the camera and the path hides the player
 end
 
 e.r_mapscript_signal("enter", handler(onpath))
