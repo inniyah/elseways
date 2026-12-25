@@ -465,6 +465,14 @@ namespace view
 		float wantlift = 0;
 		if(effectivemove() == 3 && camlift && cutamount <= 0 && dist > 0 && !(cutting && indoors))
 		{
+			// only what stands in front of the strip (or the node): what is in
+			// it (crates, steps) is where the player plays, and the player may
+			// go behind it without the camera bobbing up and down
+			vec2 mid = edges.inrange(curedge) ? edges[curedge].point(pathat) : nodes.inrange(curnode) ? nodes[curnode].o : vec2(d->o);
+			float keep = edges.inrange(curedge) ? edges[curedge].half() : nodes.inrange(curnode) ? nodes[curnode].radius : 0;
+			vec2 toward(-dir.x, -dir.y);
+			if(!toward.iszero()) toward.normalize();
+			float ahead = max(keep - vec2(d->o).sub(mid).dot(toward), 0.0f); // from the player to the strip's near edge
 			vec head = vec(d->o).sub(vec(0, 0, 2)), waist = vec(d->o).sub(vec(0, 0, d->eyeheight / 2));
 			// over hills and walls: small models in front (trees) aren't drawn
 			raymodelmin = 97;
@@ -472,7 +480,16 @@ namespace view
 			{
 				vec cam = vec(camfocus).sub(vec(yawnow * RAD, (pitchnow - lift) * RAD).mul(dist));
 				wantlift = lift;
-				if(!between(head, cam, true) || !between(waist, cam, true)) break;
+				bool seen = false;
+				loopk(2)
+				{
+					vec from = k ? waist : head, ray = vec(cam).sub(from);
+					float flat = vec2(ray).dot(toward);
+					if(flat <= ahead) { seen = true; break; }
+					from.add(ray.mul(ahead / flat)); // where the ray leaves the strip
+					if(!between(from, cam, true)) { seen = true; break; }
+				}
+				if(seen) break;
 			}
 			raymodelmin = 0;
 		}

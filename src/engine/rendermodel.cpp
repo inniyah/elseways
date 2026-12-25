@@ -584,7 +584,13 @@ static inline void disablecullmodelquery()
 
 static inline int cullmodel(model *m, const vec &center, float radius, int flags, dynent *d = NULL)
 {
-    if(flags&MDL_CULL_DIST && center.dist(camera1->o)/radius>maxmodelradiusdistance) return MDL_CULL_DIST;
+    if(flags&MDL_CULL_DIST)
+    {
+        // by how big it looks: through a narrower view (a long lens) a thing
+        // far away looks as big as through a wide one close by
+        float zoom = curfov > 0 && fov > 0 && curfov < fov ? tanf(curfov/2*RAD)/tanf(fov/2*RAD) : 1;
+        if(center.dist(camera1->o)*zoom/radius>maxmodelradiusdistance) return MDL_CULL_DIST;
+    }
     if(flags&MDL_CULL_VFC && isfoggedsphere(radius, center)) return MDL_CULL_VFC;
     if(flags&MDL_CULL_OCCLUDED && modeloccluded(center, radius)) return MDL_CULL_OCCLUDED;
     else if(flags&MDL_CULL_QUERY && d->query && d->query->owner==d && checkquery(d->query)) return MDL_CULL_QUERY;
