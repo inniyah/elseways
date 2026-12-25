@@ -995,6 +995,16 @@ class Props:
             y += spacing
         return count
 
+    def place(self, model, x, y, z, yaw=None, scale=100, room=0):
+        """Place one thing at (x, y), its foot at height z; yaw at random if
+        None. It keeps room units around it free of what scatter places."""
+        yaw = self.random.randrange(360) if yaw is None else int(yaw)
+        self.placed.append((self._model(model), float(x), float(y), float(z), yaw, int(round(scale))))
+        if room:
+            self._rooms.setdefault((int(x // 32), int(y // 32)), []).append((float(x), float(y), float(room)))
+            self._maxroom = max(self._maxroom, float(room))
+        return self
+
     def mapmodel_cfg(self, first=0):
         return mapmodel_cfg([(name, 0, 0) for name in self.models], first)
 

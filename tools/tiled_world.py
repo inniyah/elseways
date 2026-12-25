@@ -1,0 +1,395 @@
+#!/usr/bin/env python3
+"""A world of paths and squares, drawn in Tiled, made into a level of the
+platformer: the ground from a tile layer of heights, the squares from
+ellipses, the paths between them from polylines, trees and coins from
+objects. Seen from above in Tiled; in the game, the player goes along the
+paths seen from the side and walks freely in the squares (moveprofile 3).
+
+    python3 tools/tiled_world.py MAP.tmx ROOT [mapname]
+
+writes, under ROOT (the repository, or your home folder for the engine):
+  media/models/generated/<mapname>/      the ground
+  games/platformer/maps/<mapname>.ogz    the map
+  games/platformer/maps/<mapname>-art.cfg
+
+and adds the map to games/platformer.cfg if it isn't there. mapname is the
+map's "nombre" property, or the file's name. Then, in the game:
+/map <mapname>, and F8 loads it again after you change it. With --watch,
+it makes the level again whenever the map is saved.
+
+What the map holds (names in Spanish or English; see tools/tiled/ for an
+example and the tileset, and tools/README.md):
+
+  map properties  agua (water): the water level, 144; ancho (width): of
+                  the paths, 32; suavizado (smoothing): how round the
+                  ground is, in pixels, 64
+  terreno         a tile layer of the terreno.tsx tileset: each tile's
+  (terrain)       altura (height) and suelo (ground: hierba, tierra, arena,
+                  roca)
+  plazas          ellipses: places where paths meet, as big as drawn
+  (squares)       corte (cut): auto, nunca, siempre
+  caminos         polylines, smoothed into curves; an end on a square joins
+  (paths)         it. ancho (width), corte (cut), monedas (coins): true
+  objetos         points and shapes by their class: inicio (start, a point),
+  (objects)       arbol (tree, a point), bosque (forest, a rectangle or
+                  polygon), moneda (coin, a point)
+
+1 pixel in Tiled is 1 unit in the game; the map must be a multiple of 256
+pixels a side, and its tiles square.
+"""
+
+import math
+import os
+import re
+import sys
+import time
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, HERE)
+import lamiaemap as lm
+import tiled
+
+BASE = 96
+STONE, WOOD, PLANK = 4, 3, 6
+TREES = ["vini/tree", "wind/trees/tree1", "wind/trees/green1", "vini/tree3"]
+BUSHES = ["vini/bush", "wind/trees/shrub1"]
+GRASS = ["wind/trees/grass1", "vini/grass"]
+GROUNDS = {  # suelo: texture, normal map
+    "arena": ("textures/pk02/pk02_sand01_C.png", "textures/pk02/pk02_sand01_N.png"),
+    "tierra": ("textures/blindabuser/ba_dirtstones.png", "textures/blindabuser/ba_dirtstones_nm.png"),
+    "roca": ("textures/blindabuser/ba_rock_new.png", "textures/blindabuser/ba_rock_new_nm.png"),
+    "hierba": ("textures/blindabuser/ba_grass_new.png", "textures/blindabuser/ba_grass_new_nm.png"),
+}
+SYNONYMS = {"sand": "arena", "dirt": "tierra", "earth": "tierra", "rock": "roca", "grass": "hierba",
+            "terrain": "terreno", "squares": "plazas", "paths": "caminos", "objects": "objetos",
+            "height": "altura", "ground": "suelo", "water": "agua", "width": "ancho", "cut": "corte",
+            "coins": "monedas", "smoothing": "suavizado", "name": "nombre",
+            "start": "inicio", "tree": "arbol", "forest": "bosque", "coin": "moneda",
+            "never": "nunca", "always": "siempre"}
+CUTS = {"": "", "auto": "", "nunca": "never", "siempre": "always", "no": "never", "si": "always"}
+
+
+def es(word):
+    """A name or value in Spanish, as the rest of this uses them."""
+    w = str(word).strip().lower()
+    return SYNONYMS.get(w, w)
+
+
+def prop(props, name, default=None):
+    for k, v in props.items():
+        if es(k) == name:
+            return v
+    return default
+
+
+class Problem(Exception):
+    pass
+
+
+def smooth(points, step=12.0):
+    """A curve through the points (Catmull-Rom), a point every step or so."""
+    if len(points) < 2:
+        return list(points)
+    out = []
+    n = len(points)
+    for k in range(n - 1):
+        p0, p1, p2, p3 = points[max(k - 1, 0)], points[k], points[k + 1], points[min(k + 2, n - 1)]
+        seg = math.hypot(p2[0] - p1[0], p2[1] - p1[1])
+        parts = max(1, int(seg / step))
+        for s in range(parts):
+            t = s / float(parts)
+            t2, t3 = t * t, t * t * t
+            out.append(tuple(0.5 * (2 * p1[i] + (-p0[i] + p2[i]) * t + (2 * p0[i] - 5 * p1[i] + 4 * p2[i] - p3[i]) * t2
+                                    + (-p0[i] + 3 * p1[i] - 3 * p2[i] + p3[i]) * t3) for i in range(2)))
+    out.append(tuple(points[-1]))
+    return out
+
+
+def length(points):
+    return sum(math.hypot(b[0] - a[0], b[1] - a[1]) for a, b in zip(points, points[1:]))
+
+
+def inside(poly, x, y):
+    hit = False
+    for (ax, ay), (bx, by) in zip(poly, poly[1:] + poly[:1]):
+        if (ay > y) != (by > y) and x < ax + (y - ay) * (bx - ax) / (by - ay):
+            hit = not hit
+    return hit
+
+
+def build(path, root, name=None, out=print):
+    src = tiled.load(path)
+    tw, th = src.tilewidth, src.tileheight
+    if tw != th:
+        raise Problem("the map's tiles must be square (they are %dx%d)" % (tw, th))
+    W, H = src.width * tw, src.height * th
+    if W % 256 or H % 256:
+        raise Problem("the map must be a multiple of 256 pixels a side (it is %dx%d): with tiles of %d, "
+                      "a multiple of %d tiles" % (W, H, tw, 256 // tw))
+    worldsize = 1024
+    while worldsize < max(W, H):
+        worldsize *= 2
+    name = name or prop(src.properties, "nombre") or os.path.splitext(os.path.basename(path))[0]
+    name = re.sub(r"[^A-Za-z0-9_]", "_", name)
+    water = float(prop(src.properties, "agua", 144))
+    width = float(prop(src.properties, "ancho", 32))
+    smoothing = float(prop(src.properties, "suavizado", 64))
+
+    def world(px, py):
+        """Tiled's pixels (y down) to the world (y up, north at the top)."""
+        return (float(px), float(H - py))
+
+    def where(px, py):
+        return "(%d, %d) in Tiled" % (px, py)
+
+    # --- the ground: heights and grounds from the terrain layer -------------
+    layer = src.layer("terreno") or src.layer("terrain")
+    if not isinstance(layer, tiled.TileLayer):
+        raise Problem("no tile layer 'terreno' with the ground's heights")
+    rows, grounds = [], []
+    for jj in range(src.height):         # from the bottom of the map: world y up
+        j = src.height - 1 - jj
+        hr, gr = [], []
+        for i in range(src.width):
+            t = layer.tile(i, j)
+            props = t.properties if t else {}
+            hr.append(float(prop(props, "altura", 168)))
+            gr.append(es(prop(props, "suelo", "hierba")))
+        rows.append(hr)
+        grounds.append(gr)
+    height = lm.HeightGrid(rows, origin=(tw / 2.0, tw / 2.0), step=tw).smoothed(smoothing)
+
+    def ground(x, y):
+        i = min(max(int(x // tw), 0), src.width - 1)
+        j = min(max(int(y // tw), 0), src.height - 1)
+        return grounds[j][i]
+
+    terrain = lm.TerrainMesh(height, area=(0, 0, W, H), tile=256, grid=8)
+
+    # --- squares -------------------------------------------------------------
+    squares = []  # (x, y, radius, cut, label)
+    sq = src.layer("plazas") or src.layer("squares")
+    for o in (sq.objects if isinstance(sq, tiled.ObjectLayer) else []):
+        if o.shape != "ellipse":
+            out("aviso: in 'plazas', %s is not an ellipse: left out" % where(o.x, o.y))
+            continue
+        cx, cy = o.middle()
+        x, y = world(cx, cy)
+        r = max(8.0, (o.width + o.height) / 4.0)
+        cut = CUTS.get(es(prop(o.properties, "corte", "")), "")
+        squares.append((x, y, r, cut, o.name or str(len(squares) + 1)))
+    for x, y, r, cut, label in squares:
+        z = sum(height(x + dx * r * 0.6, y + dy * r * 0.6) for dx in (-1, 0, 1) for dy in (-1, 0, 1)) / 9.0
+        terrain.flatten((x - r, y - r), (x + r, y + r), z, margin=32)
+
+    # --- paths ---------------------------------------------------------------
+    edges = []  # (from id or -1, to id or -1, points, width, cut, coins)
+    pl = src.layer("caminos") or src.layer("paths")
+    for o in (pl.objects if isinstance(pl, tiled.ObjectLayer) else []):
+        if o.shape != "polyline":
+            out("aviso: in 'caminos', %s is not a polyline: left out" % where(o.x, o.y))
+            continue
+        pts = [world(*p) for p in o.points()]
+        ends = []
+        for k in (0, -1):
+            px, py = pts[k]
+            best = None
+            for si, (x, y, r, cut, label) in enumerate(squares):
+                d = math.hypot(px - x, py - y)
+                if d <= r + 24 and (best is None or d < best[0]):
+                    best = (d, si)
+            ends.append(best[1] if best else -1)
+        # from the middle of the square at either end
+        if ends[0] >= 0:
+            pts.insert(0, squares[ends[0]][:2])
+        if ends[1] >= 0:
+            pts.append(squares[ends[1]][:2])
+        curve = smooth(pts)
+        w = float(prop(o.properties, "ancho", width))
+        cut = CUTS.get(es(prop(o.properties, "corte", "")), "")
+        coins = prop(o.properties, "monedas", True)
+        if ends[0] < 0 and ends[1] < 0:
+            out("aviso: the path at %s doesn't start or end on a square" % where(*o.points()[0]))
+        for x, y in curve:
+            if not (8 <= x <= W - 8 and 8 <= y <= H - 8):
+                raise Problem("the path at %s goes out of the map" % where(*o.points()[0]))
+        edges.append((ends[0], ends[1], curve, w, cut, coins))
+        terrain.path(curve, width=w + 8, grade=24)
+    if not squares and not edges:
+        raise Problem("no squares ('plazas') and no paths ('caminos')")
+
+    # how steep the paths are, once the ground is cut level across them
+    for a, b, curve, w, cut, coins in edges:
+        steep = None
+        for (ax, ay), (bx, by) in zip(curve, curve[1:]):
+            run = math.hypot(bx - ax, by - ay)
+            if run > 0:
+                angle = math.degrees(math.atan(abs(terrain.height(bx, by) - terrain.height(ax, ay)) / run))
+                if angle > 30 and (steep is None or angle > steep[0]):
+                    steep = (angle, ax, H - ay)
+        if steep:
+            out("aviso: a path is too steep to walk (%d degrees) at %s" % (steep[0], where(steep[1], steep[2])))
+
+    # --- grounds ---------------------------------------------------------------
+    terrain.material(GROUNDS["arena"][0], lambda x, y, z, slope: z < water + 6 or ground(x, y) == "arena",
+                     normalmap=GROUNDS["arena"][1])
+    terrain.material(GROUNDS["tierra"][0], lambda x, y, z, slope: terrain.near_path(x, y)
+                     or terrain.on_flat(x, y) or ground(x, y) == "tierra", normalmap=GROUNDS["tierra"][1])
+    terrain.material(GROUNDS["roca"][0], lambda x, y, z, slope: slope > 34 or ground(x, y) == "roca",
+                     normalmap=GROUNDS["roca"][1])
+    terrain.material(GROUNDS["hierba"][0], normalmap=GROUNDS["hierba"][1])
+    models = terrain.write(root, "generated/" + name, bottom=BASE + 1)
+
+    m = lm.Map.new(worldsize)
+    m.fill((0, 0, 0), (worldsize, worldsize, BASE), tex=STONE)
+    m.flood(terrain.height, water, floor=BASE)
+
+    # --- objects -----------------------------------------------------------------
+    coins = []
+    props = lm.Props(seed=7)
+    start = None
+    forests = []
+    ol = src.layer("objetos") or src.layer("objects")
+    for o in (ol.objects if isinstance(ol, tiled.ObjectLayer) else []):
+        kind = es(o.kind or o.name)
+        if kind == "inicio":
+            start = world(*o.points()[0])
+        elif kind == "arbol":
+            x, y = world(*o.points()[0])
+            props.place(prop(o.properties, "modelo", "") or TREES[len(props.placed) % len(TREES)],
+                        x, y, terrain.height(x, y) - 1, scale=prop(o.properties, "escala", 100), room=24)
+        elif kind == "moneda":
+            x, y = world(*o.points()[0])
+            coins.append((x, y, terrain.height(x, y) + 6))
+        elif kind == "bosque":
+            if o.shape not in ("rectangle", "polygon"):
+                out("aviso: a forest at %s is not a rectangle or polygon" % where(o.x, o.y))
+                continue
+            forests.append([world(*p) for p in o.points()])
+        else:
+            out("aviso: an object of unknown class %r at %s: left out" % (o.kind or o.name, where(o.x, o.y)))
+
+    # coins along the paths, weaving across them, outside the squares
+    for a, b, curve, w, cut, wantcoins in edges:
+        if not wantcoins:
+            continue
+        total = length(curve)
+        s0 = squares[a][2] + 30 if a >= 0 else 30
+        s1 = total - (squares[b][2] + 30 if b >= 0 else 30)
+        s = s0
+        acc, k = 0.0, 0
+        while s < s1:
+            while k < len(curve) - 2 and acc + math.hypot(curve[k + 1][0] - curve[k][0], curve[k + 1][1] - curve[k][1]) < s:
+                acc += math.hypot(curve[k + 1][0] - curve[k][0], curve[k + 1][1] - curve[k][1])
+                k += 1
+            (ax, ay), (bx, by) = curve[k], curve[k + 1]
+            seg = math.hypot(bx - ax, by - ay) or 1.0
+            t = (s - acc) / seg
+            across = (w / 2 - 6) * math.sin(s / 60.0)
+            x = ax + (bx - ax) * t - (by - ay) / seg * across
+            y = ay + (by - ay) * t + (bx - ax) / seg * across
+            coins.append((x, y, terrain.height(x, y) + 6))
+            s += 48
+    for x, y, z in coins:
+        m.add_entity("item", (x, y, z), [0, 1], name="coin")
+
+    if start is None:
+        if squares:
+            x, y, r = squares[0][:3]
+            start = (x + r / 2, y)
+        else:
+            start = edges[0][2][0]
+    m.add_entity("playerstart", (start[0], start[1], terrain.height(*start) + 4), [0])
+    m.optimize()
+
+    def clear(x, y, z, slope):
+        return (z > water + 8 and slope < 30 and not terrain.near_path(x, y, extra=width / 2 + 12)
+                and not terrain.on_flat(x, y, extra=16))
+
+    for poly in forests:
+        xs, ys = [p[0] for p in poly], [p[1] for p in poly]
+        area = (min(xs), min(ys), max(xs), max(ys))
+        props.scatter(terrain.height, TREES, spacing=36, chance=0.8, room=24, scale=(70, 120), area=area,
+                      where=lambda x, y, z, slope, poly=poly: inside(poly, x, y) and clear(x, y, z, slope))
+        props.scatter(terrain.height, BUSHES, spacing=40, chance=0.4, room=10, scale=(70, 130), area=area,
+                      where=lambda x, y, z, slope, poly=poly: inside(poly, x, y) and clear(x, y, z, slope))
+    props.scatter(terrain.height, GRASS, spacing=24, chance=0.4, room=6, scale=(70, 130),
+                  area=(0, 0, W, H), where=clear)
+    m.add_models(models)
+    m.add_props(props, first=len(models))
+    m.vars.update({"atmo": 1, "skylight": 0x505868, "sunlight": 0xE0D0A0,
+                   "sunlightpitch": 40.0, "sunlightyaw": 300.0})
+
+    mapdir = os.path.join(root, "games", "platformer", "maps")
+    os.makedirs(mapdir, exist_ok=True)
+    m.save(os.path.join(mapdir, name + ".ogz"))
+
+    with open(os.path.join(HERE, "..", "games", "platformer", "maps", "side-art.cfg")) as f:
+        art = f.read().replace("mapmodelreset\n", "mapmodelreset\n" + lm.mapmodel_cfg(models)
+                               + props.mapmodel_cfg(first=len(models)), 1)
+    graph = ["movepathclear"]
+    for i, (x, y, r, cut, label) in enumerate(squares):
+        graph.append("movenode %d %.1f %.1f %d %s" % (i + 1, x, y, r, cut or '""'))
+    for a, b, curve, w, cut, wantcoins in edges:
+        graph.append('moveedge %d %d "%s" %d %s' % (a + 1 if a >= 0 else -1, b + 1 if b >= 0 else -1,
+                                                     " ".join("%.1f %.1f" % p for p in curve), w, cut or '""'))
+    art += "\n// made by tools/tiled_world.py from %s\n" % os.path.basename(path)
+    art += "// the squares and the paths between them (mapscripts/pathlevel.lua)\n"
+    art += "mapgraph = [\n\t" + "\n\t".join(graph) + "\n]\n"
+    art += "mappathwidth = %d\n" % width
+    with open(os.path.join(mapdir, name + "-art.cfg"), "w") as f:
+        f.write(art)
+
+    # the game runs the path level's script on it
+    cfg = os.path.join(root, "games", "platformer.cfg")
+    if os.path.exists(cfg):
+        text = open(cfg).read()
+        if not re.search(r"^r_preparemap\s+%s\s" % re.escape(name), text, re.M):
+            lines = text.split("\n")
+            last = max(i for i, l in enumerate(lines) if l.startswith("r_preparemap")) if "r_preparemap" in text else len(lines) - 1
+            lines.insert(last + 1, "r_preparemap %s pathlevel 0" % name)
+            open(cfg, "w").write("\n".join(lines))
+            out("added %s to %s" % (name, cfg))
+    out("wrote %s: %d squares, %d paths, %d coins, %d trees and plants" % (
+        os.path.join(mapdir, name + ".ogz"), len(squares), len(edges), len(coins), len(props.placed)))
+    return name
+
+
+def main(argv):
+    args = [a for a in argv[1:] if not a.startswith("--")]
+    if not args:
+        print(__doc__)
+        return 1
+    path = args[0]
+    root = args[1] if len(args) > 1 else "."
+    name = args[2] if len(args) > 2 else None
+    if "--watch" not in argv:
+        try:
+            build(path, root, name)
+        except (Problem, tiled.TiledError) as e:
+            print("error: %s" % e)
+            return 1
+        return 0
+    # make it again whenever the map (or its tileset) is saved
+    print("watching %s (Ctrl+C to stop)" % path)
+    last = None
+    while True:
+        try:
+            src = os.path.dirname(os.path.abspath(path))
+            stamp = max(os.path.getmtime(os.path.join(src, f)) for f in os.listdir(src)
+                        if f.lower().endswith((".tmx", ".tsx", ".tmj", ".tsj", ".json")))
+            if stamp != last:
+                last = stamp
+                time.sleep(0.3)  # let Tiled finish writing
+                try:
+                    build(path, root, name)
+                    print("ready: F8 in the game loads it again")
+                except (Problem, tiled.TiledError, OSError, ValueError) as e:
+                    print("error: %s" % e)
+            time.sleep(0.5)
+        except KeyboardInterrupt:
+            return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv))

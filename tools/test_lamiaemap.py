@@ -289,6 +289,55 @@ def props():
     return "props: ok"
 
 
+def tiled_maps():
+    """The Tiled reader gives the same from TMX (XML, with zlib data) and TMJ (JSON, CSV data)."""
+    import base64, json, struct, tempfile, zlib
+    sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+    import tiled
+    d = tempfile.mkdtemp()
+    with open(os.path.join(d, "t.tsx"), "w") as f:
+        f.write('<tileset name="t" tilewidth="32" tileheight="32" tilecount="2" columns="2">'
+                '<tile id="1" type="loma"><properties><property name="altura" type="int" value="192"/>'
+                '</properties></tile></tileset>')
+    gids = [1, 2, 0, 2 | 0x80000000]  # one flipped
+    data = base64.b64encode(zlib.compress(struct.pack("<4I", *gids))).decode()
+    with open(os.path.join(d, "m.tmx"), "w") as f:
+        f.write('<map orientation="orthogonal" width="2" height="2" tilewidth="32" tileheight="32">'
+                '<properties><property name="agua" type="int" value="140"/>'
+                '<property name="nivel" type="file" value="lado.tmx"/></properties>'
+                '<tileset firstgid="1" source="t.tsx"/>'
+                '<layer name="terreno" width="2" height="2"><data encoding="base64" compression="zlib">%s</data></layer>'
+                '<objectgroup name="caminos"><object id="3" type="camino" x="10" y="20">'
+                '<properties><property name="monedas" type="bool" value="false"/></properties>'
+                '<polyline points="0,0 30,5"/></object>'
+                '<object id="4" x="40" y="40" width="20" height="10"><ellipse/></object>'
+                '<object id="5" x="1" y="2"><point/></object></objectgroup></map>' % data)
+    with open(os.path.join(d, "m.tmj"), "w") as f:
+        json.dump({"type": "map", "orientation": "orthogonal", "width": 2, "height": 2,
+                   "tilewidth": 32, "tileheight": 32,
+                   "properties": [{"name": "agua", "type": "int", "value": 140},
+                                  {"name": "nivel", "type": "file", "value": "lado.tmx"}],
+                   "tilesets": [{"firstgid": 1, "source": "t.tsx"}],
+                   "layers": [{"type": "tilelayer", "name": "terreno", "width": 2, "height": 2, "data": gids},
+                              {"type": "objectgroup", "name": "caminos", "objects": [
+                                  {"id": 3, "type": "camino", "x": 10, "y": 20, "polyline": [{"x": 0, "y": 0}, {"x": 30, "y": 5}],
+                                   "properties": [{"name": "monedas", "type": "bool", "value": False}]},
+                                  {"id": 4, "x": 40, "y": 40, "width": 20, "height": 10, "ellipse": True},
+                                  {"id": 5, "x": 1, "y": 2, "point": True}]}]}, f)
+    for name in ("m.tmx", "m.tmj"):
+        m = tiled.load(os.path.join(d, name))
+        assert (m.width, m.height, m.get("agua")) == (2, 2, 140)
+        assert m.get("nivel") == os.path.join(d, "lado.tmx")        # files relative to the map
+        t = m.layer("terreno")
+        assert t.tile(0, 0).properties == {} and t.tile(1, 0).kind == "loma"
+        assert t.tile(0, 1) is None and t.tile(1, 1).get("altura") == 192
+        path, ell, pt = m.layer("caminos").objects
+        assert path.shape == "polyline" and path.points() == [(10, 20), (40, 25)] and path.get("monedas") is False
+        assert path.kind == "camino" and ell.shape == "ellipse" and ell.middle() == (50, 45)
+        assert pt.shape == "point" and pt.points() == [(1, 2)]
+    return "tiled: ok"
+
+
 def main(paths):
     root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
     if not paths:
@@ -308,6 +357,7 @@ def main(paths):
     print(sculpt())
     print(walking())
     print(props())
+    print(tiled_maps())
     return 1 if failed else 0
 
 

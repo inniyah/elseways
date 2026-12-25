@@ -236,3 +236,46 @@ Examples:
 
 `test_lamiaemap.py` checks that every map in `games/` (or the ones given)
 comes back byte for byte, and tries the edits.
+
+## Levels drawn in Tiled
+
+[Tiled](https://www.mapeditor.org) is a free 2D map editor. A world of
+squares and paths for the platformer can be drawn in it, seen from above,
+and made into a level:
+
+    python3 tools/tiled_world.py tools/tiled/mundo.tmx .
+    python3 tools/tiled_world.py tools/tiled/mundo.tmx . --watch
+
+The second keeps watching, and makes the level again whenever the map is
+saved; in the game, F8 loads the map again. The map is added to
+`games/platformer.cfg` the first time, so `/map mundo` (its `nombre`)
+plays it.
+
+Open `tools/tiled/lamiae.tiled-project` in Tiled (File > Open Project):
+the object classes below then show in the class list of an object, with
+their properties. `tools/tiled/mundo.tmx` is an example to start from.
+
+* **1 pixel is 1 unit** in the game. The map is a multiple of 256 pixels a
+  side (8 tiles of 32), its tiles square. North is at the top.
+* **Map properties:** `agua` the water's level (144), `ancho` the paths'
+  width (32), `suavizado` how round the ground is, in pixels (64),
+  `nombre` the map's name.
+* **`terreno`**, a tile layer of the tileset `terreno.tsx`: each tile has
+  an `altura` (height: 104 deep water, 128 water, 150 shore, 168 flat,
+  192, 224, 264, 320 peak) and a `suelo` (`hierba`, `tierra`, `arena`,
+  `roca`); the numbers on the tiles are their heights. Steep ground turns
+  to rock, the ground by water to sand, paths and squares to earth.
+* **`plazas`**: ellipses, squares where paths meet, as big as drawn;
+  `corte` `auto`, `nunca` or `siempre` (the view cut, `camcut`).
+* **`caminos`**: polylines, drawn with a few points and made into curves.
+  An end on (or near) a square joins it; an end elsewhere is a dead end.
+  `ancho` (width), `corte`, `monedas` (coins along it, true).
+* **`objetos`**, by class: `inicio` a point, where the player starts (in
+  the first square otherwise); `arbol` a point, a tree (`modelo`,
+  `escala`); `bosque` a rectangle or polygon full of trees; `moneda` a
+  point.
+
+It warns about what it leaves out, and where a path is too steep to walk,
+with the place in Tiled's pixels. Names may also be in English (`terrain`,
+`squares`, `paths`, `objects`, `height`, `width` ...). `tiled.py` reads
+Tiled's maps (TMX or JSON) for other tools.

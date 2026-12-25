@@ -489,7 +489,7 @@ namespace view
 			float ahead = max(keep - vec2(d->o).sub(mid).dot(toward), 0.0f); // from the player to the strip's near edge
 			vec head = vec(d->o).sub(vec(0, 0, 2)), waist = vec(d->o).sub(vec(0, 0, d->eyeheight / 2));
 			// over hills and walls: small models in front (trees) aren't drawn
-			raymodelmin = 97;
+			raymodelmin = 161;
 			for(float lift = 0; lift <= camliftmax; lift += 5)
 			{
 				vec cam = vec(camfocus).sub(vec(yawnow * RAD, (pitchnow - lift) * RAD).mul(dist));

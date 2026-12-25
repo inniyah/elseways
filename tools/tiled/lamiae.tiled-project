@@ -1,0 +1,111 @@
+{
+    "automappingRulesFile": "",
+    "commands": [],
+    "compatibilityVersion": 1100,
+    "extensionsPath": "extensions",
+    "folders": [
+        "."
+    ],
+    "properties": [],
+    "propertyTypes": [
+        {
+            "id": 1,
+            "name": "plaza",
+            "type": "class",
+            "useAs": [
+                "object"
+            ],
+            "color": "#ffffd700",
+            "drawFill": true,
+            "members": [
+                {
+                    "name": "corte",
+                    "type": "string",
+                    "value": "auto"
+                }
+            ]
+        },
+        {
+            "id": 2,
+            "name": "camino",
+            "type": "class",
+            "useAs": [
+                "object"
+            ],
+            "color": "#ffff4500",
+            "drawFill": true,
+            "members": [
+                {
+                    "name": "ancho",
+                    "type": "int",
+                    "value": 32
+                },
+                {
+                    "name": "corte",
+                    "type": "string",
+                    "value": "auto"
+                },
+                {
+                    "name": "monedas",
+                    "type": "bool",
+                    "value": true
+                }
+            ]
+        },
+        {
+            "id": 3,
+            "name": "inicio",
+            "type": "class",
+            "useAs": [
+                "object"
+            ],
+            "color": "#ff00ff00",
+            "drawFill": true,
+            "members": []
+        },
+        {
+            "id": 4,
+            "name": "arbol",
+            "type": "class",
+            "useAs": [
+                "object"
+            ],
+            "color": "#ff228b22",
+            "drawFill": true,
+            "members": [
+                {
+                    "name": "modelo",
+                    "type": "string",
+                    "value": ""
+                },
+                {
+                    "name": "escala",
+                    "type": "int",
+                    "value": 100
+                }
+            ]
+        },
+        {
+            "id": 5,
+            "name": "bosque",
+            "type": "class",
+            "useAs": [
+                "object"
+            ],
+            "color": "#ff2e8b57",
+            "drawFill": true,
+            "members": []
+        },
+        {
+            "id": 6,
+            "name": "moneda",
+            "type": "class",
+            "useAs": [
+                "object"
+            ],
+            "color": "#ffffa500",
+            "drawFill": true,
+            "members": []
+        }
+    ]
+}
