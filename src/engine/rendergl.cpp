@@ -1368,16 +1368,20 @@ void disablezoom()
     zoomprogress = 0;
 }
 
+// the game's field of view, in place of the player's fov while it is set (0: not)
+float viewfov = 0;
+
 void computezoom()
 {
-    if(!zoom) { zoomprogress = 0; curfov = fov; curavatarfov = avatarfov; return; }
+    float basefov = viewfov > 0 ? viewfov : fov;
+    if(!zoom) { zoomprogress = 0; curfov = basefov; curavatarfov = avatarfov; return; }
     if(zoom > 0) zoomprogress = zoominvel ? min(zoomprogress + float(elapsedtime) / zoominvel, 1.0f) : 1;
     else
     {
         zoomprogress = zoomoutvel ? max(zoomprogress - float(elapsedtime) / zoomoutvel, 0.0f) : 0;
         if(zoomprogress <= 0) zoom = 0;
     }
-    curfov = zoomfov*zoomprogress + fov*(1 - zoomprogress);
+    curfov = zoomfov*zoomprogress + basefov*(1 - zoomprogress);
     curavatarfov = avatarzoomfov*zoomprogress + avatarfov*(1 - zoomprogress);
 }
 
@@ -1547,7 +1551,7 @@ FVAR(nearplane, 0.01f, 0.54f, 2.0f);
 // through what stands between the camera and the player (0: off)
 float viewcut = 0;
 bool cutcaps = false; // drawing the g-buffer with back faces, for the sections of a cut
-FVARP(viewcutsoft, 0, 24, 1024); // how far behind the cut surfaces dissolve into it
+FVARP(viewcutsoft, 0, 0, 1024); // how far behind the cut walls dissolve into it
 
 vec calcavatarpos(const vec &pos, float dist)
 {

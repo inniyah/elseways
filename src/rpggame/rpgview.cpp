@@ -32,6 +32,7 @@ namespace view
 	VAR(camcollide, 0, 0, 1);          // pull the camera in front of walls
 	FVAR(camradius, 0, 4, 64);         // with camcollide, how far it keeps from them
 	FVAR(camturnspeed, 0, 0, 10);      // mouse turns the follow camera around the player; 0 keeps it fixed
+	FVAR(camfov, 0, 0, 150);           // the follow camera's field of view; 0: the player's own (fov)
 	VAR(camcut, 0, 0, 1);              // on paths (moveprofile 3): don't draw what stands between the camera and the strip
 	FVAR(camcutmargin, 0, 8, 1024);    // how far before the strip the cut is
 
@@ -334,7 +335,9 @@ namespace view
 	{
 		rpgent *d = game::player1;
 		viewcut = 0;
+		viewfov = 0;
 		if(!active() || camprofile != 1 || !d) return false;
+		viewfov = camfov; // narrow, from far away, flattens the view like a long lens
 
 		float yawnow = camyaw;
 		vec target = vec(d->o).add(vec(0, 0, camheight));

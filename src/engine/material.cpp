@@ -713,7 +713,9 @@ void renderliquidmaterials()
 
     renderlava();
     renderwater();
-    renderwaterfalls();
+    // a cut view shows the sides of water under the ground, where nothing
+    // hides them: leave them out while the view is cut
+    if(viewcut <= 0) renderwaterfalls();
 
     glEnable(GL_CULL_FACE);
 }
