@@ -35,8 +35,8 @@ namespace view
 	FVAR(camfov, 0, 0, 150);           // the follow camera's field of view; 0: the player's own (fov)
 	VAR(camcut, 0, 0, 2);              // on paths (moveprofile 3), don't draw what stands between the camera and the strip:
 	                                   // 1 when walls (not the ground's mesh, nor trees) hide the player, 2 always
-	FVAR(camcutmargin, 0, 12, 1024);   // how far before the strip the cut is, at the player's feet: walls further
-	                                   // than that in front of the strip go; it leans away higher up
+	FVAR(camcutmargin, 0, 8, 1024);    // how far in front of the strip the cut is (upright): walls further than
+	                                   // that in front of it go
 	VAR(camcuttime, 0, 250, 10000);    // milliseconds the cut takes to come in from the camera, or go back
 	FVAR(camcutroof, 0, 256, 4096);    // with camcut 1: how high above the player a roof makes a place indoors
 	VAR(camlift, 0, 1, 1);             // on paths, where nothing is cut: raise the camera over what hides the player
@@ -498,19 +498,16 @@ namespace view
 		if(liftnow > 0.05f) dir = vec(yawnow * RAD, (pitchnow - liftnow) * RAD);
 
 		// where the strip along the path (or the node) begins on the camera's
-		// side, a little in front of it, at the player's feet: looking down, a
-		// cut there leans away above (and below, in the ground, it doesn't
-		// matter), so it must not leave the foot of a wall standing
+		// side, a little in front of it, measured level: the cut is upright
 		float stripcut = 0;
 		if(effectivemove() == 3)
 		{
 			vec cam = vec(camfocus).sub(vec(dir).mul(dist));
 			vec2 mid = edges.inrange(curedge) ? edges[curedge].point(pathat) : nodes.inrange(curnode) ? nodes[curnode].o : vec2(d->o);
 			float keep = edges.inrange(curedge) ? edges[curedge].half() : nodes.inrange(curnode) ? nodes[curnode].radius : 0;
-			vec toward = vec(-dir.x, -dir.y, 0);
-			if(!toward.iszero()) toward.normalize();
-			vec edge = vec(mid.x, mid.y, d->o.z - d->eyeheight).add(toward.mul(keep + camcutmargin));
-			stripcut = max(vec(edge).sub(cam).dot(dir), 0.0f);
+			vec2 ahead(dir.x, dir.y);
+			if(!ahead.iszero()) ahead.normalize();
+			stripcut = max(vec2(mid).sub(vec2(cam)).dot(ahead) - keep - camcutmargin, 0.0f);
 			// trees and rocks in front of it are never drawn
 			modelcut = stripcut;
 		}

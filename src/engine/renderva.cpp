@@ -1770,7 +1770,9 @@ VAR(oqgeom, 0, 1, 1);
 
 void rendergeom()
 {
-    bool doOQ = oqfrags && oqgeom && !drawtex, multipassing = false;
+    // not while the view is cut: the depth-only pass would keep what the
+    // shaders leave out in front of the cut, and hide what is behind it
+    bool doOQ = oqfrags && oqgeom && !drawtex && viewcut <= 0, multipassing = false;
     renderstate cur;
 
     int blends = 0;

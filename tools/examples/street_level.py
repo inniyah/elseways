@@ -25,7 +25,8 @@ ROOT = sys.argv[1] if len(sys.argv) > 1 else "."
 NAME = sys.argv[2] if len(sys.argv) > 2 else "street"
 GROUND = 128
 WIDTH = 128                # how far the player can move across the street, in depth
-Y = 512                    # the street runs along y = 512, west to east
+Y = 384                    # the street runs along y = 384, west to east: the camera,
+                           # 520 in front (+y), stays inside the world
 FRONT, BACK = Y + WIDTH // 2, Y - WIDTH // 2   # the camera is on the front side (+y)
 STONE, WOOD, FLOOR, ROCK, BRICK = 4, 3, 6, 7, 8
 EXTRA_TEXTURES = """
@@ -82,8 +83,8 @@ for x in range(WX0 + 32, WX1, 48):
 # --- the warehouse: a roof and a front wall, so the view is cut open inside -
 HX0, HX1 = 688, 944
 ROOF = GROUND + 112
-# its front wall stands 16 in front of the street (camcutmargin is 12), so
-# that the cut takes all of it
+# its front wall stands 16 in front of the street (the cut is 8 in front of
+# it), so that the cut takes all of it
 m.fill((HX0, BACK - 48, GROUND), (HX1, FRONT + 32, ROOF + 16), tex=(BRICK, STONE))
 m.carve((HX0 + 16, BACK - 8, GROUND), (HX1 - 16, FRONT + 16, ROOF))
 # doors in its side walls, as wide as the street

@@ -1549,7 +1549,7 @@ matrix4 cammatrix, projmatrix, camprojmatrix, invcammatrix, invcamprojmatrix, in
 FVAR(nearplane, 0.01f, 0.54f, 2.0f);
 // the main view shows nothing nearer than this, when the game sets it: a cut
 // through what stands between the camera and the player (0: off)
-float viewcut = 0, modelcut = 0;
+float viewcut = 0, viewcutnear = 0, modelcut = 0;
 bool cutcaps = false; // drawing the g-buffer with back faces, for the sections of a cut
 FVAR(cutdissolve, 0, 0, 1024); // how far behind a view cut walls dissolve into it, in a pattern of holes (0: they don't)
 
@@ -2481,9 +2481,19 @@ void gl_drawview()
 
     farplane = worldsize*2;
 
-    projmatrix.perspective(fovy, aspect, max(nearplane, viewcut), farplane);
+    // The view is cut by an upright plane, viewcut in front of the camera
+    // measured level: whatever is in front of it isn't drawn (the shaders
+    // leave it out, gnormpackdef). A point d along the view, at height ndcy
+    // on the screen (-1 to 1), is level*d*(cos pitch - sin pitch*tan(fovy/2)*ndcy)
+    // from the camera; the near plane goes as far as the plane allows anywhere
+    // on the screen, which leaves the shaders little to do.
+    viewcutnear = 0;
+    float cuta = cosf(camera1->pitch*RAD), cutb = -sinf(camera1->pitch*RAD)*tanf(fovy/2*RAD);
+    if(viewcut > 0) viewcutnear = viewcut / max(cuta + fabs(cutb), 1e-3f);
+    projmatrix.perspective(fovy, aspect, max(nearplane, viewcutnear), farplane);
     setcamprojmatrix();
     GLOBALPARAMF(viewcutparams, viewcut, viewcut > 0 ? cutdissolve : 0);
+    GLOBALPARAMF(viewcutplane, cuta, cutb, 2.0f/max(viewh, 1));
 
     glEnable(GL_CULL_FACE);
     glEnable(GL_DEPTH_TEST);

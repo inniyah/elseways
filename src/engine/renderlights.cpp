@@ -3101,7 +3101,7 @@ static void renderlightsnobatch(Shader *s, int stencilref, bool transparent, flo
 
             if(hasDBT && depthtestlights > 1) glDepthBounds_(l.sz1*0.5f + 0.5f, min(l.sz2*0.5f + 0.5f, depthtestlightsclamp));
 
-            if(camera1->o.dist(l.o) <= l.radius*lightradiustweak + max(nearplane, viewcut) + 1 && depthfaillights)
+            if(camera1->o.dist(l.o) <= l.radius*lightradiustweak + max(nearplane, viewcutnear) + 1 && depthfaillights)
             {
                 if(outside)
                 {
@@ -3431,7 +3431,7 @@ void rendervolumetric()
             tx2 = int(ceil((l.sx2*0.5f+0.5f)*volw)), ty2 = int(ceil((l.sy2*0.5f+0.5f)*volh));
         glScissor(tx1, ty1, tx2-tx1, ty2-ty1);
 
-        if(camera1->o.dist(l.o) <= l.radius*lightradiustweak + max(nearplane, viewcut) + 1 && depthfaillights)
+        if(camera1->o.dist(l.o) <= l.radius*lightradiustweak + max(nearplane, viewcutnear) + 1 && depthfaillights)
         {
             if(outside)
             {
