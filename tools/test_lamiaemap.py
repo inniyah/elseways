@@ -346,6 +346,16 @@ def tiled_maps():
             raise AssertionError(bad)
         except tw.Problem:
             pass
+    # a level seen from the side: the example street
+    import shutil, tiled_side
+    root = tempfile.mkdtemp()
+    said = []
+    tiled_side.build(os.path.join(os.path.dirname(os.path.abspath(__file__)), "tiled", "calle.tmx"), root,
+                     out=said.append)
+    art = open(os.path.join(root, "games", "platformer", "maps", "calle-art.cfg")).read()
+    assert "mat_ventana_luz" in art and "maphour = 20.0" in art and 'mappath = "40 384 984 384"' in art, art[-400:]
+    assert said[-1].endswith("681 tiles, 16 coins, 8 lights"), said
+    shutil.rmtree(root)
     return "tiled: ok"
 
 

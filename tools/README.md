@@ -296,6 +296,41 @@ with the place in Tiled's pixels. Names may also be in English (`terrain`,
 `squares`, `paths`, `objects`, `height`, `width` ...). `tiled.py` reads
 Tiled's maps (TMX or JSON) for other tools.
 
+## Levels seen from the side, in Tiled
+
+`tiled_side.py` makes a path level from a map of Tiled drawn as the player
+sees it: left to right along the path, bottom to top, in tiles of the
+named materials (`tools/tiled/materiales.tsx`, made by `make_tileset.py`
+from `config/materials.cfg`; run it again after adding materials).
+
+    python3 tools/tiled_side.py tools/tiled/calle.tmx .
+    python3 tools/tiled_side.py tools/tiled/calle.tmx . --watch
+
+`tools/tiled/calle.tmx` is an example: a street at night with a house
+behind it, a lamp post, platforms and a house to walk through (`/map
+calle`). Depth is in the tile layers, from the back to the front:
+
+* `fondo`: behind the path, walls and façades;
+* `atras`: the back half of the path, as crates at the back;
+* `centro`: the whole path, from the back wall to a little in front: the
+  ground, floors, ceilings, platforms;
+* `delante`: the front half of the path;
+* `frente`: in front of the path, as the front wall of a house. Under a
+  roof (a `centro` tile above the player), the view is cut open in front
+  of the path, and it goes.
+
+A tile is of its `material`, with `arriba` on its top face, if it has one
+(`hierba_tierra`: earth with grass on top). Each column's ground (the
+`centro` tiles up from the bottom row) goes on towards the camera and
+behind, as the ground of a street, not a shelf. Map properties: `celda`
+units a tile is (16), `ancho` how far the player moves across the path
+(64), `hora` the hour it starts at, for day and night (lamps are light
+group 1 and windows group 2 in the example), `relleno` the material
+under everything (`roca`), `nombre`. Objects (points): `inicio`, `moneda`,
+`luz` (`radio`, `color`, `grupo`), each with `profundidad`: `atras`,
+`centro`, `delante`, `fondo`, `frente`, or a number from -1 (back) to 1
+(front). The classes are in `lamiae.tiled-project`.
+
 ## Named materials
 
 `config/materials.cfg` holds ready-made materials, each an alias

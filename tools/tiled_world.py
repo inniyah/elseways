@@ -430,7 +430,15 @@ def build(path, root, name=None, out=print):
         elif old == "flat_n.png":
             os.remove(p)
 
-    # the game runs the path level's script on it
+    register(root, name, out)
+    out("wrote %s: %d squares, %d paths, %d coins, %d trees and plants" % (
+        os.path.join(mapdir, name + ".ogz"), len(squares), len(edges), len(coins), len(props.placed)))
+    return name
+
+
+def register(root, name, out=print):
+    """Add the map to games/platformer.cfg, if it isn't there: the game runs
+    the path level's script on it."""
     cfg = os.path.join(root, "games", "platformer.cfg")
     if os.path.exists(cfg):
         text = open(cfg).read()
@@ -440,15 +448,14 @@ def build(path, root, name=None, out=print):
             lines.insert(last + 1, "r_preparemap %s pathlevel 0" % name)
             open(cfg, "w").write("\n".join(lines))
             out("added %s to %s" % (name, cfg))
-    out("wrote %s: %d squares, %d paths, %d coins, %d trees and plants" % (
-        os.path.join(mapdir, name + ".ogz"), len(squares), len(edges), len(coins), len(props.placed)))
-    return name
 
 
-def main(argv):
+def run(build, argv, doc):
+    """The command line of an importer: build(path, root, name) once, or
+    again whenever the map (or a tileset by it) is saved, with --watch."""
     args = [a for a in argv[1:] if not a.startswith("--")]
     if not args:
-        print(__doc__)
+        print(doc)
         return 1
     path = args[0]
     root = args[1] if len(args) > 1 else "."
@@ -479,6 +486,10 @@ def main(argv):
             time.sleep(0.5)
         except KeyboardInterrupt:
             return 0
+
+
+def main(argv):
+    return run(build, argv, __doc__)
 
 
 if __name__ == "__main__":
