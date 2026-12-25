@@ -27,7 +27,8 @@ ROOT = sys.argv[1] if len(sys.argv) > 1 else "."
 NAME = sys.argv[2] if len(sys.argv) > 2 else "cavecastle"
 BASE, WATER, GROUND = 96, 112, 128
 WIDTH = 32
-Y = 512                    # the path runs along y = 512, west to east
+Y = 384                    # the path runs along y = 384, west to east: the camera,
+                           # 520 in front (+y), stays inside the world
 STONE, WOOD, FLOOR, ROCK, BRICK = 4, 3, 6, 7, 8
 EXTRA_TEXTURES = """
 setshader bumpworld
@@ -67,11 +68,11 @@ def light(x, y, z, radius=96, colour=(255, 190, 120)):
 
 
 # --- the cave: a hill of rock with a tunnel along the path -----------------
-# rock from x 224 to 480, across the path from y 416 to 608, 136 high
-m.fill((224, 416, GROUND - 32), (480, 608, GROUND + 136), tex=ROCK)
+# rock from x 224 to 480, across the path from 96 behind it to 96 in front, 136 high
+m.fill((224, Y - 96, GROUND - 32), (480, Y + 96, GROUND + 136), tex=ROCK)
 # rounded off a little at the top corners, as a hill
 for x0, x1 in ((224, 256), (448, 480)):
-    m.carve((x0, 416, GROUND + 104), (x1, 608, GROUND + 136))
+    m.carve((x0, Y - 96, GROUND + 104), (x1, Y + 96, GROUND + 136))
 # the tunnel: wider and higher than the strip, its floor at ground level
 m.carve((224, Y - 32, GROUND), (480, Y + 32, GROUND + 96))
 # rock ledges at different heights, and a coin on each
@@ -82,7 +83,7 @@ light(296, Y, GROUND + 88, 112, (160, 190, 255))
 light(408, Y, GROUND + 88, 112, (160, 190, 255))
 
 # --- the castle: walls, doors at both ends, steps up to an upper floor ----
-CX0, CX1, CY0, CY1, TOP = 576, 816, 432, 592, GROUND + 160
+CX0, CX1, CY0, CY1, TOP = 576, 816, Y - 80, Y + 80, GROUND + 160
 m.fill((CX0, CY0, GROUND - 16), (CX1, CY1, TOP), tex=(BRICK, STONE))
 m.carve((CX0 + 16, CY0 + 16, GROUND), (CX1 - 16, CY1 - 16, TOP - 16))  # the hall
 m.fill((CX0 + 16, CY0 + 16, GROUND - 8), (CX1 - 16, CY1 - 16, GROUND), tex=(STONE, FLOOR))
