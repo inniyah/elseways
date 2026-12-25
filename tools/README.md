@@ -267,12 +267,19 @@ their properties. `tools/tiled/mundo.tmx` is an example to start from.
   Making the example takes about 2 s at 1024, 8 s at 2048, 30 s at 4096.
 * **Map properties:** `agua` the water's level (144), `ancho` the paths'
   width (32), `suavizado` how round the ground is, in pixels (64),
-  `escala` units a pixel is (1), `nombre` the map's name.
+  `escala` units a pixel is (1), `nombre` the map's name. The ground's
+  materials, by name (see Named materials below): `suelo_orilla` by the
+  water (`arena`), `suelo_camino` on paths and squares (`tierra`),
+  `suelo_ladera` on steep slopes (`roca`), `suelo` everywhere else
+  (`hierba`).
 * **`terreno`**, a tile layer of the tileset `terreno.tsx`: each tile has
   an `altura` (height: 104 deep water, 128 water, 150 shore, 168 flat,
-  192, 224, 264, 320 peak) and a `suelo` (`hierba`, `tierra`, `arena`,
-  `roca`); the numbers on the tiles are their heights. Steep ground turns
-  to rock, the ground by water to sand, paths and squares to earth.
+  192, 224, 264, 320 peak) and a `suelo`, the name of a material
+  (`hierba`, `tierra`, `arena`, `roca`, `nieve`, `adoquin` ...); the
+  numbers on the tiles are their heights. Steep ground, the ground by water
+  and paths and squares take the materials above. The ground blends 4
+  materials at most, those of the map's properties and of its tiles
+  together; with more, it says which.
 * **`plazas`**: ellipses, squares where paths meet, as big as drawn, or
   `radio` units if set (handy with `escala`); `corte` `auto`, `nunca` or
   `siempre` (the view cut, `camcut`).
@@ -313,6 +320,14 @@ Each call adds one slot, after the ones already there. What they do:
 slot of each name, in the order first used, and `cfg()` gives the lines to
 add to the art file. They also set `matslot_<name>`, so scripts can find
 the slot. `examples/village_hills.py` uses it.
+
+In the examples: the cave (`cave_castle.py`) is of dry rock outside and
+wet rock inside, which shines and reflects, with a puddle; the castle of
+stone blocks, flagstones, planks, iron lintels, lit windows and lamps; the
+street (`street_level.py`) of cobbles and brick, with the windows of the
+houses behind it and street lamps lit at night. A path level's art file
+can say `maphour = 21`: day and night go by from that hour (street lamps
+are light group 1, windows group 2; `pathlevel.lua`).
 
 `texparam slot name x y z w` changes a shader value of a slot while
 playing. The day and night script uses it: `daynight_glow("ventana_luz",

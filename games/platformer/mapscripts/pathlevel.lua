@@ -29,6 +29,18 @@ local function onpath()
 	e.airjumps = 1
 	e.camcollide = 1
 	e.camcut = 1 -- walls between the camera and the path don't hide the player: indoors only
+	-- maphour in the -art.cfg: day and night go by, from that hour; street
+	-- lamps (light group 1) and windows (group 2) are lit at night, and so
+	-- are the lit windows and lamps of config/materials.cfg
+	local hour = tonumber(e.getalias("maphour"))
+	if hour then
+		daynight_lights(1, 160, 0xFFDCAA, 18.5, 6.5)
+		daynight_lights(2, 64, 0xFFC882, 18.5, 6.5)
+		daynight_glow("ventana_luz", 1.6, 1.15, 0.6, 18.5, 6.5)
+		daynight_glow("lampara", 1.5, 1.5, 1.4, 18.5, 6.5)
+		daynight_start(600000, hour)
+		daynight_set(hour)
+	end
 end
 
 e.r_mapscript_signal("enter", handler(onpath))

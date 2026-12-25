@@ -335,6 +335,17 @@ def tiled_maps():
         assert path.shape == "polyline" and path.points() == [(10, 20), (40, 25)] and path.get("monedas") is False
         assert path.kind == "camino" and ell.shape == "ellipse" and ell.middle() == (50, 45)
         assert pt.shape == "point" and pt.points() == [(1, 2)]
+    # the ground's materials by name: roles, tiles, the rest last, 4 at most
+    import tiled_world as tw
+    got = tw.ground_materials({"suelo_camino": "adoquin", "suelo": "nieve"}, [["nieve", "nieve"], ["arena", "adoquin"]])
+    assert got == [("arena", ({"orilla"}, {"arena"})), ("adoquin", ({"camino"}, {"adoquin"})),
+                   ("roca", ({"ladera"}, set())), ("nieve", None)], got
+    for bad in ({"suelo": "lava"}, {"suelo_camino": "tela", "suelo_ladera": "metal", "suelo": "nieve"}):  # unknown; 5
+        try:
+            tw.ground_materials(bad, [["hierba"]])
+            raise AssertionError(bad)
+        except tw.Problem:
+            pass
     return "tiled: ok"
 
 

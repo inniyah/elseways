@@ -22,6 +22,7 @@ import sys
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(HERE, ".."))
 import lamiaemap as lm
+import materials
 
 ROOT = sys.argv[1] if len(sys.argv) > 1 else "."
 NAME = sys.argv[2] if len(sys.argv) > 2 else "cavecastle"
@@ -29,16 +30,23 @@ BASE, WATER, GROUND = 96, 112, 128
 WIDTH = 32
 Y = 384                    # the path runs along y = 384, west to east: the camera,
                            # 520 in front (+y), stays inside the world
-STONE, WOOD, FLOOR, ROCK, BRICK = 4, 3, 6, 7, 8
-EXTRA_TEXTURES = """
-setshader bumpworld
-texture 0 "textures/blindabuser/ba_rock_new.png" // 7
-texture n "textures/blindabuser/ba_rock_new_nm.png"
 
-setshader bumpworld
-texture 0 "textures/blindabuser/ba_brickwall.png" // 8
-texture n "textures/blindabuser/ba_brickwall_nm.png"
-"""
+with open(os.path.join(HERE, "..", "..", "games", "platformer", "maps", "side-art.cfg")) as f:
+    BASE_ART = f.read()
+# named materials (config/materials.cfg): the cave of wet rock that shines
+# and reflects, the castle of stone blocks, flagstones, wood and iron
+pal = materials.Palette(BASE_ART)
+STONE = pal("piedra")               # under everything, and the castle's steps
+ROCK = pal("roca")                  # the hill, dry outside
+CAVE = pal("roca_mojada")           # and wet inside
+WALL = pal("muro")
+FLAGS = pal("baldosa")
+PLANKS = pal("madera_barnizada")
+BEAMS = pal("madera_vieja")
+IRON = pal("metal")
+STEEL = pal("metal_pulido")
+WINDOW = pal("ventana_luz")
+LAMP = pal("lampara")
 
 
 def height(x, y):
@@ -75,38 +83,53 @@ for x0, x1 in ((224, 256), (448, 480)):
     m.carve((x0, Y - 96, GROUND + 104), (x1, Y + 96, GROUND + 136))
 # the tunnel: wider and higher than the strip, its floor at ground level
 m.carve((224, Y - 32, GROUND), (480, Y + 32, GROUND + 96))
+# its back wall, floor and roof wet: a skin of wet rock round the tunnel
+m.fill((224, Y - 40, GROUND - 8), (480, Y + 40, GROUND + 104), tex=CAVE)
+m.carve((224, Y - 32, GROUND), (480, Y + 32, GROUND + 96))
 # rock ledges at different heights, and a coin on each
 for i, (x, top) in enumerate(((272, 32), (320, 56), (368, 80), (416, 48))):
-    m.fill((x, Y - 16, GROUND + top - 8), (x + 24, Y + 16, GROUND + top), tex=ROCK)
+    m.fill((x, Y - 16, GROUND + top - 8), (x + 24, Y + 16, GROUND + top), tex=CAVE)
     coins.append((x + 12, Y, GROUND + top + 6))
 light(296, Y, GROUND + 88, 112, (160, 190, 255))
 light(408, Y, GROUND + 88, 112, (160, 190, 255))
+# a puddle on the cave's floor, and what the wet rock reflects
+m.carve((320, Y - 24, GROUND - 4), (384, Y + 24, GROUND))
+m.set_material((320, Y - 24, GROUND - 4), (384, Y + 24, GROUND - 1), lm.MAT_WATER)
+m.add_entity("envmap", (352, Y, GROUND + 48), [192])
 
 # --- the castle: walls, doors at both ends, steps up to an upper floor ----
 CX0, CX1, CY0, CY1, TOP = 576, 816, Y - 80, Y + 80, GROUND + 160
-m.fill((CX0, CY0, GROUND - 16), (CX1, CY1, TOP), tex=(BRICK, STONE))
+m.fill((CX0, CY0, GROUND - 16), (CX1, CY1, TOP), tex=(WALL, STONE))
 m.carve((CX0 + 16, CY0 + 16, GROUND), (CX1 - 16, CY1 - 16, TOP - 16))  # the hall
-m.fill((CX0 + 16, CY0 + 16, GROUND - 8), (CX1 - 16, CY1 - 16, GROUND), tex=(STONE, FLOOR))
+m.fill((CX0 + 16, CY0 + 16, GROUND - 8), (CX1 - 16, CY1 - 16, GROUND), tex=(STONE, FLAGS))
 for x0 in (CX0, CX1 - 16):  # doors where the path goes in and out
     m.carve((x0, Y - 24, GROUND), (x0 + 16, Y + 24, GROUND + 48))
+    # an iron lintel over each
+    m.fill((x0, Y - 24, GROUND + 48), (x0 + 16, Y + 24, GROUND + 56), tex=IRON)
+# lit windows high in the back wall, and lamps under the lights
+for x in (592, 784):
+    m.fill((x, CY0, GROUND + 96), (x + 16, CY0 + 16, GROUND + 112), tex=WINDOW)
+for x in (640, 760):
+    m.fill((x - 8, CY0 + 16, GROUND + 104), (x + 8, CY0 + 24, GROUND + 112), tex=LAMP)
 # battlements along the top
 for x in range(CX0, CX1, 32):
     for y0 in (CY0, CY1 - 16):
-        m.fill((x, y0, TOP), (x + 16, y0 + 16, TOP + 16), tex=BRICK)
+        m.fill((x, y0, TOP), (x + 16, y0 + 16, TOP + 16), tex=WALL)
 # steps up from the west, each 16 higher, then the upper floor, which ends
 # in a drop on the east side
 STEPS = [(608, 16), (632, 32), (656, 48), (680, 64)]
 for x, top in STEPS:
-    m.fill((x, Y - 16, GROUND + top - 8), (x + 16, Y + 16, GROUND + top), tex=(STONE, WOOD))
+    m.fill((x, Y - 16, GROUND + top - 8), (x + 16, Y + 16, GROUND + top), tex=(STONE, PLANKS))
     coins.append((x + 8, Y, GROUND + top + 6))
 UPPER = GROUND + 80
-m.fill((704, CY0 + 16, UPPER - 8), (768, CY1 - 16, UPPER), tex=(WOOD, FLOOR))
+m.fill((704, CY0 + 16, UPPER - 8), (768, CY1 - 16, UPPER), tex=(BEAMS, PLANKS))
 coins += [(720, Y, UPPER + 6), (752, Y, UPPER + 6)]
 # a higher ledge to reach with the double jump
-m.fill((736, Y - 16, UPPER + 40), (760, Y + 16, UPPER + 48), tex=(STONE, WOOD))
+m.fill((736, Y - 16, UPPER + 40), (760, Y + 16, UPPER + 48), tex=(STEEL, STEEL))
 coins.append((748, Y, UPPER + 54))
 light(640, Y, GROUND + 120, 128)
 light(760, Y, GROUND + 120, 128)
+m.add_entity("envmap", (696, Y, GROUND + 64), [192])
 
 # coins along the open path
 for x in list(range(96, 224, 32)) + list(range(512, 576, 24)) + list(range(848, 960, 32)):
@@ -124,9 +147,8 @@ m.vars.update({"atmo": 1, "skylight": 0x505868, "sunlight": 0xE0D0A0,
 mapdir = os.path.join(ROOT, "games", "platformer", "maps")
 os.makedirs(mapdir, exist_ok=True)
 m.save(os.path.join(mapdir, NAME + ".ogz"))
-with open(os.path.join(HERE, "..", "..", "games", "platformer", "maps", "side-art.cfg")) as f:
-    art = f.read().replace("mapmodelreset\n", "mapmodelreset\n" + lm.mapmodel_cfg(models), 1)
-art += EXTRA_TEXTURES
+art = BASE_ART.replace("mapmodelreset\n", "mapmodelreset\n" + lm.mapmodel_cfg(models), 1)
+art += pal.cfg()
 art += "\n// the path to move along (mapscripts/pathlevel.lua)\n"
 art += 'mappath = "48 %d 976 %d"\n' % (Y, Y)
 art += "mappathwidth = %d\n" % WIDTH

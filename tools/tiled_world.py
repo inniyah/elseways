@@ -23,10 +23,15 @@ example and the tileset, and tools/README.md):
   map properties  agua (water): the water level, 144; ancho (width): of
                   the paths, 32; suavizado (smoothing): how round the
                   ground is, in pixels, 64; escala (scale): units of the
-                  game a pixel is, 1 (2 or 4 for a bigger world)
+                  game a pixel is, 1 (2 or 4 for a bigger world);
+                  suelo (ground): the material of the ground where nothing
+                  else is said, hierba; suelo_orilla, by the water, arena;
+                  suelo_camino, on paths and squares, tierra; suelo_ladera,
+                  on steep slopes, roca
   terreno         a tile layer of the terreno.tsx tileset: each tile's
-  (terrain)       altura (height) and suelo (ground: hierba, tierra, arena,
-                  roca)
+  (terrain)       altura (height) and suelo (ground): the name of a material
+                  of config/materials.cfg (hierba, tierra, arena, roca,
+                  nieve, adoquin ...). The ground blends 4 materials at most
   plazas          ellipses: places where paths meet, as big as drawn, or
   (squares)       radio (radius) units; corte (cut): auto, nunca, siempre
   caminos         polylines, smoothed into curves; an end on a square joins
@@ -50,6 +55,7 @@ import time
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 import lamiaemap as lm
+import materials
 import tiled
 
 BASE = 96
@@ -57,19 +63,58 @@ STONE, WOOD, PLANK = 4, 3, 6
 TREES = ["vini/tree", "wind/trees/tree1", "wind/trees/green1", "vini/tree3"]
 BUSHES = ["vini/bush", "wind/trees/shrub1"]
 GRASS = ["wind/trees/grass1", "vini/grass"]
-GROUNDS = {  # suelo: texture, normal map
-    "arena": ("textures/pk02/pk02_sand01_C.png", "textures/pk02/pk02_sand01_N.png"),
-    "tierra": ("textures/blindabuser/ba_dirtstones.png", "textures/blindabuser/ba_dirtstones_nm.png"),
-    "roca": ("textures/blindabuser/ba_rock_new.png", "textures/blindabuser/ba_rock_new_nm.png"),
-    "hierba": ("textures/blindabuser/ba_grass_new.png", "textures/blindabuser/ba_grass_new_nm.png"),
-}
+# the ground's materials (config/materials.cfg) where nothing else is said:
+# by the water, on paths and squares, on steep slopes, and everywhere else;
+# the map's properties suelo_orilla, suelo_camino, suelo_ladera and suelo
+# change them, and the tiles' suelo names one for its tile
+GROUND_ROLES = (("orilla", "arena"), ("camino", "tierra"), ("ladera", "roca"))
+GROUND_BASE = "hierba"
 SYNONYMS = {"sand": "arena", "dirt": "tierra", "earth": "tierra", "rock": "roca", "grass": "hierba",
+            "snow": "nieve", "cobbles": "adoquin", "stone": "piedra", "shore": "orilla", "path": "camino",
+            "slope": "ladera",
             "terrain": "terreno", "squares": "plazas", "paths": "caminos", "objects": "objetos",
             "height": "altura", "ground": "suelo", "water": "agua", "width": "ancho", "cut": "corte",
             "coins": "monedas", "smoothing": "suavizado", "name": "nombre",
             "start": "inicio", "tree": "arbol", "forest": "bosque", "coin": "moneda",
             "never": "nunca", "always": "siempre"}
 CUTS = {"": "", "auto": "", "nunca": "never", "siempre": "always", "no": "never", "si": "always"}
+
+
+def ground_materials(properties, grounds):
+    """The ground's materials, in order: (name, (roles, tile names)) for each
+    but the last, the rest, as (name, None). The terrain mesh blends 4 at
+    most."""
+    known = set(materials.names())
+
+    def check(name, where):
+        if name not in known:
+            raise Problem("%s: no material '%s' (config/materials.cfg has %s)"
+                          % (where, name, ", ".join(sorted(known))))
+        return name
+
+    order, uses = [], {}
+
+    def use(name, role=None, tile=None):
+        if name not in uses:
+            order.append(name)
+            uses[name] = (set(), set())
+        if role:
+            uses[name][0].add(role)
+        if tile:
+            uses[name][1].add(tile)
+
+    for role, default in GROUND_ROLES:
+        use(check(es(prop(properties, "suelo_" + role, default)), "suelo_" + role), role=role)
+    base = check(es(prop(properties, "suelo", GROUND_BASE)), "suelo")
+    for row in grounds:
+        for g in row:
+            use(check(g, "a tile's suelo"), tile=g)
+    if base in uses:
+        order.remove(base)
+    if len(order) + 1 > lm.TerrainMesh.MAXMATERIALS:
+        raise Problem("the ground blends %d materials at most, and this map has %d: %s"
+                      % (lm.TerrainMesh.MAXMATERIALS, len(order) + 1, ", ".join(order + [base])))
+    return [(n, uses[n]) for n in order] + [(base, None)]
 
 
 def es(word):
@@ -245,16 +290,24 @@ def build(path, root, name=None, out=print):
             out("aviso: a path is too steep to walk (%d degrees) at %s" % (steep[0], where_world(steep[1], steep[2])))
 
     # --- grounds ---------------------------------------------------------------
-    terrain.material(GROUNDS["arena"][0], lambda x, y, z, slope: z < water + 6 or ground(x, y) == "arena",
-                     normalmap=GROUNDS["arena"][1])
     def insquare(x, y, extra=0):
         return any(math.hypot(x - sx, y - sy) <= r + extra for sx, sy, r, _, _ in squares)
 
-    terrain.material(GROUNDS["tierra"][0], lambda x, y, z, slope: terrain.near_path(x, y)
-                     or insquare(x, y, 4) or ground(x, y) == "tierra", normalmap=GROUNDS["tierra"][1])
-    terrain.material(GROUNDS["roca"][0], lambda x, y, z, slope: slope > 34 or ground(x, y) == "roca",
-                     normalmap=GROUNDS["roca"][1])
-    terrain.material(GROUNDS["hierba"][0], normalmap=GROUNDS["hierba"][1])
+    role_when = {
+        "orilla": lambda x, y, z, slope: z < water + 6,
+        "camino": lambda x, y, z, slope: terrain.near_path(x, y) or insquare(x, y, 4),
+        "ladera": lambda x, y, z, slope: slope > 34,
+    }
+    for gname, layer_ground in ground_materials(src.properties, grounds):
+        diffuse, normal = materials.textures(gname)
+        if layer_ground is None:
+            terrain.material(diffuse, normalmap=normal)       # the rest
+            continue
+        roles, tiles = layer_ground
+
+        def when(x, y, z, slope, roles=roles, tiles=tiles):
+            return ground(x, y) in tiles or any(role_when[r](x, y, z, slope) for r in roles)
+        terrain.material(diffuse, when, normalmap=normal)
     # each time in a folder of its own: the game keeps the models it has
     # loaded, and would show the ground made before under the same names
     # (removing the one before only at the end, once the map uses the new:

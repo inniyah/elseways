@@ -20,6 +20,7 @@ import sys
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(HERE, ".."))
 import lamiaemap as lm
+import materials
 
 ROOT = sys.argv[1] if len(sys.argv) > 1 else "."
 NAME = sys.argv[2] if len(sys.argv) > 2 else "street"
@@ -28,19 +29,23 @@ WIDTH = 128                # how far the player can move across the street, in d
 Y = 384                    # the street runs along y = 384, west to east: the camera,
                            # 520 in front (+y), stays inside the world
 FRONT, BACK = Y + WIDTH // 2, Y - WIDTH // 2   # the camera is on the front side (+y)
-STONE, WOOD, FLOOR, ROCK, BRICK = 4, 3, 6, 7, 8
-EXTRA_TEXTURES = """
-setshader bumpworld
-texture 0 "textures/blindabuser/ba_rock_new.png" // 7
-texture n "textures/blindabuser/ba_rock_new_nm.png"
 
-setshader bumpworld
-texture 0 "textures/blindabuser/ba_brickwall.png" // 8
-texture n "textures/blindabuser/ba_brickwall_nm.png"
-"""
+with open(os.path.join(HERE, "..", "..", "games", "platformer", "maps", "side-art.cfg")) as f:
+    BASE_ART = f.read()
+# named materials (config/materials.cfg)
+pal = materials.Palette(BASE_ART)
+STONE = pal("hormigon")             # under the street, and what is built of it
+COBBLES = pal("adoquin")
+BRICK = pal("ladrillo")
+WOOD = pal("madera_vieja")          # crates, the sides of the dock
+DECK = pal("madera")
+IRON = pal("metal")
+WINDOW = pal("ventana_luz")         # lit at night (maphour, below)
+LAMP = pal("lampara")
+NIGHT = 21                          # the hour the street starts at
 
 m = lm.Map.new(1024)
-m.fill((0, 0, 0), (1024, 1024, GROUND), tex=STONE)
+m.fill((0, 0, 0), (1024, 1024, GROUND), tex=(STONE, COBBLES))
 coins = []
 
 
@@ -50,6 +55,18 @@ def light(x, y, z, radius=128, colour=(255, 200, 140)):
 
 # a tall wall behind the whole street, just past where the player can go
 m.fill((0, BACK - 48, GROUND), (1024, BACK - 8, GROUND + 160), tex=(BRICK, STONE))
+# the houses behind it: their windows, lit at night, each with a small
+# light (group 2) in front; above the dock and the walkway, higher up
+WINDOWS = [(x, GROUND + 96) for x in range(32, 688, 64)] + [(x, GROUND + 48) for x in (352, 640)]
+for x, z in WINDOWS:
+    m.fill((x, BACK - 16, z), (x + 16, BACK - 8, z + 16), tex=WINDOW)
+    m.add_entity("light", (x + 8, BACK + 8, z + 8), [64, 255, 200, 130, 0, 2])
+# street lamps against the wall: an iron post and a lamp, lit at night
+# (group 1)
+for x in (360, 656):
+    m.fill((x, BACK - 8, GROUND), (x + 8, BACK, GROUND + 72), tex=IRON)
+    m.fill((x, BACK, GROUND + 64), (x + 8, BACK + 8, GROUND + 72), tex=LAMP)
+    m.add_entity("light", (x + 4, BACK + 24, GROUND + 64), [160, 255, 220, 170, 0, 1])
 
 # --- the dock: steps 4 high, which the player walks up without jumping,
 # climbing from the middle of the street to a deck at the back ---------------
@@ -59,10 +76,10 @@ top = GROUND
 y = Y + 8
 while y > BACK + 16:
     top += STEP
-    m.fill((DX0, y - 8, GROUND), (DX1, y, top), tex=(WOOD, FLOOR))
+    m.fill((DX0, y - 8, GROUND), (DX1, y, top), tex=(WOOD, DECK))
     y -= 8
 deck = top
-m.fill((DX0, BACK - 8, GROUND), (DX1, y, deck), tex=(WOOD, FLOOR))
+m.fill((DX0, BACK - 8, GROUND), (DX1, y, deck), tex=(WOOD, DECK))
 for x in range(DX0 + 24, DX1, 48):
     coins.append((x, BACK + 8, deck + 6))
 # a crate on the deck, to jump onto
@@ -72,7 +89,7 @@ coins.append((DX1 - 32, BACK + 8, deck + 30))
 # --- a raised walkway at the back, reached by jumping from crates in front --
 WX0, WX1 = 400, 624
 WALK = GROUND + 32
-m.fill((WX0, BACK - 8, GROUND), (WX1, BACK + 32, WALK), tex=(STONE, FLOOR))
+m.fill((WX0, BACK - 8, GROUND), (WX1, BACK + 32, WALK), tex=(STONE, COBBLES))
 for i, x in enumerate(range(WX0 + 16, WX1 - 16, 64)):
     near = Y + 32 + 16 * (i % 2)      # some crates nearer the front than others
     m.fill((x, near - 16, GROUND), (x + 24, near + 8, GROUND + 16), tex=(WOOD, WOOD))
@@ -97,8 +114,8 @@ for x0 in (HX0, HX1 - 16):
 # shelves at the back, one above the other, and a crate to start the climb
 m.fill((HX0 + 48, BACK - 8, GROUND), (HX0 + 80, BACK + 24, GROUND + 20), tex=(WOOD, WOOD))
 SHELF1, SHELF2 = GROUND + 40, GROUND + 72
-m.fill((HX0 + 96, BACK - 8, SHELF1 - 8), (HX0 + 176, BACK + 24, SHELF1), tex=(WOOD, FLOOR))
-m.fill((HX0 + 160, BACK - 8, SHELF2 - 8), (HX1 - 40, BACK + 24, SHELF2), tex=(WOOD, FLOOR))
+m.fill((HX0 + 96, BACK - 8, SHELF1 - 8), (HX0 + 176, BACK + 24, SHELF1), tex=(WOOD, DECK))
+m.fill((HX0 + 160, BACK - 8, SHELF2 - 8), (HX1 - 40, BACK + 24, SHELF2), tex=(WOOD, DECK))
 for x in range(HX0 + 112, HX0 + 176, 24):
     coins.append((x, BACK + 8, SHELF1 + 6))
 for x in range(HX0 + 176, HX1 - 40, 24):
@@ -120,15 +137,16 @@ for x, y, z in coins:
 
 m.add_entity("playerstart", (64, Y, GROUND + 4), [270])
 m.optimize()
+# the map's own light is the day's; at night (maphour) the day and night
+# script gives the moon's
 m.vars.update({"atmo": 1, "skylight": 0x505868, "sunlight": 0xE0D0A0,
                "sunlightpitch": 40.0, "sunlightyaw": 300.0})
 
 mapdir = os.path.join(ROOT, "games", "platformer", "maps")
 os.makedirs(mapdir, exist_ok=True)
 m.save(os.path.join(mapdir, NAME + ".ogz"))
-with open(os.path.join(HERE, "..", "..", "games", "platformer", "maps", "side-art.cfg")) as f:
-    art = f.read()
-art += EXTRA_TEXTURES
+art = BASE_ART + pal.cfg()
+art += "\n// the hour it starts at: day and night go by (mapscripts/pathlevel.lua)\nmaphour = %d\n" % NIGHT
 art += "\n// the path to move along (mapscripts/pathlevel.lua)\n"
 art += 'mappath = "48 %d 976 %d"\n' % (Y, Y)
 art += "mappathwidth = %d\n" % WIDTH

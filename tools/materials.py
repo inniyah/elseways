@@ -95,4 +95,7 @@ class Palette:
         # and matslot_<name>: the slot it is in, for scripts (texparam)
         return ("\n// named materials (config/materials.cfg), from slot %d\n" % self.first
                 + 'exec "config/materials.cfg"\n'
-                + "".join("mat_%s; matslot_%s = %d\n" % (n, n, self.first + i) for i, n in enumerate(self.used)))
+                + "".join("mat_%s; matslot_%s = %d\n" % (n, n, self.first + i) for i, n in enumerate(self.used))
+                # aliases outlive the map: those of materials this map hasn't
+                # are emptied, so that scripts don't touch another's slot
+                + "".join('matslot_%s = ""\n' % n for n in names() if n not in self.used))
