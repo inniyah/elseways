@@ -214,6 +214,12 @@ Examples:
 * `examples/path_graph.py` joins squares by such paths: in a square the
   player walks freely and leaves by the path it chooses (`movenode` and
   `moveedge`, in the map's `mapgraph`).
+* `examples/cave_castle.py` makes a path through a cave and a castle,
+  with platforms at different heights inside, seen with the view cut open
+  (`camcut`): what stands in front isn't drawn and shows dark where cut.
+  For that, the ground has to be solid: `terrain.write(..., bottom=...)`
+  closes it underneath, and `m.flood(terrain.height, level)` puts water
+  only where the ground is low, not under the hills.
 * `examples/sculpt_to_mesh.py` turns ground shaped in the editor into a
   smooth mesh (see above).
 * `bench_terrain.sh` builds the three and prints the frame rate of each at

@@ -896,6 +896,19 @@ class Map:
         return [self.add_entity("mapmodel", (x, y, z), [first + i, 0, 0, 0, 0])
                 for i, (name, x, y) in enumerate(models)]
 
+    def flood(self, height, level, area=None, floor=0, cell=16):
+        """Water from floor up to level, only in the columns of cell x cell
+        where the ground (height(x, y)) is lower than level: not under hills,
+        where a cut view would show it."""
+        x0, y0, x1, y1 = area or (0, 0, self.worldsize, self.worldsize)
+        cells = 0
+        for y in range(int(y0), int(y1), cell):
+            for x in range(int(x0), int(x1), cell):
+                if min(height(x + dx, y + dy) for dx in (0, cell / 2, cell) for dy in (0, cell / 2, cell)) < level:
+                    self.set_material((x, y, floor), (x + cell, y + cell, level), MAT_WATER)
+                    cells += 1
+        return cells
+
     def add_props(self, props, first=0):
         """Place what a Props scattered: its models are numbers first and on
         in the map's -art.cfg (props.mapmodel_cfg(first))."""
@@ -1226,9 +1239,12 @@ class TerrainMesh:
                     w[k] = [list(col) for col in zip(*[_boxblur(list(col), radius) for col in zip(*w[k])])]
         return step, cols, rows, w
 
-    def write(self, root, name):
+    def write(self, root, name, bottom=None):
         """Write the tiles under root/media/models/name/ and return them as a
-        list of (model name, x, y) for Map.add_models() and mapmodel_cfg()."""
+        list of (model name, x, y) for Map.add_models() and mapmodel_cfg().
+        With bottom, the ground is closed underneath at that height, and
+        down to it at the edges of the area: a solid, which a cut view
+        (camcut) shows in section, dark, rather than what lies under it."""
         if not self.materials:
             raise MapError("a terrain mesh needs at least one material")
         x0, y0, x1, y1 = self.area
@@ -1246,11 +1262,55 @@ class TerrainMesh:
                 d = os.path.join(root, "media", "models", model)
                 os.makedirs(d, exist_ok=True)
                 self._write_tile(d, model, tx, ty, min(self.tile, x1 - tx), min(self.tile, y1 - ty),
-                                 weights, flat)
+                                 weights, flat, bottom)
                 models.append((model, tx, ty))
         return models
 
-    def _write_tile(self, d, model, ox, oy, w, h, weights, flat):
+    def _shut(self, lines, ox, oy, w, h, nx, ny, bottom):
+        """Close a tile underneath, and down to bottom where it is at the edge
+        of the area: extra vertices added to lines, faces returned."""
+        def objvec(x, y, z):
+            return "%.4f %.4f %.4f" % (-y, z, x)
+        x0, y0, x1, y1 = self.area
+        s = self.texscale
+        count = [sum(1 for l in lines if l.startswith("v "))]
+        faces = []
+
+        def vertex(x, y, z, normal, u, v):
+            lines.append("v " + objvec(x - ox, y - oy, z))
+            lines.append("vt %.4f %.4f" % (u, v))
+            lines.append("vn " + objvec(*normal))
+            count[0] += 1
+            return count[0], (x, y, z)
+
+        def quad(corners, normal, uvs):
+            vs = [vertex(x, y, z, normal, u, v) for (x, y, z), (u, v) in zip(corners, uvs)]
+            for tri in ((0, 1, 2), (0, 2, 3)):
+                pts = _shut_tri(*(vs[k][1] for k in tri), out=normal)
+                idx = [next(i for i, q in vs if q == pt) for pt in pts]
+                faces.append("f " + " ".join("%d/%d/%d" % (i, i, i) for i in idx))
+
+        quad([(ox, oy, bottom), (ox + w, oy, bottom), (ox + w, oy + h, bottom), (ox, oy + h, bottom)],
+             (0, 0, -1), [(ox / s, -oy / s), ((ox + w) / s, -oy / s), ((ox + w) / s, -(oy + h) / s), (ox / s, -(oy + h) / s)])
+        # walls down to the bottom along the edges of the whole area
+        sides = []
+        if ox == x0:
+            sides.append(([(ox, oy + j * self.grid) for j in range(ny + 1)], (-1, 0, 0)))
+        if ox + w == x1:
+            sides.append(([(ox + w, oy + j * self.grid) for j in range(ny + 1)], (1, 0, 0)))
+        if oy == y0:
+            sides.append(([(ox + i * self.grid, oy) for i in range(nx + 1)], (0, -1, 0)))
+        if oy + h == y1:
+            sides.append(([(ox + i * self.grid, oy + h) for i in range(nx + 1)], (0, 1, 0)))
+        for points, normal in sides:
+            for (ax, ay), (bx, by) in zip(points, points[1:]):
+                ha, hb = self.height(ax, ay), self.height(bx, by)
+                ua, ub = (ay if normal[0] else ax) / s, (by if normal[0] else bx) / s
+                quad([(ax, ay, ha), (bx, by, hb), (bx, by, bottom), (ax, ay, bottom)], normal,
+                     [(ua, -ha / s), (ub, -hb / s), (ub, -bottom / s), (ua, -bottom / s)])
+        return faces
+
+    def _write_tile(self, d, model, ox, oy, w, h, weights, flat, bottom=None):
         # the engine reads OBJ's (x, y, z) as its (z, -x, y): write (-y, z, x)
         def objvec(x, y, z):
             return "%.4f %.4f %.4f" % (-y, z, x)
@@ -1272,7 +1332,10 @@ class TerrainMesh:
                 b, c, dd = a + 1, a + nx + 1, a + nx + 2
                 faces += [(a, c, b), (b, c, dd)]
         facelines = ["f %d/%d/%d %d/%d/%d %d/%d/%d" % (p, p, p, q, q, q, r, r, r) for p, q, r in faces]
-        lines += ["g terrain"] + facelines
+        shut = []
+        if bottom is not None:
+            shut = self._shut(lines, ox, oy, w, h, nx, ny, float(bottom))
+        lines += ["g terrain"] + facelines + shut
         lines += ["g collide"] + facelines  # the same triangles once more, only to collide with
 
         # this tile's part of the weight map, a pixel on each grid point of it
@@ -1456,6 +1519,17 @@ class HeightGrid:
                 line += wu[a] * r[min(max(i + a - 1, 0), ncols - 1)]
             z += wv[b] * line
         return z
+
+
+def _shut_tri(p0, p1, p2, out):
+    """The three points in the order that makes out (a direction) their front:
+    the engine's front faces go clockwise, seen from in front, in world terms."""
+    ax, ay, az = (p1[i] - p0[i] for i in range(3))
+    bx, by, bz = (p2[i] - p0[i] for i in range(3))
+    cross = (ay * bz - az * by, az * bx - ax * bz, ax * by - ay * bx)
+    if -(cross[0] * out[0] + cross[1] * out[1] + cross[2] * out[2]) < 0:
+        p1, p2 = p2, p1
+    return p0, p1, p2
 
 
 def _boxblur(vals, radius):

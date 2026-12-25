@@ -115,11 +115,11 @@ terrain.material("textures/blindabuser/ba_rock_new.png", lambda x, y, z, slope: 
                  normalmap="textures/blindabuser/ba_rock_new_nm.png")
 terrain.material("textures/blindabuser/ba_grass_new.png",
                  normalmap="textures/blindabuser/ba_grass_new_nm.png")
-models = terrain.write(ROOT, "generated/" + NAME)
+models = terrain.write(ROOT, "generated/" + NAME, bottom=BASE + 1)  # solid, for the cut view
 
 m = lm.Map.new(1024)
 m.fill((0, 0, 0), (1024, 1024, BASE), tex=STONE)
-m.set_material((0, 0, BASE), (1024, 1024, WATER), lm.MAT_WATER)
+m.flood(terrain.height, WATER, floor=BASE)  # only where the ground is low: not under the hills
 
 # coins along each path, weaving across it, outside the squares; a stone
 # pillar in the middle of each square with a coin on top

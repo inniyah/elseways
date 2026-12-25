@@ -55,7 +55,7 @@ terrain.material("textures/blindabuser/ba_rock_new.png", lambda x, y, z, slope: 
                  normalmap="textures/blindabuser/ba_rock_new_nm.png")
 terrain.material("textures/blindabuser/ba_grass_new.png",
                  normalmap="textures/blindabuser/ba_grass_new_nm.png")
-models = terrain.write(ROOT, "generated/" + NAME)
+models = terrain.write(ROOT, "generated/" + NAME, bottom=BASE + 1)  # solid, for the cut view
 
 
 # places along the path: how far along it, and how far across (+ to the left of the way)
@@ -78,7 +78,7 @@ def along(s, across=0.0):
 
 m = lm.Map.new(1024)
 m.fill((0, 0, 0), (1024, 1024, BASE), tex=STONE)
-m.set_material((0, 0, BASE), (1024, 1024, WATER), lm.MAT_WATER)
+m.flood(terrain.height, WATER, floor=BASE)  # only where the ground is low: not under the hills
 
 coins = []
 # coins on the path, weaving from side to side so that the player moves across it
