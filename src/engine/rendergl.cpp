@@ -1551,7 +1551,7 @@ FVAR(nearplane, 0.01f, 0.54f, 2.0f);
 // through what stands between the camera and the player (0: off)
 float viewcut = 0;
 bool cutcaps = false; // drawing the g-buffer with back faces, for the sections of a cut
-FVARP(viewcutsoft, 0, 0, 1024); // how far behind the cut walls dissolve into it
+FVAR(cutdissolve, 0, 0, 1024); // how far behind a view cut walls dissolve into it, in a pattern of holes (0: they don't)
 
 vec calcavatarpos(const vec &pos, float dist)
 {
@@ -2477,7 +2477,7 @@ void gl_drawview()
 
     projmatrix.perspective(fovy, aspect, max(nearplane, viewcut), farplane);
     setcamprojmatrix();
-    GLOBALPARAMF(viewcutparams, viewcut, viewcut > 0 ? viewcutsoft : 0);
+    GLOBALPARAMF(viewcutparams, viewcut, viewcut > 0 ? cutdissolve : 0);
 
     glEnable(GL_CULL_FACE);
     glEnable(GL_DEPTH_TEST);

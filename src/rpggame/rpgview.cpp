@@ -33,8 +33,10 @@ namespace view
 	FVAR(camradius, 0, 4, 64);         // with camcollide, how far it keeps from them
 	FVAR(camturnspeed, 0, 0, 10);      // mouse turns the follow camera around the player; 0 keeps it fixed
 	FVAR(camfov, 0, 0, 150);           // the follow camera's field of view; 0: the player's own (fov)
-	VAR(camcut, 0, 0, 1);              // on paths (moveprofile 3): don't draw what stands between the camera and the strip
+	VAR(camcut, 0, 0, 2);              // on paths (moveprofile 3), don't draw what stands between the camera and the strip:
+	                                   // 1 when walls (not the ground's mesh, nor trees) hide the player, 2 always
 	FVAR(camcutmargin, 0, 8, 1024);    // how far before the strip the cut is
+	VAR(camcuttime, 0, 250, 10000);    // milliseconds the cut takes to come in from the camera, or go back
 
 	// Movement profiles
 	//   0: free; the mouse turns the player and keys move relative to the view
@@ -134,6 +136,8 @@ namespace view
 	static vector<pathnode> nodes;
 	static int curedge = -1, curnode = -1, camside = 1; // camside: the camera on the left (1) or right (-1) of the path
 	static float pathat = -1, pathcamyaw = 0, nodeblend = 0; // nodeblend: 0 on a path, 1 in a node, between them while going
+	static float cutamount = 0; // how far in the cut has come, 0 to 1
+	static int cutseen = 0;     // when walls last hid the player
 	static bool pathcamset = false;
 
 	static void resetstate()
@@ -331,6 +335,16 @@ namespace view
 		return true; // the mouse never turns the player under the follow camera
 	}
 
+	// whether the world's cubes stand between two points: walls, not map
+	// models (the ground's mesh, trees), which the view cut leaves be
+	static bool wallbetween(const vec &from, const vec &to)
+	{
+		vec ray = vec(to).sub(from);
+		float mag = ray.magnitude();
+		if(mag <= 0) return false;
+		return raycube(from, ray.div(mag), mag, 0) < mag;
+	}
+
 	bool recomputecamera(physent *&camera1, physent &tempcamera, bool &detachedcamera)
 	{
 		rpgent *d = game::player1;
@@ -388,10 +402,24 @@ namespace view
 		if(cutting)
 		{
 			// a cut through everything nearer than the strip along the path, or
-			// than the near side of a node: walls, rocks and hills in front go,
-			// and the camera stays where it is
-			float keep = edges.inrange(curedge) ? movepathwidth / 2 : nodes.inrange(curnode) ? nodes[curnode].radius : 0;
-			viewcut = max(dist - keep - camcutmargin, 0.0f);
+			// than the near side of a node: walls and rocks in front go, and the
+			// camera stays where it is. With camcut 1, only while walls hide the
+			// player (the world's cubes: the ground's mesh and trees don't
+			// count), and a little longer, so that it doesn't flicker at an edge
+			bool want = camcut >= 2;
+			if(!want)
+			{
+				vec cam = vec(camfocus).sub(vec(dir).mul(dist));
+				vec feet = vec(d->o).sub(vec(0, 0, d->eyeheight - 4));
+				if(wallbetween(cam, d->o) || wallbetween(cam, feet)) cutseen = lastmillis;
+				want = cutseen && lastmillis - cutseen < 500;
+			}
+			// it comes in from the camera, and goes back to it
+			float step = camcuttime > 0 ? float(curtime) / camcuttime : 1;
+			cutamount = want ? min(cutamount + step, 1.0f) : max(cutamount - step, 0.0f);
+			float keep = edges.inrange(curedge) ? movepathwidth / 2 : nodes.inrange(curnode) ? nodes[curnode].radius : 0,
+			      k = cutamount * cutamount * (3 - 2 * cutamount);
+			viewcut = max(dist - keep - camcutmargin, 0.0f) * k;
 		}
 		else if(camcollide && dist > 0)
 		{
