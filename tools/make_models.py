@@ -62,11 +62,15 @@ class Mesh:
         self.tris.append((mat, [pts[0], pts[1], pts[2]]))
         self.tris.append((mat, [pts[0], pts[2], pts[3]]))
 
-    def box(self, mat, x0, y0, z0, x1, y1, z1):
-        """A box, all but the face on the wall (y0)."""
+    def box(self, mat, x0, y0, z0, x1, y1, z1, skip=()):
+        """A box, all but the face on the wall (y0) and those in skip ("top",
+        "bottom"): a face against another's, in the same place, flickers
+        between the two as the camera moves."""
         self.quad(mat, (x0, y1, z0), (x1, y1, z0), (x1, y1, z1), (x0, y1, z1))     # front
-        self.quad(mat, (x0, y0, z1), (x1, y0, z1), (x1, y1, z1), (x0, y1, z1))     # top
-        self.quad(mat, (x0, y1, z0), (x1, y1, z0), (x1, y0, z0), (x0, y0, z0))     # bottom
+        if "top" not in skip:
+            self.quad(mat, (x0, y0, z1), (x1, y0, z1), (x1, y1, z1), (x0, y1, z1))
+        if "bottom" not in skip:
+            self.quad(mat, (x0, y1, z0), (x1, y1, z0), (x1, y0, z0), (x0, y0, z0))
         self.quad(mat, (x0, y0, z0), (x0, y1, z0), (x0, y1, z1), (x0, y0, z1))     # west
         self.quad(mat, (x1, y1, z0), (x1, y0, z0), (x1, y0, z1), (x1, y1, z1))     # east
 
@@ -104,9 +108,10 @@ def frame(m, w, h, top_round=False):
     r = w / 2.0      # the round top's radius
     zr = z1 - r if top_round else z1     # where the straight sides end
     # the sides and the bottom of the frame
-    m.box("wood", x0, 0, z0, x0 + t, 1.5, zr)
-    m.box("wood", x1 - t, 0, z0, x1, 1.5, zr)
-    m.box("wood", x0 + t, 0, z0, x1 - t, 1.5, z0 + t)
+    # (their bottoms are on the sill, their tops under the lintel or the arch)
+    m.box("wood", x0, 0, z0, x0 + t, 1.5, zr, skip=("top", "bottom"))
+    m.box("wood", x1 - t, 0, z0, x1, 1.5, zr, skip=("top", "bottom"))
+    m.box("wood", x0 + t, 0, z0, x1 - t, 1.5, z0 + t, skip=("bottom",))
     glass_top = zr if top_round else z1 - t
     if top_round:
         # an arch of short pieces, and the glass under it a fan
@@ -129,14 +134,14 @@ def frame(m, w, h, top_round=False):
             m.quad("stone", (ix0, 1.0, iz0), (ix1, 1.0, iz1), (ox1, 1.0, oz1), (ox0, 1.0, oz0))
             m.quad("stone", (ox0, 0, oz0), (ox0, 1.0, oz0), (ox1, 1.0, oz1), (ox1, 0, oz1))
     else:
-        m.box("wood", x0 + t, 0, z1 - t, x1 - t, 1.5, z1)
+        m.box("wood", x0 + t, 0, z1 - t, x1 - t, 1.5, z1, skip=("top",))
         m.box("stone", x0 - 1, 0, z1, x1 + 1, 1.5, z1 + 1.5)               # the lintel
     # the glass, a little in, and the bars across it
     m.quad("glass", (x0 + t, 0.25, z0 + t), (x1 - t, 0.25, z0 + t), (x1 - t, 0.25, glass_top), (x0 + t, 0.25, glass_top))
     bar = 0.5
     m.box("wood", -bar, 0, z0 + t, bar, 1.0, (zr + r - t) if top_round else z1 - t)
     mid = (z0 + t + glass_top) / 2.0
-    m.box("wood", x0 + t, 0, mid - bar, x1 - t, 1.0, mid + bar)
+    m.box("wood", x0 + t, 0, mid - bar, x1 - t, 0.9, mid + bar)       # behind the other
     m.box("stone", x0 - 1.5, 0, z0 - 1.5, x1 + 1.5, 3.0, z0)                 # the sill
 
 
