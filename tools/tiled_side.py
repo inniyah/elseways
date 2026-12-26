@@ -134,7 +134,10 @@ def build(path, root, name=None, out=print):
     bands = {                       # each layer, from y to y
         "fondo": (BACK - 48, BACK - 8),
         "atras": (BACK, Y),
-        "centro": (BACK - 8, FRONT + 16),
+        # to just short of where the view is cut indoors (8 in front of the
+        # path): floors, platforms and beams aren't cut open, which would
+        # show them hollow, with what is behind them through them
+        "centro": (BACK - 8, FRONT + 4),
         "delante": (Y, FRONT),
         "frente": (FRONT + 16, FRONT + 32),
     }
@@ -194,7 +197,7 @@ def build(path, root, name=None, out=print):
             continue
         t = tex(centro.tile(i, top), "centro (%d, %d)" % (i, top))
         z1 = zof(top) + cell
-        m.fill((xof(i), FRONT + 16, BASE), (xof(i) + cell, size, z1), tex=t)
+        m.fill((xof(i), bands["centro"][1], BASE), (xof(i) + cell, size, z1), tex=t)
         m.fill((xof(i), 0, BASE), (xof(i) + cell, BACK - 8, z1), tex=t)
     # and before the first column and after the last, as they
     for i, x0, x1 in ((0, 0, MARGIN), (W - 1, xof(W), size)):
@@ -297,9 +300,9 @@ def build(path, root, name=None, out=print):
                 built += 1
                 continue
             if kind == "viga":
-                # across, from behind the back wall to the front
+                # across, from behind the back wall to the front of the path
                 x0, z0, x1, z1 = box(o)
-                m.fill((x0, bands["fondo"][0], z0), (x1, bands["frente"][1], z1),
+                m.fill((x0, bands["fondo"][0], z0), (x1, bands["centro"][1], z1),
                        tex=stuff(o, "madera_vieja", "viga"))
                 built += 1
                 continue
