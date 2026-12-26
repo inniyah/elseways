@@ -1751,6 +1751,18 @@ void modifyvelocity(physent *pl, bool local, bool water, bool floating, int curt
         }
         else if(pl->crouching) d.mul(0.4f);
     }
+    // a current: in a kind of water or lava that flows (matkind), even up
+    // to the feet, the player goes with it
+    if(!floating)
+    {
+        int fmat = lookupmaterial(vec(pl->o.x, pl->o.y, pl->o.z - pl->eyeheight + 1));
+        if(isliquid(fmat&MATF_VOLUME))
+        {
+            const vec2 &flow = getmatflow(fmat);
+            d.x += flow.x;
+            d.y += flow.y;
+        }
+    }
     float fric = water && !floating ? 20.0f : (pl->physstate >= PHYS_SLOPE || floating ? 6.0f : 30.0f);
     pl->vel.lerp(d, pl->vel, pow(1 - 1/fric, curtime/20.0f));
 // old fps friction
@@ -1851,7 +1863,7 @@ bool moveplayer(physent *pl, int moveres, bool local, int curtime)
     }
     if(!pl->inwater && water) game::physicstrigger(pl, local, 0, -1, material&MATF_VOLUME);
     else if(pl->inwater && !water) game::physicstrigger(pl, local, 0, 1, pl->inwater);
-    pl->inwater = water ? material&MATF_VOLUME : MAT_AIR;
+    pl->inwater = water ? material&MATF_VOLUME : int(MAT_AIR);
 
     if(pl->state==CS_ALIVE && (pl->o.z < 0 || (material&MAT_DEATH && nastylava))) game::suicide(pl);
 

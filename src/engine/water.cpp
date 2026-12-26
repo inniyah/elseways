@@ -381,18 +381,18 @@ WATERVARS(water2)
 WATERVARS(water3)
 WATERVARS(water4)
 
-GETMATIDXVAR(water, colour, const bvec &)
-GETMATIDXVAR(water, deepcolour, const bvec &)
-GETMATIDXVAR(water, deepfade, const bvec &)
-GETMATIDXVAR(water, refractcolour, const bvec &)
-GETMATIDXVAR(water, fallcolour, const bvec &)
-GETMATIDXVAR(water, fallrefractcolour, const bvec &)
-GETMATIDXVAR(water, fog, int)
-GETMATIDXVAR(water, deep, int)
-GETMATIDXVAR(water, spec, int)
-GETMATIDXVAR(water, refract, float)
-GETMATIDXVAR(water, fallspec, int)
-GETMATIDXVAR(water, fallrefract, float)
+GETMATIDXVAR(water, MAT_WATER, colour, const bvec &)
+GETMATIDXVAR(water, MAT_WATER, deepcolour, const bvec &)
+GETMATIDXVAR(water, MAT_WATER, deepfade, const bvec &)
+GETMATIDXVAR(water, MAT_WATER, refractcolour, const bvec &)
+GETMATIDXVAR(water, MAT_WATER, fallcolour, const bvec &)
+GETMATIDXVAR(water, MAT_WATER, fallrefractcolour, const bvec &)
+GETMATIDXVAR(water, MAT_WATER, fog, int)
+GETMATIDXVAR(water, MAT_WATER, deep, int)
+GETMATIDXVAR(water, MAT_WATER, spec, int)
+GETMATIDXVAR(water, MAT_WATER, refract, float)
+GETMATIDXVAR(water, MAT_WATER, fallspec, int)
+GETMATIDXVAR(water, MAT_WATER, fallrefract, float)
 
 #define LAVAVARS(name) \
     CVAR0R(name##colour, 0xFF4000); \
@@ -406,11 +406,11 @@ LAVAVARS(lava2)
 LAVAVARS(lava3)
 LAVAVARS(lava4)
 
-GETMATIDXVAR(lava, colour, const bvec &)
-GETMATIDXVAR(lava, fog, int)
-GETMATIDXVAR(lava, glowmin, float)
-GETMATIDXVAR(lava, glowmax, float)
-GETMATIDXVAR(lava, spec, int)
+GETMATIDXVAR(lava, MAT_LAVA, colour, const bvec &)
+GETMATIDXVAR(lava, MAT_LAVA, fog, int)
+GETMATIDXVAR(lava, MAT_LAVA, glowmin, float)
+GETMATIDXVAR(lava, MAT_LAVA, glowmax, float)
+GETMATIDXVAR(lava, MAT_LAVA, spec, int)
 
 VARFP(waterreflect, 0, 1, 1, { preloadwatershaders(); });
 VARR(waterreflectstep, 1, 32, 10000);
@@ -477,7 +477,7 @@ static void renderwaterfall(const materialsurface &m, float offset)
 
 void renderlava()
 {
-    loopk(4)
+    loopk(MAXMATKINDS)
     {
         if(lavasurfs[k].empty() && (drawtex == DRAWTEX_MINIMAP || lavafallsurfs[k].empty())) continue;
 
@@ -499,7 +499,10 @@ void renderlava()
             float xscale = TEX_SCALE/(tex->xs*lslot.scale);
             float yscale = TEX_SCALE/(tex->ys*lslot.scale);
             float scroll = lastmillis/1000.0f;
-            LOCALPARAMF(lavatexgen, xscale, yscale, scroll, scroll);
+            // a kind that flows (matkind): its surface goes with it, kept
+            // within a repeat of the texture
+            const vec2 &flow = getmatflow(MAT_LAVA+k);
+            LOCALPARAMF(lavatexgen, xscale, yscale, fmod(scroll - flow.x*scroll, 1/xscale), fmod(scroll - flow.y*scroll, 1/yscale));
 
             whoffset = fmod(float(lastmillis/2000.0f/(2*M_PI)), 1.0f);
             whphase = vertwphase(whoffset);
@@ -546,7 +549,7 @@ void renderlava()
 
 void renderwaterfalls()
 {
-    loopk(4)
+    loopk(MAXMATKINDS)
     {
         vector<materialsurface> &surfs = waterfallsurfs[k];
         if(surfs.empty()) continue;
@@ -597,7 +600,7 @@ void renderwaterfalls()
 
 void renderwater()
 {
-    loopk(4)
+    loopk(MAXMATKINDS)
     {
         vector<materialsurface> &surfs = watersurfs[k];
         if(surfs.empty()) continue;
@@ -608,6 +611,11 @@ void renderwater()
         float xscale = TEX_SCALE/(tex->xs*wslot.scale);
         float yscale = TEX_SCALE/(tex->ys*wslot.scale);
         GLOBALPARAMF(watertexgen, xscale, yscale);
+        // a kind that flows (matkind): its waves go with it; the shader's
+        // waves repeat every 50 of these
+        const vec2 &flow = getmatflow(MAT_WATER+k);
+        float secs = lastmillis/1000.0f;
+        GLOBALPARAMF(waterflow, fmod(-flow.x*secs*xscale, 50.0f), fmod(-flow.y*secs*yscale, 50.0f));
 
         whoffset = fmod(float(lastmillis/600.0f/(2*M_PI)), 1.0f);
         whphase = vertwphase(whoffset);

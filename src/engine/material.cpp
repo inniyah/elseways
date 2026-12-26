@@ -114,20 +114,132 @@ const struct material
     {"alpha", MAT_ALPHA}
 };
 
+// kinds of water, lava and glass made by name (matkind), beyond the four of
+// each there have always been (water1..4 and the rest): each has its index,
+// from 4 on, and its settings (getmatkind). Maps keep their names, and find
+// their indexes by them when they are loaded (worldio.cpp)
+static char *kindnames[MATF_VOLUME>>MATF_VOLUME_SHIFT][MAXMATKINDS];
+static matkind kinds[MATF_VOLUME>>MATF_VOLUME_SHIFT][MAXMATKINDS];
+
+static inline int kindvolume(uint mat) { return (mat&MATF_VOLUME)>>MATF_VOLUME_SHIFT; }
+
+matkind &getmatkind(uint mat)
+{
+    return kinds[kindvolume(mat)][mat&MATF_INDEX];
+}
+
+const char *matkindname(uint mat)
+{
+    return mat&MATF_INDEX && (mat&MATF_INDEX) >= 4 ? kindnames[kindvolume(mat)][mat&MATF_INDEX] : NULL;
+}
+
 int findmaterial(const char *name)
 {
     loopi(sizeof(materials)/sizeof(material))
     {
         if(!strcmp(materials[i].name, name)) return materials[i].id;
     }
+    loopi(MATF_VOLUME>>MATF_VOLUME_SHIFT) loopj(MAXMATKINDS) if(kindnames[i][j] && !strcmp(kindnames[i][j], name))
+        return (i<<MATF_VOLUME_SHIFT) | j;
     return -1;
 }
 
 const char *findmaterialname(int mat)
 {
-    loopi(sizeof(materials)/sizeof(materials[0])) if(materials[i].id == mat) return materials[i].name;
+    loopi(sizeof(materials)/sizeof(materials[0])) if(materials[i].id == uint(mat)) return materials[i].name;
+    if(!(mat&~(MATF_VOLUME|MATF_INDEX))) return matkindname(mat);
     return NULL;
 }
+
+// a new kind of a volume (water, lava, glass) by name, or the one there is
+// by that name: its material, or -1
+int newmatkind(const char *name, uint volume)
+{
+    int mat = findmaterial(name);
+    if(mat >= 0) return (uint(mat)&MATF_VOLUME) == volume && !(mat&~(MATF_VOLUME|MATF_INDEX)) ? mat : -1;
+    int vol = kindvolume(volume);
+    for(int j = 4; j < MAXMATKINDS; j++) if(!kindnames[vol][j])
+    {
+        kindnames[vol][j] = newstring(name);
+        kinds[vol][j] = matkind();
+        kinds[vol][j].init(volume);
+        return volume | j;
+    }
+    conoutf(CON_ERROR, "no room for another kind of %s: %s", findmaterialname(volume), name);
+    return -1;
+}
+
+// matkind NAME VOLUME: a kind of water, lava or glass of its own, that
+// editmat, texture and maps know by NAME; its settings by matkindset
+ICOMMAND(matkind, "ss", (char *name, char *volume),
+{
+    int vol = findmaterial(volume);
+    if(!*name || vol < 0 || !(vol&MATF_VOLUME) || (!isliquid(vol&MATF_VOLUME) && (vol&MATF_VOLUME) != MAT_GLASS))
+    {
+        conoutf(CON_ERROR, "matkind NAME water|lava|glass");
+        return;
+    }
+    intret(newmatkind(name, vol&MATF_VOLUME));
+});
+
+// matkindset NAME SETTING VALUES: a setting of a kind of water, lava or
+// glass: colour (R G B, 0 to 255), and as for watercolour and the rest,
+// deepcolour, deepfade, refractcolour, fallcolour, fallrefractcolour, fog,
+// deep, spec, refract, fallspec, fallrefract, glowmin, glowmax; and flow
+// (X Y: units a second its surface goes, and pushes what is in it). The
+// four kinds of old (water2...) set their variables
+static bool setmatkind(matkind &k, const char *setting, float x, float y, float z)
+{
+    bvec c(clamp(int(x), 0, 255), clamp(int(y), 0, 255), clamp(int(z), 0, 255));
+    #define KINDCOLOUR(n) if(!strcmp(setting, #n)) { k.n = c; return true; }
+    #define KINDINT(n) if(!strcmp(setting, #n)) { k.n = int(x); return true; }
+    #define KINDFLOAT(n) if(!strcmp(setting, #n)) { k.n = x; return true; }
+    KINDCOLOUR(colour) KINDCOLOUR(deepcolour) KINDCOLOUR(deepfade) KINDCOLOUR(refractcolour) KINDCOLOUR(fallcolour) KINDCOLOUR(fallrefractcolour)
+    KINDINT(fog) KINDINT(deep) KINDINT(spec) KINDINT(fallspec)
+    KINDFLOAT(refract) KINDFLOAT(fallrefract) KINDFLOAT(glowmin) KINDFLOAT(glowmax)
+    #undef KINDCOLOUR
+    #undef KINDINT
+    #undef KINDFLOAT
+    return false;
+}
+
+static void matkindset(const char *name, const char *setting, float x, float y, float z, int numargs)
+{
+    int mat = findmaterial(name);
+    if(mat < 0 || !(mat&MATF_VOLUME) || mat&~(MATF_VOLUME|MATF_INDEX)) { conoutf(CON_ERROR, "no kind of water, lava or glass: %s", name); return; }
+    matkind &k = getmatkind(mat);
+    int idx = mat&MATF_INDEX;
+    if(!strcmp(setting, "flow")) { k.flow = vec2(x, y); return; }
+    if(idx < 4)
+    {
+        // water2colour and the rest
+        defformatstring(var, "%s%s%s", findmaterialname(mat&MATF_VOLUME), idx ? tempformatstring("%d", idx+1) : "", setting);
+        ident *id = getident(var);
+        if(!id) { conoutf(CON_ERROR, "no setting %s for %s", setting, name); return; }
+        switch(id->type)
+        {
+            case ID_VAR: setvar(var, id->flags&IDF_HEX && numargs >= 5 ? (clamp(int(x), 0, 255)<<16) | (clamp(int(y), 0, 255)<<8) | clamp(int(z), 0, 255) : int(x)); break;
+            case ID_FVAR: setfvar(var, x); break;
+        }
+        return;
+    }
+    if(!setmatkind(k, setting, x, y, z)) conoutf(CON_ERROR, "no setting %s for %s", setting, name);
+}
+ICOMMAND(matkindset, "ssfffN", (char *name, char *setting, float *x, float *y, float *z, int *numargs), matkindset(name, setting, *x, *y, *z, *numargs));
+
+// the names of the kinds, for completion and menus
+ICOMMAND(matkinds, "s", (char *volume),
+{
+    int vol = findmaterial(volume);
+    vector<char> buf;
+    if(vol >= 0) loopj(MAXMATKINDS) if(kindnames[kindvolume(vol)][j])
+    {
+        if(buf.length()) buf.add(' ');
+        buf.put(kindnames[kindvolume(vol)][j], strlen(kindnames[kindvolume(vol)][j]));
+    }
+    buf.add('\0');
+    result(buf.getbuf());
+});
 
 const char *getmaterialdesc(int mat, const char *prefix)
 {
@@ -542,7 +654,7 @@ static void drawglass(const materialsurface &m, float offset)
     }
 }
 
-vector<materialsurface> editsurfs, glasssurfs[4], watersurfs[4], waterfallsurfs[4], lavasurfs[4], lavafallsurfs[4];
+vector<materialsurface> editsurfs, glasssurfs[MAXMATKINDS], watersurfs[MAXMATKINDS], waterfallsurfs[MAXMATKINDS], lavasurfs[MAXMATKINDS], lavafallsurfs[MAXMATKINDS];
 
 float matliquidsx1 = -1, matliquidsy1 = -1, matliquidsx2 = 1, matliquidsy2 = 1;
 float matsolidsx1 = -1, matsolidsy1 = -1, matsolidsx2 = 1, matsolidsy2 = 1;
@@ -552,7 +664,7 @@ uint matliquidtiles[LIGHTTILE_MAXH], matsolidtiles[LIGHTTILE_MAXH];
 int findmaterials()
 {
     editsurfs.setsize(0);
-    loopi(4)
+    loopi(MAXMATKINDS)
     {
         glasssurfs[i].setsize(0);
         watersurfs[i].setsize(0);
@@ -639,9 +751,9 @@ int findmaterials()
 void rendermaterialmask()
 {
     glDisable(GL_CULL_FACE);
-    loopk(4) { vector<materialsurface> &surfs = glasssurfs[k]; loopv(surfs) drawmaterial(surfs[i], 0.1f); }
-    loopk(4) { vector<materialsurface> &surfs = watersurfs[k]; loopv(surfs) drawmaterial(surfs[i], WATER_OFFSET); }
-    loopk(4) { vector<materialsurface> &surfs = waterfallsurfs[k]; loopv(surfs) drawmaterial(surfs[i], 0.1f); }
+    loopk(MAXMATKINDS) { vector<materialsurface> &surfs = glasssurfs[k]; loopv(surfs) drawmaterial(surfs[i], 0.1f); }
+    loopk(MAXMATKINDS) { vector<materialsurface> &surfs = watersurfs[k]; loopv(surfs) drawmaterial(surfs[i], WATER_OFFSET); }
+    loopk(MAXMATKINDS) { vector<materialsurface> &surfs = waterfallsurfs[k]; loopv(surfs) drawmaterial(surfs[i], 0.1f); }
     xtraverts += gle::end();
     glEnable(GL_CULL_FACE);
 }
@@ -656,15 +768,36 @@ GLASSVARS(glass2)
 GLASSVARS(glass3)
 GLASSVARS(glass4)
 
-GETMATIDXVAR(glass, colour, const bvec &)
-GETMATIDXVAR(glass, refract, float)
-GETMATIDXVAR(glass, spec, int)
+GETMATIDXVAR(glass, MAT_GLASS, colour, const bvec &)
+GETMATIDXVAR(glass, MAT_GLASS, refract, float)
+GETMATIDXVAR(glass, MAT_GLASS, spec, int)
 
 VARFP(glassenv, 0, 1, 1, preloadglassshaders());
 
+void matkind::init(uint volume)
+{
+    switch(volume)
+    {
+        case MAT_WATER:
+            colour = getwatercolour(0); deepcolour = getwaterdeepcolour(0); deepfade = getwaterdeepfade(0);
+            refractcolour = getwaterrefractcolour(0); fallcolour = getwaterfallcolour(0); fallrefractcolour = getwaterfallrefractcolour(0);
+            fog = getwaterfog(0); deep = getwaterdeep(0); spec = getwaterspec(0); fallspec = getwaterfallspec(0);
+            refract = getwaterrefract(0); fallrefract = getwaterfallrefract(0);
+            break;
+        case MAT_LAVA:
+            colour = getlavacolour(0); fog = getlavafog(0); spec = getlavaspec(0);
+            glowmin = getlavaglowmin(0); glowmax = getlavaglowmax(0);
+            break;
+        case MAT_GLASS:
+            colour = getglasscolour(0); refract = getglassrefract(0); spec = getglassspec(0);
+            break;
+    }
+    flow = vec2(0, 0);
+}
+
 void renderglass()
 {
-    loopk(4)
+    loopk(MAXMATKINDS)
     {
         vector<materialsurface> &surfs = glasssurfs[k];
         if(surfs.empty()) continue;

@@ -239,7 +239,7 @@ static vector<uint> loadpalette;
 
 static uint loadmatindex(int idx)
 {
-    return loadpalette.inrange(idx) ? loadpalette[idx] : MAT_AIR;
+    return loadpalette.inrange(idx) ? loadpalette[idx] : uint(MAT_AIR);
 }
 
 void savec(cube *c, const ivec &o, int size, stream *f, bool nolms)
@@ -1017,7 +1017,17 @@ bool save_world(const char *mname, bool nolms, bool octa)
         gathermaterials(worldroot, pal, palindex);
         if(pal.length() > 0x10000) conoutf(CON_WARN, "map has %d materials: more than a map can keep", pal.length());
         f->putlil<int>(pal.length());
-        loopv(pal) f->putlil<uint>(pal[i]);
+        loopv(pal)
+        {
+            // each with the name of its kind of water, lava or glass, if it
+            // is one made by name (matkind): another time, it may have
+            // another index (map version 6 on)
+            f->putlil<uint>(pal[i]);
+            const char *kind = matkindname(pal[i]);
+            int len = kind ? strlen(kind) : 0;
+            f->putlil<ushort>(len);
+            if(len) f->write(kind, len);
+        }
         savepalette = &pal;
         savepaletteindex = &palindex;
     }
@@ -1427,7 +1437,26 @@ bool read_lamiaeworld(stream *f, mapheader &hdr)
     {
         int n = f->getlil<int>();
         if(n < 0 || n > 0x10000) { conoutf(CON_ERROR, "map has a malformatted palette of materials"); return false; }
-        loopk(n) loadpalette.add(f->getlil<uint>());
+        loopk(n)
+        {
+            uint mat = f->getlil<uint>();
+            if(hdr.version >= 6)
+            {
+                int len = f->getlil<ushort>();
+                if(len)
+                {
+                    string kind;
+                    int got = min(len, MAXSTRLEN-1);
+                    f->read(kind, got);
+                    kind[got] = '\0';
+                    if(len > got) f->seek(len - got, SEEK_CUR);
+                    int known = newmatkind(kind, mat&MATF_VOLUME);
+                    if(known >= 0) mat = (mat&~MATF_INDEX) | (known&MATF_INDEX);
+                    else conoutf(CON_WARN, "map has a kind of material not known: %s", kind);
+                }
+            }
+            loadpalette.add(mat);
+        }
     }
 
     renderprogress(0, "loading octree...");

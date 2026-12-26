@@ -514,7 +514,7 @@ bool remip(cube &c, const ivec &co, int size)
         {
             while(++i < 8)
             {
-                int omat = ch[i].material;
+                uint omat = ch[i].material;
                 if(isentirelysolid(ch[i]) ? (omat&MATF_CLIP) == MAT_NOCLIP || omat&MAT_ALPHA : mat != omat) return false;
             }
             break;

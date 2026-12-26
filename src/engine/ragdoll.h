@@ -460,7 +460,7 @@ void ragdolldata::move(dynent *pl, float ts)
         water = isliquid(material&MATF_VOLUME);
         if(!water) game::physicstrigger(pl, true, 0, 1, pl->inwater);
     }
-    pl->inwater = water ? material&MATF_VOLUME : MAT_AIR;
+    pl->inwater = water ? material&MATF_VOLUME : int(MAT_AIR);
 
     calcrotfriction();
     float tsfric = timestep ? ts/timestep : 1,

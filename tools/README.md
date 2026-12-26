@@ -417,6 +417,19 @@ For now the player walks freely in it, with a chase camera on a leash
 triggers bring it nearer, the shoulder buttons or Z and X take it round); paths, squares and free zones, with their
 heights, come next. `make_tileset.py` makes `plano.tsx`.
 
+## Special materials of their own
+
+Besides water1..4, lava1..4 and glass1..4, `config/especiales.cfg` makes
+kinds of water, lava and glass of their own, each with its settings
+(`matkind NAME water|lava|glass`, `matkindset NAME SETTING VALUES`): rivers
+that flow one way or another (`rio_este`, `rio_oeste`, `rio_norte`,
+`rio_sur`: their waves go with them, and they push what is in them),
+a lake, a swamp, lava that flows (`colada_*`) and ice. In the editor they
+are `/editmat rio_este` and the rest; maps keep their names, and from
+Python they are `lm.kind("rio_este")`:
+
+    m.set_material((x0, y0, z0), (x1, y1, z1), lm.kind("rio_este"))
+
 ## Named materials
 
 `config/materials.cfg` holds ready-made materials, each an alias

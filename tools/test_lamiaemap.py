@@ -36,6 +36,32 @@ def roundtrip(path):
     return "%s %s v%d, %d units, %d entities, %d leaves" % (path, m.magic.decode(), m.version, m.worldsize, len(m.entities), leaves)
 
 
+def kinds():
+    """Kinds of water, lava and glass by name: kept by name in the map's
+    palette, their indexes found again by it."""
+    rio, lava = lm.kind("rio_este"), lm.kind("colada_este")
+    assert rio & lm.MATF_VOLUME == lm.MAT_WATER and rio & lm.MATF_INDEX >= 4
+    assert lava & lm.MATF_VOLUME == lm.MAT_LAVA and lm.kind_name(lava) == "colada_este"
+    m = lm.Map.new(1024)
+    m.fill((0, 0, 0), (1024, 1024, 64), tex=(2, 2))
+    m.set_material((0, 0, 64), (512, 1024, 80), rio)
+    m.set_material((512, 0, 64), (1024, 1024, 80), lava | lm.MAT_DEATH)
+    data = m.to_bytes()
+    assert b"rio_este" in data and b"colada_este" in data
+    # another time, other indexes: found by name
+    lm._KINDS.clear()
+    lm._KIND_NAMES.clear()
+    lm.kind("pantano")
+    m2 = lm.Map.from_bytes(data)
+    assert lm.kind_name(m2.cube_at(100, 100, 70)[4].material) == "rio_este"
+    c = m2.cube_at(600, 100, 70)[4].material
+    assert lm.kind_name(c) == "colada_este" and c & lm.MAT_DEATH
+    # older materials, of 16 bits, as they are now
+    assert lm.legacy_material(4 | 1 | (2 << 5) | (1 << 8)) == (lm.MAT_WATER + 1) | lm.MAT_CLIP | lm.MAT_DEATH
+    assert lm.to_legacy_material((lm.MAT_WATER + 1) | lm.MAT_CLIP | lm.MAT_DEATH) == 4 | 1 | (2 << 5) | (1 << 8)
+    return "kinds: ok"
+
+
 def edits():
     m = lm.Map.new(1024)
     m.fill((0, 0, 0), (1024, 1024, 128), tex=(2, 3))
@@ -401,6 +427,7 @@ def main(paths):
             failed += 1
             print("BAD %s: %s" % (p, e))
     print(edits())
+    print(kinds())
     print(slopes())
     print(levels())
     print(mesh())

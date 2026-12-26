@@ -16,8 +16,9 @@ Two layers:
 * A faithful one. Loading and saving a map gives back the same bytes:
   header, world variables, entities, texture slot settings, the octree with
   its precomputed surfaces, and the precalculated visibility (PVS) and
-  texture blending kept as they were. Lamiae maps (MLAM versions 4 and 5:
-  version 4 is saved as 5, whose materials are of 32 bits, in a palette)
+  texture blending kept as they were. Lamiae maps (MLAM versions 4 to 6,
+  saved as 6: materials of 32 bits, in a palette with the names of the kinds
+  of water, lava and glass of their own, kind())
   and Tesseract maps (TMAP version 1) are supported, each saved in its own
   format; to turn a Tesseract map into a Lamiae one, load it in the engine
   and run /savemap.
@@ -55,7 +56,7 @@ __all__ = [
     "Map", "HeightGrid", "Waypoints", "Props", "Cube", "Entity", "MapError", "TerrainMesh", "levels_from", "limit_slopes",
     "mapmodel_cfg",
     "MAT_AIR", "MAT_WATER", "MAT_LAVA", "MAT_GLASS", "MAT_NOCLIP", "MAT_CLIP",
-    "MAT_GAMECLIP", "MAT_DEATH", "MAT_NOGI", "MAT_ALPHA",
+    "MAT_GAMECLIP", "MAT_DEATH", "MAT_NOGI", "MAT_ALPHA", "kind", "kind_name",
     "ENTITY_TYPES", "DEFAULT_SKY", "DEFAULT_GEOM",
 ]
 
@@ -76,6 +77,56 @@ MAT_GAMECLIP = 3 << 12
 MAT_DEATH = 1 << 16
 MAT_NOGI = 2 << 16
 MAT_ALPHA = 4 << 16
+
+
+# kinds of water, lava and glass of their own, by name (config/especiales.cfg,
+# matkind in the engine): kind("rio_este") is the material, MAT_WATER with an
+# index of its own from 4 on. Maps keep the names, and the engine finds its
+# own indexes by them
+_KINDS = {}
+_KIND_NAMES = {}
+_VOLUMES = {"water": MAT_WATER, "lava": MAT_LAVA, "glass": MAT_GLASS}
+
+
+def _kinds_cfg():
+    import os, re
+    path = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "config", "especiales.cfg")
+    found = {}
+    try:
+        with open(path) as f:
+            for line in f:
+                m = re.match(r"\s*matkind\s+(\S+)\s+(water|lava|glass)\b", line)
+                if m:
+                    found[m.group(1)] = _VOLUMES[m.group(2)]
+    except OSError:
+        pass
+    return found
+
+
+def kind(name, volume=None):
+    """The material of a kind of water, lava or glass by name: one of
+    config/especiales.cfg, or a new one of the volume given."""
+    if name in _KINDS:
+        return _KINDS[name]
+    if volume is None:
+        volume = _kinds_cfg().get(name)
+        if volume is None:
+            raise MapError("no kind of material %r (config/especiales.cfg has: %s)"
+                           % (name, ", ".join(sorted(_kinds_cfg()))))
+    used = {m & MATF_INDEX for m in _KIND_NAMES if m & MATF_VOLUME == volume}
+    idx = next(i for i in range(4, 256) if i not in used)
+    _KINDS[name] = volume | idx
+    _KIND_NAMES[volume | idx] = name
+    return volume | idx
+
+
+_kind = kind    # for code where kind is a cube's kind
+
+
+def kind_name(m):
+    """The name of the kind of water, lava or glass of a material, if it is
+    one by name."""
+    return _KIND_NAMES.get(m & (MATF_VOLUME | MATF_INDEX))
 
 
 def legacy_material(m):
@@ -106,7 +157,7 @@ ENTITY_NAMES = {v: k for k, v in ENTITY_TYPES.items()}
 # faces of a cube, in the engine's order
 FACE_NAMES = ("-x", "+x", "-y", "+y", "-z", "+z")
 
-LAMIAE_VERSION = 5   # 5: materials of 32 bits, in a palette
+LAMIAE_VERSION = 6   # 5: materials of 32 bits, in a palette; 6: with the names of their kinds
 TESSERACT_VERSION = 1
 
 _EMPTY, _SOLID, _NORMAL = 1, 2, 3
@@ -284,8 +335,8 @@ class Map:
         m.magic = r.take(4)
         if m.magic == b"MLAM":
             m.version = r.unpack("<i")
-            if m.version not in (4, LAMIAE_VERSION):
-                raise MapError("Lamiae map version %d is not supported (only 4 and %d); "
+            if m.version not in (4, 5, LAMIAE_VERSION):
+                raise MapError("Lamiae map version %d is not supported (only 4 to %d); "
                                "load and save it in the engine first" % (m.version, LAMIAE_VERSION))
         elif m.magic == b"TMAP":
             m.version = r.unpack("<i")
@@ -340,7 +391,16 @@ class Map:
             n = r.unpack("<i")
             if n < 0 or n > 0x10000:
                 raise MapError("a malformatted palette of materials")
-            m.palette = list(r.array("I", n)) if n else []
+            m.palette = []
+            for _ in range(n):
+                v = r.unpack("<I")
+                if m.version >= 6:
+                    ln = r.unpack("<H")
+                    name = r.take(ln).decode("latin-1") if ln else ""
+                    if name:
+                        k = _kind(name, v & MATF_VOLUME)
+                        v = (v & ~MATF_INDEX) | (k & MATF_INDEX)
+                m.palette.append(v)
         m.root = m._read_children(r, m.worldsize >> 1)
         if m.magic == b"MLAM":
             m.version = LAMIAE_VERSION    # saved as it is now
@@ -513,7 +573,10 @@ class Map:
                     seen.add(c.material)
                     used.append(c.material)
             self._matindex = {m: i for i, m in enumerate(used)}
-            put(struct.pack("<i", len(used)) + struct.pack("<%dI" % len(used), *used))
+            put(struct.pack("<i", len(used)))
+            for v in used:
+                name = (kind_name(v) or "").encode("latin-1") if v & MATF_INDEX >= 4 else b""
+                put(struct.pack("<IH", v, len(name)) + name)
         self._write_children(out, self.root)
         put(pvs)
         if self.blendmap:

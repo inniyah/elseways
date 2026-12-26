@@ -297,7 +297,7 @@ void countselchild(cube *c, const ivec &cor, int size)
             if(c[i].material != MAT_AIR && selchildmat != MAT_AIR)
             {
                 if(selchildmat < 0) selchildmat = c[i].material;
-                else if(selchildmat != c[i].material) selchildmat = MAT_AIR;
+                else if(uint(selchildmat) != c[i].material) selchildmat = MAT_AIR;
             }
         }
     }
