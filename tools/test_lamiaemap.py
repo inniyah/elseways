@@ -23,6 +23,12 @@ def roundtrip(path):
         original = gzip.decompress(f.read())
     m = lm.Map.from_bytes(original)
     again = m.to_bytes()
+    if m.magic == b"MLAM" and original[4:8] != again[4:8]:
+        # an older Lamiae map is saved as now (version 5: the palette of
+        # materials): the same cubes and materials, and saved again, the same
+        m2 = lm.Map.from_bytes(again)
+        assert [(c.kind, c.material, c.tex) for *_, c in m.leaves()] == [(c.kind, c.material, c.tex) for *_, c in m2.leaves()], path
+        original, again = again, m2.to_bytes()
     if again != original:
         n = next((i for i, (a, b) in enumerate(zip(original, again)) if a != b), min(len(original), len(again)))
         raise AssertionError("%s: differs from byte %d (sizes %d and %d)" % (path, n, len(original), len(again)))

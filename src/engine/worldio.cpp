@@ -208,6 +208,40 @@ struct polysurfacecompat
 
 static int savemapprogress = 0;
 
+// the palette of the materials a map uses, as it is saved: each cube's
+// material is its number in it (map version 5 on); without one (Tesseract's
+// format), the materials of before, of 16 bits
+static vector<uint> *savepalette = NULL;
+static hashtable<uint, int> *savepaletteindex = NULL;
+
+static ushort savematindex(uint mat)
+{
+    if(!savepalette) return tolegacymaterial(mat);
+    int *idx = savepaletteindex->access(mat);
+    return idx ? *idx : 0;
+}
+
+static void gathermaterials(cube *c, vector<uint> &pal, hashtable<uint, int> &index)
+{
+    loopi(8)
+    {
+        if(c[i].children) gathermaterials(c[i].children, pal, index);
+        else if(c[i].material != MAT_AIR && !index.access(c[i].material))
+        {
+            index.access(c[i].material, pal.length());
+            pal.add(c[i].material);
+        }
+    }
+}
+
+// as loaded: the palette of the map being loaded
+static vector<uint> loadpalette;
+
+static uint loadmatindex(int idx)
+{
+    return loadpalette.inrange(idx) ? loadpalette[idx] : MAT_AIR;
+}
+
 void savec(cube *c, const ivec &o, int size, stream *f, bool nolms)
 {
     if((savemapprogress++&0xFFF)==0) renderprogress(float(savemapprogress)/allocnodes, "saving octree...");
@@ -250,7 +284,7 @@ void savec(cube *c, const ivec &o, int size, stream *f, bool nolms)
 
             loopj(6) f->putlil<ushort>(c[i].texture[j]);
 
-            if(oflags&0x40) f->putlil<ushort>(c[i].material);
+            if(oflags&0x40) f->putlil<ushort>(savematindex(c[i].material));
             if(oflags&0x80) f->putchar(c[i].merged);
             if(oflags&0x20)
             {
@@ -359,7 +393,8 @@ void loadc(stream *f, cube &c, const ivec &co, int size, bool &failed)
             int mat = f->getchar();
             c.material = convertoldmaterial(mat);
         }
-        else c.material = f->getlil<ushort>();
+        else if(mapversion <= 4) c.material = legacymaterial(f->getlil<ushort>());
+        else c.material = loadmatindex(f->getlil<ushort>());
     }
     if(octsav&0x80) c.merged = f->getchar();
     if(octsav&0x20)
@@ -974,8 +1009,23 @@ bool save_world(const char *mname, bool nolms, bool octa)
 
     savevslots(f, numvslots);
 
+    // the palette of materials (not in Tesseract's format)
+    vector<uint> pal;
+    hashtable<uint, int> palindex;
+    if(!octa)
+    {
+        gathermaterials(worldroot, pal, palindex);
+        if(pal.length() > 0x10000) conoutf(CON_WARN, "map has %d materials: more than a map can keep", pal.length());
+        f->putlil<int>(pal.length());
+        loopv(pal) f->putlil<uint>(pal[i]);
+        savepalette = &pal;
+        savepaletteindex = &palindex;
+    }
+
     renderprogress(0, "saving octree...");
     savec(worldroot, ivec(0, 0, 0), worldsize>>1, f, nolms);
+    savepalette = NULL;
+    savepaletteindex = NULL;
 
     if(!nolms)
     {
@@ -1371,6 +1421,14 @@ bool read_lamiaeworld(stream *f, mapheader &hdr)
 
     renderprogress(0, "loading slots...");
     loadvslots(f, hdr.numvslots);
+
+    loadpalette.setsize(0);
+    if(hdr.version >= 5)
+    {
+        int n = f->getlil<int>();
+        if(n < 0 || n > 0x10000) { conoutf(CON_ERROR, "map has a malformatted palette of materials"); return false; }
+        loopk(n) loadpalette.add(f->getlil<uint>());
+    }
 
     renderprogress(0, "loading octree...");
     bool failed = false;

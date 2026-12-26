@@ -500,7 +500,7 @@ bool remip(cube &c, const ivec &co, int size)
     if(!perfect) return false;
     if(size<<1 > 0x1000) return false;
 
-    ushort mat = MAT_AIR;
+    uint mat = MAT_AIR;
     loopi(8)
     {
         mat = ch[i].material;
@@ -927,7 +927,7 @@ bool collapsedface(const cube &c, int orient)
            ivec().cross(v2, v3.sub(v0)).iszero();
 }
 
-static inline bool occludesface(const cube &c, int orient, const ivec &o, int size, const ivec &vo, int vsize, ushort vmat, ushort nmat, ushort matmask, const ivec2 *vf, int numv)
+static inline bool occludesface(const cube &c, int orient, const ivec &o, int size, const ivec &vo, int vsize, uint vmat, uint nmat, uint matmask, const ivec2 *vf, int numv)
 {
     int dim = dimension(orient);
     if(!c.children)
@@ -962,7 +962,7 @@ static inline bool occludesface(const cube &c, int orient, const ivec &o, int si
     return true;
 }
 
-bool visibleface(const cube &c, int orient, const ivec &co, int size, ushort mat, ushort nmat, ushort matmask)
+bool visibleface(const cube &c, int orient, const ivec &co, int size, uint mat, uint nmat, uint matmask)
 {
     if(mat != MAT_AIR)
     {
@@ -1097,7 +1097,7 @@ int classifyface(const cube &c, int orient, const ivec &co, int size)
 }
 
 // more expensive version that checks both triangles of a face independently
-int visibletris(const cube &c, int orient, const ivec &co, int size, ushort vmat, ushort nmat, ushort matmask)
+int visibletris(const cube &c, int orient, const ivec &co, int size, uint vmat, uint nmat, uint matmask)
 {
     int vis = 3, touching = 0xF;
     ivec v[4], e1, e2, e3, n;
@@ -1249,7 +1249,7 @@ void genclipplanes(const cube &c, const ivec &co, int size, clipplanes &p, bool 
     }
     else if(c.visible&0x80)
     {
-        ushort nmat = MAT_ALPHA, matmask = MAT_ALPHA;
+        uint nmat = MAT_ALPHA, matmask = MAT_ALPHA;
         if(noclip) { nmat = MAT_NOCLIP; matmask = MATF_CLIP; }
         int vis;
         loopi(6) if((vis = visibletris(c, i, co, size, MAT_AIR, nmat, matmask)))
@@ -1328,7 +1328,8 @@ int mergefaces(int orient, facebounds *m, int sz)
 struct cfkey
 {
     uchar orient;
-    ushort material, tex;
+    uint material;
+    ushort tex;
     ivec n;
     int offset;
 };
@@ -1343,7 +1344,7 @@ static inline uint hthash(const cfkey &k)
     return hthash(k.n)^k.offset^k.tex^k.orient^k.material;
 }
 
-void mincubeface(const cube &cu, int orient, const ivec &o, int size, const facebounds &orig, facebounds &cf, ushort nmat, ushort matmask)
+void mincubeface(const cube &cu, int orient, const ivec &o, int size, const facebounds &orig, facebounds &cf, uint nmat, uint matmask)
 {
     int dim = dimension(orient);
     if(cu.children)

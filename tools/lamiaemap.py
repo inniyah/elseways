@@ -16,8 +16,9 @@ Two layers:
 * A faithful one. Loading and saving a map gives back the same bytes:
   header, world variables, entities, texture slot settings, the octree with
   its precomputed surfaces, and the precalculated visibility (PVS) and
-  texture blending kept as they were. Lamiae maps (MLAM version 4) and
-  Tesseract maps (TMAP version 1) are supported, each saved in its own
+  texture blending kept as they were. Lamiae maps (MLAM versions 4 and 5:
+  version 4 is saved as 5, whose materials are of 32 bits, in a palette)
+  and Tesseract maps (TMAP version 1) are supported, each saved in its own
   format; to turn a Tesseract map into a Lamiae one, load it in the engine
   and run /savemap.
 
@@ -58,17 +59,34 @@ __all__ = [
     "ENTITY_TYPES", "DEFAULT_SKY", "DEFAULT_GEOM",
 ]
 
-# materials (src/shared/iengine.h); volume, clip and flag materials combine with |
+# materials (src/shared/iengine.h), of 32 bits: the kind (index) of a volume,
+# the volume, its clip and flags; volume, clip and flag materials combine with
+# |, and MAT_WATER + 1 is the second kind of water (water2)
+MATF_INDEX = 0xFF
+MATF_VOLUME = 0xF << 8
+MATF_CLIP = 0xF << 12
+MATF_FLAGS = 0xFFFF << 16
 MAT_AIR = 0
-MAT_WATER = 1 << 2
-MAT_LAVA = 2 << 2
-MAT_GLASS = 3 << 2
-MAT_NOCLIP = 1 << 5
-MAT_CLIP = 2 << 5
-MAT_GAMECLIP = 3 << 5
-MAT_DEATH = 1 << 8
-MAT_NOGI = 2 << 8
-MAT_ALPHA = 4 << 8
+MAT_WATER = 1 << 8
+MAT_LAVA = 2 << 8
+MAT_GLASS = 3 << 8
+MAT_NOCLIP = 1 << 12
+MAT_CLIP = 2 << 12
+MAT_GAMECLIP = 3 << 12
+MAT_DEATH = 1 << 16
+MAT_NOGI = 2 << 16
+MAT_ALPHA = 4 << 16
+
+
+def legacy_material(m):
+    """A material of 16 bits, as maps before version 5 and Tesseract's keep
+    them, as it is now."""
+    return (m & 3) | (((m >> 2) & 7) << 8) | (((m >> 5) & 7) << 12) | (((m >> 8) & 0xFF) << 16)
+
+
+def to_legacy_material(m):
+    return min(m & MATF_INDEX, 3) | (min((m & MATF_VOLUME) >> 8, 7) << 2) | (min((m & MATF_CLIP) >> 12, 7) << 5) \
+        | ((((m & MATF_FLAGS) >> 16) & 0xFF) << 8)
 
 # texture slots every map has (src/engine/world.h)
 DEFAULT_SKY = 0
@@ -88,7 +106,7 @@ ENTITY_NAMES = {v: k for k, v in ENTITY_TYPES.items()}
 # faces of a cube, in the engine's order
 FACE_NAMES = ("-x", "+x", "-y", "+y", "-z", "+z")
 
-LAMIAE_VERSION = 4
+LAMIAE_VERSION = 5   # 5: materials of 32 bits, in a palette
 TESSERACT_VERSION = 1
 
 _EMPTY, _SOLID, _NORMAL = 1, 2, 3
@@ -221,6 +239,7 @@ class Map:
     def __init__(self):
         self.magic = b"MLAM"
         self.version = LAMIAE_VERSION
+        self.palette = None     # as loaded: the map's palette of materials (version 5 on)
         self.worldsize = 1024
         self.vars = {}          # world variables: int, float or str values
         self.gametype = "rpg"
@@ -265,8 +284,8 @@ class Map:
         m.magic = r.take(4)
         if m.magic == b"MLAM":
             m.version = r.unpack("<i")
-            if m.version != LAMIAE_VERSION:
-                raise MapError("Lamiae map version %d is not supported (only %d); "
+            if m.version not in (4, LAMIAE_VERSION):
+                raise MapError("Lamiae map version %d is not supported (only 4 and %d); "
                                "load and save it in the engine first" % (m.version, LAMIAE_VERSION))
         elif m.magic == b"TMAP":
             m.version = r.unpack("<i")
@@ -316,7 +335,15 @@ class Map:
             m.entities.append(Entity(etype, pos, attrs, extra, reserved))
 
         m.vslots = m._read_vslots(r)
+        m.palette = None
+        if m.magic == b"MLAM" and m.version >= 5:
+            n = r.unpack("<i")
+            if n < 0 or n > 0x10000:
+                raise MapError("a malformatted palette of materials")
+            m.palette = list(r.array("I", n)) if n else []
         m.root = m._read_children(r, m.worldsize >> 1)
+        if m.magic == b"MLAM":
+            m.version = LAMIAE_VERSION    # saved as it is now
 
         if m.numpvs > 0:
             start = r.pos
@@ -375,7 +402,9 @@ class Map:
             c.edges = r.take(12)
         c.tex = r.array("H", 6)
         if octsav & 0x40:
-            c.material = r.unpack("<H")
+            v = r.unpack("<H")
+            c.material = self.palette[v] if self.palette is not None and v < len(self.palette) else \
+                (MAT_AIR if self.palette is not None else legacy_material(v))
         if octsav & 0x80:
             c.merged = r.byte()
         if octsav & 0x20:
@@ -472,6 +501,19 @@ class Map:
         for kind, value in self.vslots:
             put(struct.pack("<i", -value) if kind == "skip" else value)
 
+        # the palette of materials (Lamiae, version 5); each cube's material
+        # is its number in it. Tesseract's maps keep them as they were
+        if tess:
+            self._matindex = None
+        else:
+            used = []
+            seen = set()
+            for _, _, _, _, c in self.leaves():
+                if c.material != MAT_AIR and c.material not in seen:
+                    seen.add(c.material)
+                    used.append(c.material)
+            self._matindex = {m: i for i, m in enumerate(used)}
+            put(struct.pack("<i", len(used)) + struct.pack("<%dI" % len(used), *used))
         self._write_children(out, self.root)
         put(pvs)
         if self.blendmap:
@@ -499,7 +541,8 @@ class Map:
                 out.extend(c.edges)
             out.extend(struct.pack("<6H", *c.tex))
             if flags & 0x40:
-                out.extend(struct.pack("<H", c.material))
+                out.extend(struct.pack("<H", self._matindex[c.material] if self._matindex is not None
+                                       else to_legacy_material(c.material)))
             if flags & 0x80:
                 out.append(c.merged)
             if flags & 0x20:
@@ -572,7 +615,7 @@ class Map:
         hi = hi or (self.worldsize,) * 3
         best = None
         for x, y, z, size, c in self.leaves():
-            if (c.material & 0x1C) == MAT_WATER \
+            if (c.material & MATF_VOLUME) == MAT_WATER \
                     and x < hi[0] and x + size > lo[0] and y < hi[1] and y + size > lo[1] \
                     and z < hi[2] and z + size > lo[2]:
                 best = max(best or 0, z + size)

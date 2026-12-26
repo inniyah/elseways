@@ -48,14 +48,14 @@ namespace ai
 		prev = &wp;
 
 		int wmat = lookupmaterial(wp.o);
-		bool wpair = !isliquid(wmat) && raycube(wp.o, vec(0, 0, -waypointstairheight), 0, RAY_POLY|RAY_CLIPMAT) >= 1;
+		bool wpair = !isliquid(wmat&MATF_VOLUME) && raycube(wp.o, vec(0, 0, -waypointstairheight), 0, RAY_POLY|RAY_CLIPMAT) >= 1;
 		// - 1; do not test last one
 		for(int i = 0; i < waypoints.length() - 1; i++)
 		{
 			waypoint &ow = waypoints[i];
 			if(ow.o.dist(wp.o) > 30) continue;
 			int omat = lookupmaterial(ow.o);
-			bool owair = !isliquid(omat) && raycube(ow.o, vec(0, 0, -waypointstairheight), 0, RAY_POLY|RAY_CLIPMAT) >= 1;
+			bool owair = !isliquid(omat&MATF_VOLUME) && raycube(ow.o, vec(0, 0, -waypointstairheight), 0, RAY_POLY|RAY_CLIPMAT) >= 1;
 
 			if(wpair && owair)
 			{

@@ -6,7 +6,7 @@ enum                            // hardcoded texture numbers
     NUMDEFAULTSLOTS
 };
 
-#define LAMIAEMAPVERSION 4
+#define LAMIAEMAPVERSION 5           // 5: materials of 32 bits, and a palette of them (worldio.cpp)
 //magic value is MLAM
 
 #define OCTAVERSION 33

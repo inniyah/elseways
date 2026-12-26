@@ -45,7 +45,7 @@ struct QuadNode
         }
     }
 
-    void genmatsurf(ushort mat, uchar orient, uchar visible, int x, int y, int z, int size, materialsurface *&matbuf)
+    void genmatsurf(uint mat, uchar orient, uchar visible, int x, int y, int z, int size, materialsurface *&matbuf)
     {
         materialsurface &m = *matbuf++;
         m.material = mat;
@@ -59,7 +59,7 @@ struct QuadNode
         m.o[dim] = z;
     }
 
-    void genmatsurfs(ushort mat, uchar orient, uchar visible, int z, materialsurface *&matbuf)
+    void genmatsurfs(uint mat, uchar orient, uchar visible, int z, materialsurface *&matbuf)
     {
         if(filled == 0xF) genmatsurf(mat, orient, visible, x, y, z, size, matbuf);
         else if(filled)
@@ -99,7 +99,7 @@ static void drawmaterial(const materialsurface &m, float offset, const bvec4 &co
 const struct material
 {
     const char *name;
-    ushort id;
+    uint id;
 } materials[] =
 {
     {"air", MAT_AIR},
@@ -131,7 +131,7 @@ const char *findmaterialname(int mat)
 
 const char *getmaterialdesc(int mat, const char *prefix)
 {
-    static const ushort matmasks[] = { MATF_VOLUME|MATF_INDEX, MATF_CLIP, MAT_DEATH, MAT_NOGI, MAT_ALPHA };
+    static const uint matmasks[] = { MATF_VOLUME|MATF_INDEX, MATF_CLIP, MAT_DEATH, MAT_NOGI, MAT_ALPHA };
     static string desc;
     desc[0] = '\0';
     loopi(sizeof(matmasks)/sizeof(matmasks[0])) if(mat&matmasks[i])
@@ -146,9 +146,9 @@ const char *getmaterialdesc(int mat, const char *prefix)
     return desc;
 }
 
-int visiblematerial(const cube &c, int orient, const ivec &co, int size, ushort matmask)
+int visiblematerial(const cube &c, int orient, const ivec &co, int size, uint matmask)
 {
-    ushort mat = c.material&matmask;
+    uint mat = c.material&matmask;
     switch(mat)
     {
     case MAT_AIR:
@@ -177,10 +177,10 @@ void genmatsurfs(const cube &c, const ivec &co, int size, vector<materialsurface
 {
     loopi(6)
     {
-        static const ushort matmasks[] = { MATF_VOLUME|MATF_INDEX, MATF_CLIP, MAT_DEATH, MAT_NOGI, MAT_ALPHA };
+        static const uint matmasks[] = { MATF_VOLUME|MATF_INDEX, MATF_CLIP, MAT_DEATH, MAT_NOGI, MAT_ALPHA };
         loopj(sizeof(matmasks)/sizeof(matmasks[0]))
         {
-            ushort matmask = matmasks[j];
+            uint matmask = matmasks[j];
             int vis = visiblematerial(c, i, co, size, matmask&~MATF_INDEX);
             if(vis != MATSURF_NOT_VISIBLE)
             {
@@ -361,7 +361,7 @@ void preloadglassshaders(bool force = false)
 
 void setupmaterials(int start, int len)
 {
-    int hasmat = 0;
+    vector<uint> hasmat; // the volumes and kinds of them there are, as (volume|index)
     if(!len) len = valist.length();
     for(int i = start; i < len; i++)
     {
@@ -405,7 +405,7 @@ void setupmaterials(int start, int len)
                 center[C[dim]] += m.csize/2;
                 m.envmap = closestenvmap(center);
             }
-            if(matvol) hasmat |= 1<<m.material;
+            if(matvol && hasmat.find(m.material&(MATF_VOLUME|MATF_INDEX)) < 0) hasmat.add(m.material&(MATF_VOLUME|MATF_INDEX));
             m.skip = 0;
             if(skip && m.material == skip->material && m.orient == skip->orient && skip->skip < 0xFFFF)
                 skip->skip++;
@@ -413,22 +413,21 @@ void setupmaterials(int start, int len)
                 skip = &m;
         }
     }
-    if(hasmat&(0xF<<MAT_WATER))
+    bool water = false, lava = false, glass = false;
+    loopv(hasmat) switch(hasmat[i]&MATF_VOLUME)
+    {
+        case MAT_WATER: water = true; break;
+        case MAT_LAVA: lava = true; break;
+        case MAT_GLASS: glass = true; break;
+    }
+    if(water)
     {
         loadcaustics(true);
         preloadwatershaders(true);
-        loopi(4) if(hasmat&(1<<(MAT_WATER+i))) lookupmaterialslot(MAT_WATER+i);
     }
-    if(hasmat&(0xF<<MAT_LAVA))
-    {
-        useshaderbyname("lava");
-        loopi(4) if(hasmat&(1<<(MAT_LAVA+i))) lookupmaterialslot(MAT_LAVA+i);
-    }
-    if(hasmat&(0xF<<MAT_GLASS))
-    {
-        preloadglassshaders(true);
-        loopi(4) if(hasmat&(1<<(MAT_GLASS+i))) lookupmaterialslot(MAT_GLASS+i);
-    }
+    if(lava) useshaderbyname("lava");
+    if(glass) preloadglassshaders(true);
+    loopv(hasmat) lookupmaterialslot(hasmat[i]);
 }
 
 VARP(showmat, 0, 1, 1);
@@ -480,7 +479,7 @@ void rendermatgrid()
 {
     enablepolygonoffset(GL_POLYGON_OFFSET_LINE, editmatoffset ? 1.0f : 2.0f);
     glPolygonMode(GL_FRONT_AND_BACK, GL_LINE);
-    int lastmat = -1;
+    uint lastmat = ~0u;
     bvec4 color(0, 0, 0, 0);
     loopvrev(editsurfs)
     {
@@ -746,7 +745,7 @@ void rendereditmaterials()
     glBlendFunc(GL_ZERO, GL_ONE_MINUS_SRC_COLOR);
     glEnable(GL_BLEND);
 
-    int lastmat = -1;
+    uint lastmat = ~0u;
     bvec4 color(0, 0, 0, 0);
     loopv(editsurfs)
     {

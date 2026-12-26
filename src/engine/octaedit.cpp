@@ -922,8 +922,10 @@ static void packcube(cube &c, B &buf)
     {
         cube data = c;
         lilswap(data.texture, 6);
-        buf.put(c.material&0xFF);
-        buf.put(c.material>>8);
+        // a leaf, then its material, 32 bits (prefab version 1 on; before,
+        // 16 bits of the old layout, and no mark: see unpackcube)
+        buf.put(0);
+        loopk(4) buf.put((c.material>>(8*k))&0xFF);
         buf.put(data.edges, sizeof(data.edges));
         buf.put((uchar *)data.texture, sizeof(data.texture));
     }
@@ -981,17 +983,23 @@ static void packvslots(block3 &b, vector<uchar> &buf)
 }
 
 template<class B>
-static void unpackcube(cube &c, B &buf)
+static void unpackcube(cube &c, B &buf, int version = 1)
 {
     int mat = buf.get();
     if(mat == 0xFF)
     {
         c.children = newcubes(F_EMPTY);
-        loopi(8) unpackcube(c.children[i], buf);
+        loopi(8) unpackcube(c.children[i], buf, version);
     }
     else
     {
-        c.material = mat | (buf.get()<<8);
+        if(version >= 1)
+        {
+            uint m = 0;
+            loopk(4) m |= uint(buf.get()&0xFF)<<(8*k);
+            c.material = m;
+        }
+        else c.material = legacymaterial(mat | (buf.get()<<8));
         buf.get(c.edges, sizeof(c.edges));
         buf.get((uchar *)c.texture, sizeof(c.texture));
         lilswap(c.texture, 6);
@@ -999,7 +1007,7 @@ static void unpackcube(cube &c, B &buf)
 }
 
 template<class B>
-static bool unpackblock(block3 *&b, B &buf)
+static bool unpackblock(block3 *&b, B &buf, int version = 1)
 {
     if(b) { freeblock(b); b = NULL; }
     block3 hdr;
@@ -1014,7 +1022,7 @@ static bool unpackblock(block3 *&b, B &buf)
     *b = hdr;
     cube *c = b->c();
     memset(c, 0, b->size()*sizeof(cube));
-    loopi(b->size()) unpackcube(c[i], buf);
+    loopi(b->size()) unpackcube(c[i], buf, version);
     return true;
 }
 
@@ -1275,7 +1283,7 @@ void saveprefab(char *name)
     if(!f) { conoutf(CON_ERROR, "could not write prefab to %s", filename); return; }
     prefabheader hdr;
     memcpy(hdr.magic, "OEBR", 4);
-    hdr.version = 0;
+    hdr.version = 1; // 1: materials of 32 bits (iengine.h)
     lilswap(&hdr.version, 1);
     f->write(&hdr, sizeof(hdr));
     streambuf<uchar> s(f);
@@ -1307,10 +1315,10 @@ prefab *loadprefab(const char *name, bool msg = true)
    prefabheader hdr;
    if(f->read(&hdr, sizeof(hdr)) != sizeof(prefabheader) || memcmp(hdr.magic, "OEBR", 4)) { delete f; if(msg) conoutf(CON_ERROR, "prefab %s has malformatted header", filename); return NULL; }
    lilswap(&hdr.version, 1);
-   if(hdr.version != 0) { delete f; if(msg) conoutf(CON_ERROR, "prefab %s uses unsupported version", filename); return NULL; }
+   if(hdr.version < 0 || hdr.version > 1) { delete f; if(msg) conoutf(CON_ERROR, "prefab %s uses unsupported version", filename); return NULL; }
    streambuf<uchar> s(f);
    block3 *copy = NULL;
-   if(!unpackblock(copy, s)) { delete f; if(msg) conoutf(CON_ERROR, "could not unpack prefab %s", filename); return NULL; }
+   if(!unpackblock(copy, s, hdr.version)) { delete f; if(msg) conoutf(CON_ERROR, "could not unpack prefab %s", filename); return NULL; }
    delete f;
 
    b = &prefabs[name];
@@ -1983,11 +1991,11 @@ void linkedpush(cube &c, int d, int x, int y, int dc, int dir)
     }
 }
 
-static ushort getmaterial(cube &c)
+static uint getmaterial(cube &c)
 {
     if(c.children)
     {
-        ushort mat = getmaterial(c.children[7]);
+        uint mat = getmaterial(c.children[7]);
         loopi(7) if(mat != getmaterial(c.children[i])) return MAT_AIR;
         return mat;
     }
@@ -2019,7 +2027,7 @@ void mpeditface(int dir, int mode, selinfo &sel, bool local)
 
     loopselxyz(
         if(c.children) solidfaces(c);
-        ushort mat = getmaterial(c);
+        uint mat = getmaterial(c);
         discardchildren(c, true);
         c.material = mat;
         if(mode==1) // fill command
@@ -2819,7 +2827,7 @@ static const struct { const char *name; int filter; } editmatfilters[] =
     { "notsolid", EDITMATF_NOTSOLID }
 };
 
-void setmat(cube &c, ushort mat, ushort matmask, ushort filtermat, ushort filtermask, int filtergeom)
+void setmat(cube &c, uint mat, uint matmask, uint filtermat, uint filtermask, int filtergeom)
 {
     if(c.children)
         loopi(8) setmat(c.children[i], mat, matmask, filtermat, filtermask, filtergeom);
@@ -2845,7 +2853,7 @@ void mpeditmat(int matid, int filter, selinfo &sel, bool local)
 {
     if(local) game::edittrigger(sel, EDIT_MAT, matid, filter);
 
-    ushort filtermat = 0, filtermask = 0, matmask;
+    uint filtermat = 0, filtermask = 0, matmask;
     int filtergeom = 0;
     if(filter >= 0)
     {

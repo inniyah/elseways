@@ -1289,7 +1289,8 @@ void updatevabbs(bool force)
 struct mergedface
 {
     uchar orient, numverts;
-    ushort mat, tex, envmap;
+    uint mat;
+    ushort tex, envmap;
     vertinfo *verts;
     int tjoints;
 };

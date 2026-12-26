@@ -23,7 +23,8 @@ struct materialsurface
 {
     ivec o;
     ushort csize, rsize;
-    ushort material, skip;
+    uint material;
+    ushort skip;
     uchar orient, visible;
     union
     {
@@ -199,7 +200,7 @@ struct cube
         uint faces[3];       // 4 edges of each dimension together representing 2 perpendicular faces
     };
     ushort texture[6];       // one for each face. same order as orient.
-    ushort material;         // empty-space material
+    uint material;           // empty-space material (iengine.h)
     uchar merged;            // merged faces of the cube
     union
     {

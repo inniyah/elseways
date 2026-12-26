@@ -70,7 +70,7 @@ struct physent                                  // base entity type, can be affe
     vec floor;                                  // the normal of floor the dynent is on
 
     ushort timeinair;
-    uchar inwater;
+    ushort inwater;          // the volume of the material (MATF_VOLUME) the player is in, or MAT_AIR
     bool jumping, flying;
 
     schar move, strafe, altitude, crouching;

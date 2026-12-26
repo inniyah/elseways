@@ -8,17 +8,23 @@ extern uint totalsecs;
 extern bvec watercolour;
 extern char *version;
 
+// A cube's material: which volume (air, water, lava, glass) and which kind
+// of it (index: its colours and the rest, see material.cpp), how it collides
+// (clip) and its flags, in 32 bits. Maps keep a palette of the materials they
+// use, and each cube the number of its material in it (worldio.cpp); before
+// map version 5, materials were 16 bits: 2 of index, 3 of volume, 3 of clip
+// and 8 of flags (legacymaterial)
 enum
 {
     MATF_INDEX_SHIFT  = 0,
-    MATF_VOLUME_SHIFT = 2,
-    MATF_CLIP_SHIFT   = 5,
-    MATF_FLAG_SHIFT   = 8,
+    MATF_VOLUME_SHIFT = 8,
+    MATF_CLIP_SHIFT   = 12,
+    MATF_FLAG_SHIFT   = 16,
 
-    MATF_INDEX  = 3 << MATF_INDEX_SHIFT,
-    MATF_VOLUME = 7 << MATF_VOLUME_SHIFT,
-    MATF_CLIP   = 7 << MATF_CLIP_SHIFT,
-    MATF_FLAGS  = 0xFF << MATF_FLAG_SHIFT
+    MATF_INDEX  = 0xFF << MATF_INDEX_SHIFT,
+    MATF_VOLUME = 0xF << MATF_VOLUME_SHIFT,
+    MATF_CLIP   = 0xF << MATF_CLIP_SHIFT,
+    MATF_FLAGS  = 0xFFFFu << MATF_FLAG_SHIFT
 };
 
 enum // cube empty-space materials
@@ -36,6 +42,16 @@ enum // cube empty-space materials
     MAT_NOGI     = 2 << MATF_FLAG_SHIFT,  // disable global illumination
     MAT_ALPHA    = 4 << MATF_FLAG_SHIFT   // alpha blended
 };
+
+// a material of before map version 5 (16 bits), as it is now, and back
+static inline uint legacymaterial(uint m)
+{
+    return (m&3) | (((m>>2)&7)<<MATF_VOLUME_SHIFT) | (((m>>5)&7)<<MATF_CLIP_SHIFT) | (((m>>8)&0xFF)<<MATF_FLAG_SHIFT);
+}
+static inline uint tolegacymaterial(uint m)
+{
+    return min(m&MATF_INDEX, 3u) | (min((m&MATF_VOLUME)>>MATF_VOLUME_SHIFT, 7u)<<2) | (min((m&MATF_CLIP)>>MATF_CLIP_SHIFT, 7u)<<5) | (((m&MATF_FLAGS)>>MATF_FLAG_SHIFT)&0xFF)<<8;
+}
 
 #define isliquid(mat) ((mat)==MAT_WATER || (mat)==MAT_LAVA)
 #define isclipped(mat) ((mat)==MAT_GLASS)
