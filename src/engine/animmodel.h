@@ -74,10 +74,11 @@ struct animmodel : model
     struct shaderparams
     {
         float spec, gloss, glow, glowdelta, glowpulse, fullbright, envmapmin, envmapmax, scrollu, scrollv, alphatest;
+        float brightglow; // 1: the glow is the colour times glow, brighter than the colour; 0: at most the colour
         vec color;
         vec4 layermap, layerspec; // layered skins: weight map coords from texcoords (scale xy, offset zw), shine of each layer
 
-        shaderparams() : spec(1.0f), gloss(1), glow(3.0f), glowdelta(0), glowpulse(0), fullbright(0), envmapmin(0), envmapmax(0), scrollu(0), scrollv(0), alphatest(0.9f), color(1, 1, 1), layermap(1, 1, 0, 0), layerspec(0, 0, 0, 0) {}
+        shaderparams() : spec(1.0f), gloss(1), glow(3.0f), glowdelta(0), glowpulse(0), fullbright(0), envmapmin(0), envmapmax(0), scrollu(0), scrollv(0), alphatest(0.9f), brightglow(0), color(1, 1, 1), layermap(1, 1, 0, 0), layerspec(0, 0, 0, 0) {}
     };
 
     struct shaderparamskey
@@ -180,7 +181,7 @@ struct animmodel : model
                 curpulse -= floor(curpulse);
                 curglow += glowdelta*2*fabs(curpulse - 0.5f);
             }
-            LOCALPARAMF(maskscale, spec, gloss, curglow);
+            LOCALPARAMF(maskscale, spec, gloss, curglow, brightglow);
             if(envmapped()) LOCALPARAMF(envmapscale, envmapmin-envmapmax, envmapmax);
             if(layered())
             {
@@ -1623,6 +1624,12 @@ struct animmodel : model
             s.glowdelta = delta;
             s.glowpulse = pulse;
         }
+    }
+
+    void setbrightglow(bool on)
+    {
+        if(parts.empty()) loaddefaultparts();
+        loopv(parts) loopvj(parts[i]->skins) parts[i]->skins[j].brightglow = on ? 1 : 0;
     }
 
     void setalphatest(float alphatest)

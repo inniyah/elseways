@@ -40,7 +40,7 @@ local function onpath()
 		daynight_glow("lampara", 1.5, 1.5, 1.4, 18.5, 6.5)
 		-- the window models of tools/tiled_side.py, lit at night
 		for model in string.gmatch(e.getalias("mapwindows") or "", "%S+") do
-			daynight_modelglow(model, 700, 18.5, 6.5)
+			daynight_modelglow(model, 450, 18.5, 6.5)
 		end
 		daynight_start(600000, hour)
 		daynight_set(hour)

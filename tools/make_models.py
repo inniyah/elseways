@@ -36,7 +36,7 @@ REGIONS = {"wood": (0, 0, 0.5, 0.5), "stone": (0.5, 0, 1, 0.5),
 # the masks: red is how shiny, green how much it glows, blue reflection
 MASKS = {"wood": (40, 0, 0), "stone": (25, 0, 0), "glass": (200, 255, 0), "iron": (160, 0, 0)}
 SOURCES = {"wood": "madera_barnizada", "stone": "piedra", "iron": "metal"}
-GLOW = 700      # percent; the glass is dark by day and glows warm at night
+GLOW = 450      # percent; the glass is dark by day and glows warm at night
 
 
 class Mesh:
@@ -206,6 +206,7 @@ def main():
             f.write("objload tris.obj\n"
                     "objskin * ../ventanas_skin.png ../ventanas_masks.png\n"
                     "mdlglow %d 0 0\n"
+                    "mdlbrightglow 1\n"
                     "mdlcullface 0\n"
                     "mdlcollide 0\n" % GLOW)
         print("wrote %s: %d triangles" % (d, len(m.tris)))

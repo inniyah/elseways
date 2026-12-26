@@ -124,6 +124,16 @@ void mdlglow(float *percent, float *delta, float *pulse)
 }
 COMMAND(mdlglow, "fff");
 
+// a glow brighter than the colour: the colour times the glow (a dark pane
+// that glows a bright light at night), as on the world's cubes, rather than
+// at most the colour itself
+void mdlbrightglow(int *on)
+{
+    checkmdl;
+    loadingmodel->setbrightglow(*on != 0);
+}
+COMMAND(mdlbrightglow, "i");
+
 void mdlenvmap(float *envmapmax, float *envmapmin, char *envmap)
 {
     checkmdl;
