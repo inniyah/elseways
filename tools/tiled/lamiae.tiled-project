@@ -155,6 +155,104 @@
                     "value": "centro"
                 }
             ]
+        },
+        {
+            "id": 8,
+            "name": "ventana",
+            "type": "class",
+            "useAs": [
+                "object"
+            ],
+            "color": "#ffffc850",
+            "drawFill": true,
+            "members": [
+                {
+                    "name": "modelo",
+                    "type": "string",
+                    "value": "ventana"
+                },
+                {
+                    "name": "escala",
+                    "type": "int",
+                    "value": 100
+                },
+                {
+                    "name": "luz",
+                    "type": "bool",
+                    "value": true
+                },
+                {
+                    "name": "profundidad",
+                    "type": "string",
+                    "value": "fondo"
+                }
+            ]
+        },
+        {
+            "id": 9,
+            "name": "arco",
+            "type": "class",
+            "useAs": [
+                "object"
+            ],
+            "color": "#ffa0a0a0",
+            "drawFill": true,
+            "members": [
+                {
+                    "name": "material",
+                    "type": "string",
+                    "value": "piedra"
+                },
+                {
+                    "name": "grosor",
+                    "type": "int",
+                    "value": 8
+                },
+                {
+                    "name": "profundidad",
+                    "type": "string",
+                    "value": "fondo"
+                }
+            ]
+        },
+        {
+            "id": 10,
+            "name": "viga",
+            "type": "class",
+            "useAs": [
+                "object"
+            ],
+            "color": "#ff8b5a2b",
+            "drawFill": true,
+            "members": [
+                {
+                    "name": "material",
+                    "type": "string",
+                    "value": "madera_vieja"
+                }
+            ]
+        },
+        {
+            "id": 11,
+            "name": "columna",
+            "type": "class",
+            "useAs": [
+                "object"
+            ],
+            "color": "#ffc0c0c0",
+            "drawFill": true,
+            "members": [
+                {
+                    "name": "material",
+                    "type": "string",
+                    "value": "piedra"
+                },
+                {
+                    "name": "profundidad",
+                    "type": "string",
+                    "value": "frente"
+                }
+            ]
         }
     ]
 }

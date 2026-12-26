@@ -331,6 +331,25 @@ under everything (`roca`), `nombre`. Objects (points): `inicio`, `moneda`,
 `centro`, `delante`, `fondo`, `frente`, or a number from -1 (back) to 1
 (front). The classes are in `lamiae.tiled-project`.
 
+Pieces not on the grid of tiles, as objects:
+
+* `ventana` (a point): a window's model on the face of the wall at its
+  `profundidad` (`fondo`), its middle at the point: `modelo` is
+  `ventana`, `ventana_arco`, `ventana_postigos` (or any model), with
+  `escala`. Its glass glows at night, and `luz` (true) puts a small light
+  in front of it, lit at night too. The models are made by
+  `make_models.py` (in `media/models/lamiae`, textures from the named
+  materials); the engine's `modelglow model percent` turns a model's glow,
+  and the day and night script's `daynight_modelglow(model, percent, on,
+  off)` does it by the hour.
+* `arco` (a rectangle): an arch, of `material` (`piedra`), `grosor` thick
+  (8), with an opening of a round top; at `profundidad` `fondo`, or
+  `centro` for a gate to walk through.
+* `viga` (a rectangle): a beam across, from behind the back wall to the
+  front, of `material` (`madera_vieja`): a mine's, a ceiling's.
+* `columna` (a rectangle): a column of `material` (`piedra`), with a base
+  and a capital, at `profundidad` `frente`.
+
 ## Named materials
 
 `config/materials.cfg` holds ready-made materials, each an alias

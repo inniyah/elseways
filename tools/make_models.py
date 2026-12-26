@@ -1,0 +1,209 @@
+#!/usr/bin/env python3
+"""Make the map models of lamiae that are made of simple shapes: windows to
+put on walls, with a wooden frame, a stone sill and lintel, and panes that
+glow (lit windows at night: the day and night script turns their glow up
+and down with daynight_modelglow).
+
+    python3 tools/make_models.py
+
+writes media/models/lamiae/<name>/ (tris.obj, obj.cfg) for each model, and
+their textures, media/models/lamiae/ventanas_skin.png and _masks.png, made
+from the textures of the named materials (madera_barnizada, piedra,
+metal). A window's middle is the model's origin and its back is on the
+wall: placed on a wall's face, facing out, it stands out of it.
+
+  ventana            a window of four panes, 16 wide, 22 high
+  ventana_arco       the same with a round top
+  ventana_postigos   with open shutters, 32 wide
+"""
+
+import math
+import os
+import sys
+
+from PIL import Image
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, HERE)
+import materials
+
+MEDIA = os.path.join(HERE, "..", "media")
+OUT = os.path.join(MEDIA, "models", "lamiae")
+ATLAS = 256
+# where each material is in the textures: u0, v0, u1, v1 (v down)
+REGIONS = {"wood": (0, 0, 0.5, 0.5), "stone": (0.5, 0, 1, 0.5),
+           "glass": (0, 0.5, 0.5, 1), "iron": (0.5, 0.5, 1, 1)}
+# the masks: red is how shiny, green how much it glows, blue reflection
+MASKS = {"wood": (40, 0, 0), "stone": (25, 0, 0), "glass": (200, 255, 0), "iron": (160, 0, 0)}
+SOURCES = {"wood": "madera_barnizada", "stone": "piedra", "iron": "metal"}
+GLOW = 700      # percent; the glass is dark by day and glows warm at night
+
+
+class Mesh:
+    """Triangles in the game's axes (x east, y north: out of the wall, z
+    up), each with its material."""
+
+    def __init__(self):
+        self.tris = []   # (material, [(pos, uv)] * 3)
+
+    def quad(self, mat, a, b, c, d, scale=32.0):
+        """A four-sided face a b c d, its texture by size: 32 units across
+        is all of its material's part of the textures."""
+        def uv(p, o, du, dv):
+            rel = [p[i] - o[i] for i in range(3)]
+            return (sum(rel[i] * du[i] for i in range(3)) / scale, sum(rel[i] * dv[i] for i in range(3)) / scale)
+        e1 = [b[i] - a[i] for i in range(3)]
+        e2 = [d[i] - a[i] for i in range(3)]
+        l1 = math.sqrt(sum(v * v for v in e1)) or 1
+        l2 = math.sqrt(sum(v * v for v in e2)) or 1
+        du = [v / l1 for v in e1]
+        dv = [v / l2 for v in e2]
+        pts = [(p, uv(p, a, du, dv)) for p in (a, b, c, d)]
+        self.tris.append((mat, [pts[0], pts[1], pts[2]]))
+        self.tris.append((mat, [pts[0], pts[2], pts[3]]))
+
+    def box(self, mat, x0, y0, z0, x1, y1, z1):
+        """A box, all but the face on the wall (y0)."""
+        self.quad(mat, (x0, y1, z0), (x1, y1, z0), (x1, y1, z1), (x0, y1, z1))     # front
+        self.quad(mat, (x0, y0, z1), (x1, y0, z1), (x1, y1, z1), (x0, y1, z1))     # top
+        self.quad(mat, (x0, y1, z0), (x1, y1, z0), (x1, y0, z0), (x0, y0, z0))     # bottom
+        self.quad(mat, (x0, y0, z0), (x0, y1, z0), (x0, y1, z1), (x0, y0, z1))     # west
+        self.quad(mat, (x1, y1, z0), (x1, y0, z0), (x1, y0, z1), (x1, y1, z1))     # east
+
+    def obj(self):
+        """The OBJ, whose axes the engine reads as (z, -x, y)."""
+        lines, n = [], 0
+        for mat, tri in self.tris:
+            a, b, c = [p for p, _ in tri]
+            e1 = [b[i] - a[i] for i in range(3)]
+            e2 = [c[i] - a[i] for i in range(3)]
+            nx, ny, nz = (e1[1] * e2[2] - e1[2] * e2[1], e1[2] * e2[0] - e1[0] * e2[2], e1[0] * e2[1] - e1[1] * e2[0])
+            ln = math.sqrt(nx * nx + ny * ny + nz * nz) or 1
+            u0, v0, u1, v1 = REGIONS[mat]
+            for p, (u, v) in tri:
+                lines.append("v %.4f %.4f %.4f" % (-p[1], p[2], p[0]))
+                # in its part of the textures, repeated by folding back and
+                # forth so that it doesn't run into the next part
+                fu, fv = u % 2.0, v % 2.0
+                fu = fu if fu <= 1 else 2 - fu
+                fv = fv if fv <= 1 else 2 - fv
+                fu = 0.02 + 0.96 * fu
+                fv = 0.02 + 0.96 * fv
+                lines.append("vt %.5f %.5f" % (u0 + (u1 - u0) * fu, 1 - (v0 + (v1 - v0) * fv)))
+                lines.append("vn %.4f %.4f %.4f" % (-ny / ln, nz / ln, nx / ln))
+            lines.append("f %d/%d/%d %d/%d/%d %d/%d/%d" % (n + 1, n + 1, n + 1, n + 2, n + 2, n + 2, n + 3, n + 3, n + 3))
+            n += 3
+        return "g window\n" + "\n".join(lines) + "\n"
+
+
+def frame(m, w, h, top_round=False):
+    """The window's frame, panes, sill and lintel: w wide, h high, its
+    middle at the origin."""
+    x0, x1, z0, z1 = -w / 2.0, w / 2.0, -h / 2.0, h / 2.0
+    t = 2.0          # the frame's width
+    r = w / 2.0      # the round top's radius
+    zr = z1 - r if top_round else z1     # where the straight sides end
+    # the sides and the bottom of the frame
+    m.box("wood", x0, 0, z0, x0 + t, 1.5, zr)
+    m.box("wood", x1 - t, 0, z0, x1, 1.5, zr)
+    m.box("wood", x0 + t, 0, z0, x1 - t, 1.5, z0 + t)
+    glass_top = zr if top_round else z1 - t
+    if top_round:
+        # an arch of short pieces, and the glass under it a fan
+        n = 10
+        for i in range(n):
+            a0, a1 = math.pi * i / n, math.pi * (i + 1) / n
+            p = [(math.cos(a) * rr, math.sin(a) * rr + zr) for a in (a0, a1) for rr in (r, r - t)]
+            (ox0, oz0), (ix0, iz0), (ox1, oz1), (ix1, iz1) = p
+            m.quad("wood", (ox0, 1.5, oz0), (ix0, 1.5, iz0), (ix1, 1.5, iz1), (ox1, 1.5, oz1))
+            m.quad("wood", (ox0, 0, oz0), (ox0, 1.5, oz0), (ox1, 1.5, oz1), (ox1, 0, oz1))
+            g = [(math.cos(a) * (r - t), math.sin(a) * (r - t) + zr) for a in (a0, a1)]
+            m.tris.append(("glass", [((0, 0.25, zr), (0.5, 0.5)),
+                                     ((g[0][0], 0.25, g[0][1]), (0.5 + g[0][0] / 32, 0.5 - g[0][1] / 32)),
+                                     ((g[1][0], 0.25, g[1][1]), (0.5 + g[1][0] / 32, 0.5 - g[1][1] / 32))]))
+        # the stone of the arch round it
+        for i in range(n):
+            a0, a1 = math.pi * i / n, math.pi * (i + 1) / n
+            p = [(math.cos(a) * rr, math.sin(a) * rr + zr) for a in (a0, a1) for rr in (r + 2.5, r)]
+            (ox0, oz0), (ix0, iz0), (ox1, oz1), (ix1, iz1) = p
+            m.quad("stone", (ix0, 1.0, iz0), (ix1, 1.0, iz1), (ox1, 1.0, oz1), (ox0, 1.0, oz0))
+            m.quad("stone", (ox0, 0, oz0), (ox0, 1.0, oz0), (ox1, 1.0, oz1), (ox1, 0, oz1))
+    else:
+        m.box("wood", x0 + t, 0, z1 - t, x1 - t, 1.5, z1)
+        m.box("stone", x0 - 1, 0, z1, x1 + 1, 1.5, z1 + 1.5)               # the lintel
+    # the glass, a little in, and the bars across it
+    m.quad("glass", (x0 + t, 0.25, z0 + t), (x1 - t, 0.25, z0 + t), (x1 - t, 0.25, glass_top), (x0 + t, 0.25, glass_top))
+    bar = 0.5
+    m.box("wood", -bar, 0, z0 + t, bar, 1.0, (zr + r - t) if top_round else z1 - t)
+    mid = (z0 + t + glass_top) / 2.0
+    m.box("wood", x0 + t, 0, mid - bar, x1 - t, 1.0, mid + bar)
+    m.box("stone", x0 - 1.5, 0, z0 - 1.5, x1 + 1.5, 3.0, z0)                 # the sill
+
+
+def shutters(m, w, h):
+    """Two shutters, open against the wall on each side."""
+    x0, x1, z0, z1 = -w / 2.0, w / 2.0, -h / 2.0 + 1, h / 2.0 - 1
+    for a, b in ((x0 - w / 2.0 - 0.5, x0 - 0.5), (x1 + 0.5, x1 + w / 2.0 + 0.5)):
+        m.box("wood", a, 0, z0, b, 0.75, z1)
+        # boards across
+        for k in range(4):
+            z = z0 + (k + 0.5) * (z1 - z0) / 4.0
+            m.box("wood", a + 0.5, 0.75, z - 0.6, b - 0.5, 1.25, z + 0.6)
+    m.box("iron", x0 - 2, 0, z0 + 2, x0 - 1, 1.0, z0 + 3)                  # their hinges
+    m.box("iron", x1 + 1, 0, z0 + 2, x1 + 2, 1.0, z0 + 3)
+
+
+MODELS = {
+    "ventana": lambda m: frame(m, 16, 22),
+    "ventana_arco": lambda m: frame(m, 16, 26, top_round=True),
+    "ventana_postigos": lambda m: (frame(m, 16, 22), shutters(m, 16, 22)),
+}
+
+
+def textures():
+    skin = Image.new("RGB", (ATLAS, ATLAS))
+    masks = Image.new("RGB", (ATLAS, ATLAS))
+    half = ATLAS // 2
+    for mat, (u0, v0, u1, v1) in REGIONS.items():
+        box = (int(u0 * ATLAS), int(v0 * ATLAS))
+        if mat in SOURCES:
+            im = Image.open(os.path.join(MEDIA, materials.textures(SOURCES[mat])[0])).convert("RGB")
+            w, h = im.size
+            im = im.crop((0, 0, min(w, h) // 2, min(w, h) // 2)).resize((half, half), Image.LANCZOS)
+        else:
+            # glass: dark and warm, a little lighter in the middle; by night
+            # its glow (its colour times GLOW percent) is a warm light
+            im = Image.new("RGB", (half, half))
+            px = im.load()
+            for y in range(half):
+                for x in range(half):
+                    d = math.hypot(x - half / 2, y - half / 2) / half
+                    k = 1.0 - 0.5 * d
+                    px[x, y] = (int(64 * k), int(48 * k), int(28 * k))
+        skin.paste(im, box)
+        masks.paste(Image.new("RGB", (half, half), MASKS[mat]), box)
+    skin.save(os.path.join(OUT, "ventanas_skin.png"))
+    masks.save(os.path.join(OUT, "ventanas_masks.png"))
+
+
+def main():
+    os.makedirs(OUT, exist_ok=True)
+    textures()
+    for name, make in MODELS.items():
+        m = Mesh()
+        make(m)
+        d = os.path.join(OUT, name)
+        os.makedirs(d, exist_ok=True)
+        with open(os.path.join(d, "tris.obj"), "w") as f:
+            f.write(m.obj())
+        with open(os.path.join(d, "obj.cfg"), "w") as f:
+            f.write("objload tris.obj\n"
+                    "objskin * ../ventanas_skin.png ../ventanas_masks.png\n"
+                    "mdlglow %d 0 0\n"
+                    "mdlcullface 0\n"
+                    "mdlcollide 0\n" % GLOW)
+        print("wrote %s: %d triangles" % (d, len(m.tris)))
+
+
+if __name__ == "__main__":
+    main()

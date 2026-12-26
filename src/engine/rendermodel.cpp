@@ -406,6 +406,14 @@ void preloadusedmapmodels(bool msg, bool bih)
     loadprogress = 0;
 }
 
+// a loaded model's glow, while playing: as lit windows at night (the day and
+// night script). Percent of its glow mask, 0 for none
+ICOMMAND(modelglow, "sf", (char *name, float *percent),
+{
+    model **mm = models.access(name);
+    if(mm && *mm) (*mm)->setglow(max(*percent, 0.0f)/100.0f, 0, 0);
+});
+
 model *loadmodel(const char *name, int i, bool msg)
 {
     if(!name)

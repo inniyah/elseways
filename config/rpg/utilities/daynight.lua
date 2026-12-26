@@ -48,6 +48,17 @@ function daynight_glow(material, r, g, b, on, off)
 	}
 end
 
+-- Models that glow at night (as the lit windows of tools/make_models.py):
+-- percent of their glow mask, from on until off; nothing by day.
+daynight.modelglows = daynight.modelglows or {}
+
+function daynight_modelglow(model, percent, on, off)
+	daynight.modelglows[model] = {
+		percent = tonumber(percent) or 300,
+		on = tonumber(on) or 19, off = tonumber(off) or 6.5,
+	}
+end
+
 function daynight_lights(group, radius, colour, on, off)
 	daynight.lights[tonumber(group)] = {
 		radius = tonumber(radius), colour = tonumber(colour) or 0xFFD2A0,
@@ -141,6 +152,9 @@ function daynight_apply(hour)
 			local k = lit(g, hour)
 			e.texparam(slot, "glowcolor", g.r * k, g.g * k, g.b * k, 0)
 		end
+	end
+	for model, g in pairs(daynight.modelglows) do
+		e.modelglow(model, g.percent * lit(g, hour))
 	end
 	local sun, sky, ambient, bright = daynight_light(hour)
 	local yaw, pitch, up = daynight_sky(hour)

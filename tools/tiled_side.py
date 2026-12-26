@@ -38,7 +38,18 @@ one of arriba (on top) on its top face, if it has one.
   objetos         points by their class: inicio (start), moneda (coin), luz
   (objects)       (light: radio, color, grupo); and for all of them,
                   profundidad (depth): atras, centro (by default), delante,
-                  fondo, frente, or a number from -1 (back) to 1 (front)
+                  fondo, frente, or a number from -1 (back) to 1 (front).
+                  ventana (window), a point: a window's model (modelo:
+                  ventana, ventana_arco, ventana_postigos, or any model;
+                  escala) on the face of the wall at its profundidad (fondo),
+                  its middle at the point, with a small light (luz, true)
+                  lit at night, as its glass glows (tools/make_models.py).
+                  Rectangles: arco (arch: of material, piedra, grosor
+                  (thickness) 8, with an opening of a round top, at
+                  profundidad fondo; at centro, a gate to walk through), viga
+                  (beam: across, from behind the back wall to the front, of
+                  material, madera_vieja), columna (column: of material,
+                  piedra, with a base and a capital, at profundidad frente)
 """
 
 import math
@@ -57,7 +68,10 @@ BASE = 64           # the bottom row stands on this
 MARGIN = 32         # world before the first column
 SYNONYMS = {"back": "fondo", "behind": "atras", "middle": "centro", "ahead": "delante", "front": "frente",
             "cell": "celda", "hour": "hora", "fill": "relleno", "depth": "profundidad", "light": "luz",
-            "radius": "radio", "colour": "color", "group": "grupo", "top": "arriba"}
+            "radius": "radio", "colour": "color", "group": "grupo", "top": "arriba", "window": "ventana",
+            "arch": "arco", "beam": "viga", "column": "columna", "model": "modelo", "scale": "escala",
+            "thickness": "grosor", "lit": "luz"}
+WINDOW_YAW = 0      # the window models face north (+y) as they are
 LAYERS = ("centro", "atras", "delante", "fondo", "frente")
 
 
@@ -206,11 +220,31 @@ def build(path, root, name=None, out=print):
                 i = n
 
     # the objects: where in the world a point of Tiled is
+    def depth(o, default):
+        d = sp(sprop(o.properties, "profundidad", default) or default)
+        if d not in bands:
+            raise Problem("object %d: profundidad is atras, centro, delante, fondo or frente here" % o.id)
+        return d
+
+    def box(o):
+        """A rectangle of Tiled in the world: x0, z0, x1, z1, on the grid of 4."""
+        if o.shape != "rectangle":
+            raise Problem("object %d (%s) is a rectangle" % (o.id, o.kind or o.name))
+        g = lambda v: int(round(v / 4.0)) * 4
+        x0, x1 = g(MARGIN + o.x * unit), g(MARGIN + (o.x + o.width) * unit)
+        z1, z0 = g(BASE + (H * src.tileheight - o.y) * unit), g(BASE + (H * src.tileheight - o.y - o.height) * unit)
+        if x1 <= x0 or z1 <= z0:
+            raise Problem("object %d (%s) is too small" % (o.id, o.kind or o.name))
+        return x0, z0, x1, z1
+
+    def stuff(o, default, where):
+        return material(sprop(o.properties, "material", default), "object %d %s" % (o.id, where))
+
     def where(o):
         px, py = o.points()[0]
         x = MARGIN + px * unit
         z = BASE + (H * src.tileheight - py) * unit
-        d = sp(o.get("profundidad", "centro") or "centro")
+        d = sp(sprop(o.properties, "profundidad", "centro") or "centro")
         if d in bands:
             y = (bands[d][0] + bands[d][1]) / 2.0
         else:
@@ -220,13 +254,66 @@ def build(path, root, name=None, out=print):
                 raise Problem("object %d: profundidad is atras, centro, delante, fondo, frente or a number" % o.id)
         return x, y, z
 
-    start, coins, lights = None, 0, 0
+    start, coins, lights, built = None, 0, 0, 0
+    props = lm.Props()
     for l in src.layers:
         if not isinstance(l, tiled.ObjectLayer):
             continue
         for o in l.objects:
             kind = sp(o.kind or o.name)
+            if kind == "arco":
+                # the rectangle of stone, with an opening of a round top
+                x0, z0, x1, z1 = box(o)
+                y0, y1 = bands[depth(o, "fondo")]
+                t = int(sprop(o.properties, "grosor", 8))
+                m.fill((x0, y0, z0), (x1, y1, z1), tex=stuff(o, "piedra", "arco"))
+                ox0, ox1, top = x0 + t, x1 - t, z1 - t
+                r = (ox1 - ox0) / 2.0
+                cx, spring = (ox0 + ox1) / 2.0, top - r
+                if ox1 > ox0 and spring > z0:
+                    m.carve((ox0, y0, z0), (ox1, y1, int(spring)))
+                    for x in range(ox0, ox1, 4):
+                        for z in range(int(spring), top, 4):
+                            if math.hypot(x + 2 - cx, z + 2 - spring) <= r:
+                                m.carve((x, y0, z), (x + 4, y1, z + 4))
+                built += 1
+                continue
+            if kind == "viga":
+                # across, from behind the back wall to the front
+                x0, z0, x1, z1 = box(o)
+                m.fill((x0, bands["fondo"][0], z0), (x1, bands["frente"][1], z1),
+                       tex=stuff(o, "madera_vieja", "viga"))
+                built += 1
+                continue
+            if kind == "columna":
+                # a shaft, with a base and a capital a little wider
+                x0, z0, x1, z1 = box(o)
+                y0, y1 = bands[depth(o, "frente")]
+                t = stuff(o, "piedra", "columna")
+                m.fill((x0, y0, z0), (x1, y1, z1), tex=t)
+                if z1 - z0 >= 24:
+                    m.fill((x0 - 4, y0 - 4, z0), (x1 + 4, y1 + 4, z0 + 4), tex=t)
+                    m.fill((x0 - 4, y0 - 4, z1 - 4), (x1 + 4, y1 + 4, z1), tex=t)
+                built += 1
+                continue
             x, y, z = where(o)
+            if kind == "ventana":
+                # a window's model, on the face of a wall, towards the camera
+                d = depth(o, "fondo")
+                model = sprop(o.properties, "modelo", "ventana") or "ventana"
+                if "/" not in model:
+                    model = "lamiae/" + model
+                if not os.path.exists(os.path.join(root, "media", "models", model)) and \
+                        not os.path.exists(os.path.join(HERE, "..", "media", "models", model)):
+                    out("aviso: object %d: no model %s (python3 tools/make_models.py makes the windows)" % (o.id, model))
+                face = bands[d][1]
+                props.place(model, x, face, z, yaw=WINDOW_YAW, scale=float(sprop(o.properties, "escala", 100)))
+                lit = sprop(o.properties, "luz", True)
+                if lit not in (False, "false", "0", 0, "no"):
+                    m.add_entity("light", (x, face + 12, z), [48, 255, 200, 130, 0, 2])
+                    lights += 1
+                built += 1
+                continue
             if kind == "inicio":
                 start = (x, y, z)
             elif kind == "moneda":
@@ -238,7 +325,8 @@ def build(path, root, name=None, out=print):
                                                     int(sprop(o.properties, "grupo", 0))])
                 lights += 1
             elif kind:
-                out("aviso: object %d: no class '%s' (inicio, moneda, luz)" % (o.id, o.kind or o.name))
+                out("aviso: object %d: no class '%s' (inicio, moneda, luz, ventana, arco, viga, columna)"
+                    % (o.id, o.kind or o.name))
     if start is None:
         # on the ground of the first column that has some
         for i in range(W):
@@ -251,6 +339,7 @@ def build(path, root, name=None, out=print):
         else:
             start = (MARGIN, Y, BASE)
     m.add_entity("playerstart", (start[0], start[1], start[2] + 4), [270])
+    m.add_props(props)
     # something for shiny materials to reflect, every so often
     for x in range(MARGIN + 128, xof(W), 384):
         m.add_entity("envmap", (x, Y, BASE + H * cell // 2), [256])
@@ -261,7 +350,10 @@ def build(path, root, name=None, out=print):
     mapdir = os.path.join(root, "games", "platformer", "maps")
     os.makedirs(mapdir, exist_ok=True)
     m.save(os.path.join(mapdir, name + ".ogz.new"))
+    art = art.replace("mapmodelreset\n", "mapmodelreset\n" + props.mapmodel_cfg(), 1)
     art += pal.cfg()
+    if props.models:
+        art += "\n// lit windows: their glow, at night (mapscripts/pathlevel.lua)\nmapwindows = \"%s\"\n" % " ".join(props.models)
     art += "\n// made by tools/tiled_side.py from %s\n" % os.path.basename(path)
     art += "// the path to move along (mapscripts/pathlevel.lua)\n"
     art += 'mappath = "%d %d %d %d"\n' % (MARGIN + cell // 2, Y, xof(W) - cell // 2, Y)
@@ -273,7 +365,8 @@ def build(path, root, name=None, out=print):
     os.replace(os.path.join(mapdir, name + "-art.cfg.new"), os.path.join(mapdir, name + "-art.cfg"))
     os.replace(os.path.join(mapdir, name + ".ogz.new"), os.path.join(mapdir, name + ".ogz"))
     tw.register(root, name, out)
-    out("wrote %s: %d tiles, %d coins, %d lights" % (os.path.join(mapdir, name + ".ogz"), count, coins, lights))
+    out("wrote %s: %d tiles, %d coins, %d lights, %d windows, arches, beams and columns"
+        % (os.path.join(mapdir, name + ".ogz"), count, coins, lights, built))
     return name
 
 
