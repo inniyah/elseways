@@ -1553,6 +1553,7 @@ float viewcut = 0, viewcutnear = 0, modelcut = 0;
 bool modelcutover = false;
 vec modelcutpos(0, 0, 0);
 bool cutcaps = false; // drawing the g-buffer with back faces, for the sections of a cut
+FVAR(cutwhole, 0, 64, 1024); // how far in front of a view cut what it leaves whole (small models) can stand out
 FVAR(cutdissolve, 0, 0, 1024); // how far behind a view cut walls dissolve into it, in a pattern of holes (0: they don't)
 
 vec calcavatarpos(const vec &pos, float dist)
@@ -2491,7 +2492,9 @@ void gl_drawview()
     // on the screen, which leaves the shaders little to do.
     viewcutnear = 0;
     float cuta = cosf(camera1->pitch*RAD), cutb = -sinf(camera1->pitch*RAD)*tanf(fovy/2*RAD);
-    if(viewcut > 0) viewcutnear = viewcut / max(cuta + fabs(cutb), 1e-3f);
+    // (less what may stand out in front of it whole: small models, which it
+    // leaves whole rather than cut open, as a beam across it)
+    if(viewcut > 0) viewcutnear = max(viewcut / max(cuta + fabs(cutb), 1e-3f) - cutwhole, 0.0f);
     projmatrix.perspective(fovy, aspect, max(nearplane, viewcutnear), farplane);
     setcamprojmatrix();
     GLOBALPARAMF(viewcutparams, viewcut, viewcut > 0 ? cutdissolve : 0);

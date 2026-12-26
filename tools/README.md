@@ -348,7 +348,12 @@ Pieces not on the grid of tiles, as objects:
   (8), with an opening of a round top; at `profundidad` `fondo`, or
   `centro` for a gate to walk through.
 * `viga` (a rectangle): a beam across, from behind the back wall to the
-  front, of `material` (`madera_vieja`): a mine's, a ceiling's.
+  front, of `material` (`madera_vieja`): a mine's, a ceiling's. It is a
+  model (`lamiaemap.box_model`, under `media/models/generated/vigas`),
+  which the view cut indoors leaves whole rather than cut open: small
+  models go whole or stay whole (`cutwhole`, 64, is how far in front of
+  the cut they can stand out). The path's own cubes (`centro`) end short
+  of the cut, so as not to be cut open either.
 * `columna` (a rectangle): a column of `material` (`piedra`), with a base
   and a capital, at `profundidad` `frente`.
 * Lamps, points: `antorcha`, a torch on the wall (the model

@@ -1609,6 +1609,55 @@ def write_png(path, width, height, rows):
 
 
 
+def box_model(root, model, size, texture, normalmap=None, spec=20, repeat=64.0):
+    """Write a map model of a box, size (x, y, z) in the game's units, its
+    middle at the origin across and its bottom on it, textured with
+    texture (and normalmap), under media/ (paths as config/materials.cfg
+    gives them), repeated every repeat units: a beam, a post. It collides
+    by its box. Written only if it isn't there: its name should say all of
+    it (what, size, material)."""
+    d = os.path.join(root, "media", "models", model)
+    if os.path.exists(os.path.join(d, "obj.cfg")):
+        return model
+    os.makedirs(d, exist_ok=True)
+    sx, sy, sz = [v / 2.0 for v in size[:2]] + [float(size[2])]
+    x0, x1, y0, y1, z0, z1 = -sx, sx, -sy, sy, 0.0, sz
+    # each face: four corners, counterclockwise from outside, and the two
+    # axes its texture runs along
+    faces = [
+        ([(x0, y0, z0), (x0, y1, z0), (x0, y1, z1), (x0, y0, z1)], (1, 2)),   # west
+        ([(x1, y1, z0), (x1, y0, z0), (x1, y0, z1), (x1, y1, z1)], (1, 2)),   # east
+        ([(x1, y0, z0), (x0, y0, z0), (x0, y0, z1), (x1, y0, z1)], (0, 2)),   # south
+        ([(x0, y1, z0), (x1, y1, z0), (x1, y1, z1), (x0, y1, z1)], (0, 2)),   # north
+        ([(x0, y0, z1), (x0, y1, z1), (x1, y1, z1), (x1, y0, z1)], (0, 1)),   # top
+        ([(x0, y1, z0), (x0, y0, z0), (x1, y0, z0), (x1, y1, z0)], (0, 1)),   # bottom
+    ]
+    lines, n = [], 0
+    for corners, (a, b) in faces:
+        e1 = [corners[1][i] - corners[0][i] for i in range(3)]
+        e2 = [corners[3][i] - corners[0][i] for i in range(3)]
+        nx, ny, nz = (e1[1] * e2[2] - e1[2] * e2[1], e1[2] * e2[0] - e1[0] * e2[2], e1[0] * e2[1] - e1[1] * e2[0])
+        ln = math.sqrt(nx * nx + ny * ny + nz * nz) or 1
+        for p in corners:
+            # the engine reads an OBJ's axes as (z, -x, y)
+            lines.append("v %.4f %.4f %.4f" % (-p[1], p[2], p[0]))
+            lines.append("vt %.5f %.5f" % (p[a] / repeat, -p[b] / repeat))
+            lines.append("vn %.4f %.4f %.4f" % (-ny / ln, nz / ln, nx / ln))
+        for t in ((0, 1, 2), (0, 2, 3)):
+            lines.append("f " + " ".join("%d/%d/%d" % ((n + k + 1,) * 3) for k in t))
+        n += 4
+    up = "../" * (model.count("/") + 2)    # from media/models/<model>/ back to media/
+    cfg = ["objload tris.obj", 'objskin * "%s%s"' % (up, texture)]
+    if normalmap:
+        cfg.append('objbumpmap * "%s%s"' % (up, normalmap))
+    cfg += ["mdlspec %d" % spec, "mdlcullface 0"]
+    with open(os.path.join(d, "tris.obj"), "w") as f:
+        f.write("g box\n" + "\n".join(lines) + "\n")
+    with open(os.path.join(d, "obj.cfg"), "w") as f:
+        f.write("\n".join(cfg) + "\n")
+    return model
+
+
 # Lamps: their model; on a wall (its face, at the point) or on the ground
 # (under the point); their light and a torch's flame, from the model's
 # origin; lit always, or at night (light group 1, and the glow of their glass).

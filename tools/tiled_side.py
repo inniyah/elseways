@@ -300,10 +300,17 @@ def build(path, root, name=None, out=print):
                 built += 1
                 continue
             if kind == "viga":
-                # across, from behind the back wall to the front of the path
+                # across, from behind the back wall to in front of the path:
+                # a model, which the view cut indoors leaves whole, rather
+                # than cut open in the middle, as it would cubes
                 x0, z0, x1, z1 = box(o)
-                m.fill((x0, bands["fondo"][0], z0), (x1, bands["centro"][1], z1),
-                       tex=stuff(o, "madera_vieja", "viga"))
+                y0, y1 = bands["fondo"][0], bands["frente"][1]
+                mat = es(sprop(o.properties, "material", "madera_vieja") or "madera_vieja")
+                stuff(o, mat, "viga")                    # a known material
+                diffuse, normal = materials.textures(mat)
+                beam = lm.box_model(root, "generated/vigas/%s_%dx%dx%d" % (mat, x1 - x0, y1 - y0, z1 - z0),
+                                    (x1 - x0, y1 - y0, z1 - z0), diffuse, normal)
+                props.place(beam, (x0 + x1) / 2.0, (y0 + y1) / 2.0, z0, yaw=0)
                 built += 1
                 continue
             if kind == "columna":
