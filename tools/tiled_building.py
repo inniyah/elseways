@@ -61,8 +61,8 @@ property material, or the map's muro.
                      player going through against the wall next to the point
                      (nombre, ancho, as in tools/tiled_side.py)
 
-For now the player walks freely in it, with a chase camera behind, that
-the mouse turns (freecam); paths, squares and free zones, with their
+For now the player walks freely in it, with a chase camera on a leash
+(freecam); paths, squares and free zones, with their
 heights, come later.
 """
 

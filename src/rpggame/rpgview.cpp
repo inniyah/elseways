@@ -49,11 +49,13 @@ namespace view
 	// the player, the mouse turning it, kept in front of walls; back on a
 	// path, the path's camera again, the change smooth both ways
 	VAR(freecam, 0, 1, 1);
-	FVAR(freecampitch, -90, -20, 90);
-	FVAR(freecamdist, 0, 200, 4096);
+	FVAR(freecampitch, -90, -25, 90);  // how far it looks down
+	FVAR(freecamdist, 32, 220, 4096);   // how far it keeps (the wheel and the triggers change it)
 	FVAR(freecamheight, -1024, 6, 1024);
-	FVAR(freecamturn, 0, 1, 10);       // how fast the mouse turns it
-	VAR(freecamfollow, 0, 1200, 10000); // as the player goes, it swings round behind, in about these milliseconds; 0: only the mouse turns it     // only over what hides the path this far to either side of the player as well
+	FVAR(freecamslack, 0, 0.25f, 1);    // the leash: the player goes this much nearer or further before it pulls
+	VAR(freecampull, 1, 250, 10000);    // milliseconds to take up most of the slack
+	FVAR(freecamturn, 0, 1, 10);       // how fast the mouse turns it round the player
+	VAR(freecamzoomtime, 1, 600, 10000); // a trigger held: milliseconds to go twice as near, or as far
 
 	// Movement profiles
 	//   0: free; the mouse turns the player and keys move relative to the view
@@ -164,7 +166,9 @@ namespace view
 	static float liftnow = 0;   // degrees the camera is raised by to see the player
 	static bool pathcamset = false;
 
-	static float freeyaw = 0, freepitch = 0, freeblend = 0, freemoveyaw = 0, freeup = 0;
+	static float freeyaw = 0, freepitch = 0, freeblend = 0, freemoveyaw = 0, freeup = 0, freeturn = 0;
+	static int freezoom = 0; // a trigger held: -1 nearer, 1 further
+	static vec freepos(0, 0, 0); // where the camera is, on its leash
 	static int freefwd = 0, freeside = 0; // the keys held, last frame: while they stay, the player keeps going the same way // freeblend: 0 the path's camera, 1 the chase camera
 	static bool wasfree = false;
 
@@ -370,6 +374,13 @@ namespace view
 		return vec(camyaw * RAD, 0.0f);
 	}
 
+	// the chase camera's buttons: round the player by 45 degrees; nearer or
+	// further, a step (the wheel) or while held (the triggers)
+	ICOMMAND(freecamround, "f", (float *deg), freeturn += *deg);
+	ICOMMAND(freecamzoom, "f", (float *steps), freecamdist = clamp(freecamdist * powf(1.15f, *steps), 48.0f, 1024.0f));
+	ICOMMAND(freecamnearer, "D", (int *down), freezoom = *down ? -1 : (freezoom < 0 ? 0 : freezoom));
+	ICOMMAND(freecamfurther, "D", (int *down), freezoom = *down ? 1 : (freezoom > 0 ? 0 : freezoom));
+
 	// off the paths, with moveprofile 3: the chase camera
 	static bool infree()
 	{
@@ -382,11 +393,9 @@ namespace view
 
 		if(infree() && freecamturn > 0)
 		{
-			freeyaw += dx * cursens * freecamturn;
-			freemoveyaw += dx * cursens * freecamturn; // the mouse steers the player too
-			while(freeyaw < -180) freeyaw += 360;
-			while(freeyaw > 180) freeyaw -= 360;
-			freepitch = clamp(freepitch - dy * cursens * freecamturn, -70.0f, 20.0f);
+			// round the player, and up and down
+			freeturn += dx * cursens * freecamturn;
+			freepitch = clamp(freepitch - dy * cursens * freecamturn, -80.0f, 10.0f);
 			return true;
 		}
 
@@ -507,30 +516,19 @@ namespace view
 			float wantblend = nodes.inrange(curnode) && !nodes[curnode].level ? 1 : 0;
 			nodeblend += (wantblend - nodeblend) * (camsmooth > 0 ? 1 - expf(-float(curtime) / (camsmooth * 4)) : 1);
 		}
-		// off the paths: the chase camera, from where the camera looked;
-		// back on one, the path's camera turns from where the chase one was
+		// off the paths: the chase camera, from where the camera is; back
+		// on one, the path's camera turns from where the chase one was
 		bool free = infree();
-		if(free && !wasfree) { freeyaw = yawnow; freepitch = freecampitch; }
+		if(free && !wasfree)
+		{
+			freepos = camera1 ? camera1->o : vec(d->o).sub(vec(yawnow * RAD, 0.0f).mul(freecamdist));
+			freepitch = freecampitch;
+			freeturn = freeup = 0;
+		}
 		if(!free && wasfree) { pathcamyaw = freeyaw; pathcamset = true; yawnow = freeyaw; }
 		wasfree = free;
 		freeblend += ((free ? 1 : 0) - freeblend) * (camsmooth > 0 ? 1 - expf(-float(curtime) / (camsmooth * 4)) : 1);
 		if(freeblend < 0.001f) freeblend = 0;
-		// as the player goes, it swings round behind it, slowly; not when
-		// the player comes towards it, which would turn it about
-		if(free && freecamfollow > 0 && d->move)
-		{
-			float diff = d->yaw - freeyaw;
-			while(diff > 180) diff -= 360;
-			while(diff < -180) diff += 360;
-			if(fabs(diff) < 150)
-			{
-				freeyaw += diff * (1 - expf(-float(curtime) / freecamfollow));
-				while(freeyaw < -180) freeyaw += 360;
-				while(freeyaw > 180) freeyaw -= 360;
-			}
-		}
-		if(free) yawnow = freeyaw;
-		target.z += (freecamheight - camheight) * freeblend;
 		if(!camset || camsmooth <= 0 || camfocus.dist(target) > max(camdist * 4, 256.0f))
 		{
 			camfocus = target;
@@ -548,8 +546,6 @@ namespace view
 			pitchnow += (movenodepitch - campitch) * nodeblend;
 			dist += (movenodedist - camdist) * nodeblend;
 		}
-		pitchnow += ((free ? freepitch : freecampitch) - pitchnow) * freeblend;
-		dist += ((freecamdist > 0 ? freecamdist : camdist) - dist) * freeblend;
 		// far away: spend the sun's shadow maps around the player
 		// (in steps, so that the maps don't change size, and shadows shimmer,
 		// as the camera goes up and down a little)
@@ -675,79 +671,107 @@ namespace view
 			}
 		}
 
-		if((camcollide || freeblend > 0.5f) && !cutting && dist > 0)
+		if(!cutting && camcollide && dist > 0)
 		{
 			// a thin cone of rays rather than one, so that a slope passing
 			// beside the camera doesn't cut through the view
-			auto room = [&](const vec &dir) -> float
+			vec back = vec(dir).neg(), right, up;
+			right.cross(dir, vec(0, 0, 1));
+			if(right.iszero()) right = vec(1, 0, 0);
+			right.normalize();
+			up.cross(right, dir).normalize();
+			float limit = dist;
+			loopi(5)
 			{
-				vec back = vec(dir).neg(), right, up;
-				right.cross(dir, vec(0, 0, 1));
-				if(right.iszero()) right = vec(1, 0, 0);
-				right.normalize();
-				up.cross(right, dir).normalize();
-				float limit = dist;
-				loopi(5)
-				{
-					vec to = vec(back).mul(dist);
-					if(i) to.add(vec(i < 3 ? right : up).mul(i&1 ? camradius : -camradius));
-					float len = to.magnitude();
-					if(len <= 0) continue;
-					float hit = raycube(camfocus, to.div(len), len, RAY_CLIPMAT|RAY_POLY);
-					if(hit < len) limit = min(limit, dist*hit/len);
-				}
-				return limit;
-			};
-			// the chase camera, nothing cut: with a wall behind it, or
-			// something between it and the player, up, looking down over
-			// the player, rather than in close to its back; only where
-			// going up doesn't help, in close. Quickly up, slowly down
-			float wantup = 0, wantturn = 0;
-			if(freeblend > 0.5f)
-			{
-				vec waist = vec(d->o).sub(vec(0, 0, d->eyeheight / 2));
-				float best = -1;
-				bool found = false;
-				// how well the camera does from there: room behind it, and
-				// whether it sees the player
-				auto tryat = [&](float turn, float up) -> bool
-				{
-					vec at((yawnow + turn) * RAD, (pitchnow - up) * RAD);
-					float r = room(at);
-					vec cam = vec(camfocus).sub(vec(at).mul(max(r - 2, 0.0f)));
-					vec across = vec(at.y, -at.x, 0);
-					if(!across.iszero()) across.normalize().mul(d->radius + 4);
-					bool seen = !between(cam, waist) && !between(cam, d->o) && !between(cam, vec(waist).sub(vec(0, 0, d->eyeheight / 2 - 3))) &&
-					            !between(cam, vec(waist).add(across)) && !between(cam, vec(waist).sub(across));
-					float score = r + (seen ? dist : 0) - fabs(turn) * 0.5f - up * 0.25f;
-					if(score > best) { best = score; wantup = up; wantturn = turn; }
-					return r >= dist * 0.9f && seen;
-				};
-				// up first; and with a wall right behind the player, round
-				// to one side, along the wall
-				for(float up = 0; pitchnow - up >= -75 && !found; up += 5) found = tryat(0, up);
-				static const float turns[] = { 30, -30, 60, -60, 90, -90 };
-				for(int t = 0; t < 6 && !found; t++)
-					for(float up = 0; pitchnow - up >= -75 && !found; up += 15) found = tryat(turns[t], up);
+				vec to = vec(back).mul(dist);
+				if(i) to.add(vec(i < 3 ? right : up).mul(i&1 ? camradius : -camradius));
+				float len = to.magnitude();
+				if(len <= 0) continue;
+				float hit = raycube(camfocus, to.div(len), len, RAY_CLIPMAT|RAY_POLY);
+				if(hit < len) limit = min(limit, dist*hit/len);
 			}
-			// turning round goes into the camera's own yaw, slowly
-			if(wantturn) freeyaw += wantturn * (camsmooth > 0 ? 1 - expf(-float(curtime) / (camsmooth * 6)) : 1);
-			float uprate = camsmooth > 0 ? 1 - expf(-float(curtime) / (camsmooth * (wantup > freeup ? 2 : 8))) : 1;
-			freeup += (wantup - freeup) * uprate;
-			if(freeblend <= 0.5f) freeup = 0;
-			if(freeup > 0.05f) dir = vec(yawnow * RAD, (pitchnow - freeup) * RAD);
-			dist = clamp(room(dir) - 2, 0.0f, dist);
+			dist = clamp(limit - 2, 0.0f, dist);
 		}
-		else freeup = 0;
+
+		vec campos = vec(camfocus).sub(vec(dir).mul(dist));
+		float camyawnow = yawnow, campitchnow = pitchnow - (liftnow > 0.05f ? liftnow : 0);
+		if(freeblend > 0)
+		{
+			// the chase camera, on a leash: it stays where it is until the
+			// player goes too far from it, or too near, and then it is
+			// pulled after the player, or pushed back; and it always turns
+			// to look at the player. As the player goes across, it is
+			// dragged round behind. The mouse and the right stick move it
+			// round the player and up and down; the wheel and the triggers
+			// bring it nearer or further
+			if(freezoom) freecamdist = clamp(freecamdist * powf(2.0f, freezoom * float(curtime) / freecamzoomtime), 48.0f, 1024.0f);
+			vec focus = vec(d->o).add(vec(0, 0, freecamheight));
+			vec2 off = vec2(freepos).sub(vec2(focus));
+			if(off.iszero()) off = vec2(0, -1);
+			if(freeturn)
+			{
+				// round the player: by the mouse at once, by a button's 45 degrees over a moment
+				float step = freeturn;
+				if(fabs(freeturn) >= 45 - 1e-3f || fabs(freeturn) > 30) step = freeturn * min(1.0f, float(curtime) / 120.0f);
+				off.rotate_around_z(-step * RAD);
+				freeturn -= step;
+				if(fabs(freeturn) < 0.01f) freeturn = 0;
+			}
+			float tilt = max(freepitch - freeup, -80.0f);
+			float flat = off.magnitude(), want = freecamdist * cosf(tilt * RAD);
+			float lo = want * (1 - freecamslack), hi = want * (1 + freecamslack);
+			float to = flat < lo ? lo : (flat > hi ? hi : flat);
+			float pull = 1 - expf(-float(curtime) / freecampull);
+			flat += (to - flat) * pull;
+			off.normalize().mul(flat);
+			// a wall behind it, or something between it and the player: up,
+			// slowly, looking down over the player; down again, more slowly,
+			// when the way is clear lower down
+			vec waist = vec(d->o).sub(vec(0, 0, d->eyeheight / 2));
+			auto clear = [&](float t, float f) -> bool
+			{
+				vec at = vec(focus.x + off.x / max(off.magnitude(), 1e-3f) * f, focus.y + off.y / max(off.magnitude(), 1e-3f) * f, focus.z + f * tanf(-t * RAD));
+				vec ray = vec(at).sub(focus);
+				float len = ray.magnitude();
+				return len <= 0 || (raycube(focus, vec(ray).div(len), len, RAY_CLIPMAT|RAY_POLY) >= len && !between(at, waist));
+			};
+			float wantup = freeup;
+			if(!clear(tilt, flat)) wantup = min(freeup + 15, 60.0f);
+			else if(freeup > 0 && clear(max(freepitch - max(freeup - 10, 0.0f), -80.0f), flat)) wantup = max(freeup - 10, 0.0f);
+			freeup += (wantup - freeup) * (1 - expf(-float(curtime) / (wantup > freeup ? 300.0f : 1200.0f)));
+			tilt = max(freepitch - freeup, -80.0f);
+			float h = flat * tanf(-tilt * RAD);
+			freepos = vec(focus.x + off.x, focus.y + off.y, focus.z + h);
+			// it can't go through walls: against one, it stays in front of
+			// it, and slides along it as it is pulled
+			vec show = freepos, ray = vec(freepos).sub(focus);
+			float len = ray.magnitude();
+			if(len > 0)
+			{
+				float hit = raycube(focus, vec(ray).div(len), len, RAY_CLIPMAT|RAY_POLY);
+				if(hit < len) show = freepos = vec(focus).add(vec(ray).mul(max(hit - camradius, 4.0f) / len));
+			}
+			// looking at the player
+			float fyaw, fpitch;
+			vectoyawpitch(vec(focus).sub(show), fyaw, fpitch);
+			freeyaw = fyaw;
+			campos.lerp(show, freeblend);
+			float diff = fyaw - camyawnow;
+			while(diff > 180) diff -= 360;
+			while(diff < -180) diff += 360;
+			camyawnow += diff * freeblend;
+			campitchnow += (fpitch - campitchnow) * freeblend;
+			if(freeblend > 0.5f) shadowfocus = len >= 192 ? ceilf(len / 64) * 64 : 0;
+		}
 
 		tempcamera = *d;
 		tempcamera.reset();
 		tempcamera.type = ENT_CAMERA;
-		tempcamera.o = vec(camfocus).sub(vec(dir).mul(dist));
-		tempcamera.yaw = yawnow;
-		followyaw = yawnow;
+		tempcamera.o = campos;
+		tempcamera.yaw = camyawnow;
+		followyaw = camyawnow;
 		followyawset = true;
-		tempcamera.pitch = pitchnow - (liftnow > 0.05f ? liftnow : 0) - (freeup > 0.05f ? freeup : 0);
+		tempcamera.pitch = campitchnow;
 		tempcamera.roll = 0;
 
 		camera1 = &tempcamera;
@@ -787,7 +811,7 @@ namespace view
 			// as the chase camera looks when the keys were pressed: while
 			// they are held, the player goes on the same way as the camera
 			// swings round behind it
-			if(fwd != freefwd || side != freeside) { freemoveyaw = freeyaw; freefwd = fwd; freeside = side; }
+			if(fwd != freefwd || side != freeside || freeturn) { freemoveyaw = freeyaw; freefwd = fwd; freeside = side; }
 			forward = vec(freemoveyaw * RAD, 0.0f);
 			right = vec(-forward.y, forward.x, 0);
 		}

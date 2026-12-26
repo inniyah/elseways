@@ -412,8 +412,9 @@ floors and a roof, stairs from the courtyard to the walk, a well:
 
     python3 tools/tiled_building.py tools/tiled/castillo.tmx .
 
-For now the player walks freely in it, with a chase camera behind (the
-mouse turns it: `freecam`); paths, squares and free zones, with their
+For now the player walks freely in it, with a chase camera on a leash
+(`freecam`: the mouse or the right stick turn it, the wheel or the
+triggers bring it nearer, the shoulder buttons or Z and X take it round); paths, squares and free zones, with their
 heights, come next. `make_tileset.py` makes `plano.tsx`.
 
 ## Named materials
