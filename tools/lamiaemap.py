@@ -1616,9 +1616,10 @@ def write_png(path, width, height, rows):
 # would hide it
 L_FLICKER = 32
 LAMPS = {
-    "antorcha": dict(model="deadkir/torch", on="wall", depth="fondo", yaw=90, scale=80, lift=-6,
+    "antorcha": dict(model="deadkir/torch", on="wall", depth="fondo", yaw=180, scale=80, lift=-6,
+                     # its bracket on the wall, the cup 2.5 out of it
                      light=(0, 10, 3), radius=128, colour=(255, 140, 60), flags=L_FLICKER, group=0,
-                     flame=(0, 3, 1), night=False),
+                     flame=(0, 2.5, 0), night=False),
     "farol": dict(model="lamiae/farol", on="wall", depth="fondo", yaw=0, scale=100, lift=6,
                   light=(0, 12, 0), radius=128, colour=(255, 210, 150), flags=1, group=1, night=True),
     "farola": dict(model="lamiae/farola", on="ground", depth="atras", yaw=0, scale=100, lift=0,
