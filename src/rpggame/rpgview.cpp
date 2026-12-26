@@ -52,7 +52,8 @@ namespace view
 	FVAR(freecampitch, -90, -15, 90);
 	FVAR(freecamdist, 0, 80, 4096);
 	FVAR(freecamheight, -1024, 6, 1024);
-	FVAR(freecamturn, 0, 1, 10);       // how fast the mouse turns it     // only over what hides the path this far to either side of the player as well
+	FVAR(freecamturn, 0, 1, 10);       // how fast the mouse turns it
+	VAR(freecamfollow, 0, 1200, 10000); // as the player goes, it swings round behind, in about these milliseconds; 0: only the mouse turns it     // only over what hides the path this far to either side of the player as well
 
 	// Movement profiles
 	//   0: free; the mouse turns the player and keys move relative to the view
@@ -163,7 +164,8 @@ namespace view
 	static float liftnow = 0;   // degrees the camera is raised by to see the player
 	static bool pathcamset = false;
 
-	static float freeyaw = 0, freepitch = 0, freeblend = 0; // freeblend: 0 the path's camera, 1 the chase camera
+	static float freeyaw = 0, freepitch = 0, freeblend = 0, freemoveyaw = 0;
+	static int freefwd = 0, freeside = 0; // the keys held, last frame: while they stay, the player keeps going the same way // freeblend: 0 the path's camera, 1 the chase camera
 	static bool wasfree = false;
 
 	static void resetstate()
@@ -381,6 +383,7 @@ namespace view
 		if(infree() && freecamturn > 0)
 		{
 			freeyaw += dx * cursens * freecamturn;
+			freemoveyaw += dx * cursens * freecamturn; // the mouse steers the player too
 			while(freeyaw < -180) freeyaw += 360;
 			while(freeyaw > 180) freeyaw -= 360;
 			freepitch = clamp(freepitch - dy * cursens * freecamturn, -70.0f, 20.0f);
@@ -512,6 +515,20 @@ namespace view
 		wasfree = free;
 		freeblend += ((free ? 1 : 0) - freeblend) * (camsmooth > 0 ? 1 - expf(-float(curtime) / (camsmooth * 4)) : 1);
 		if(freeblend < 0.001f) freeblend = 0;
+		// as the player goes, it swings round behind it, slowly; not when
+		// the player comes towards it, which would turn it about
+		if(free && freecamfollow > 0 && d->move)
+		{
+			float diff = d->yaw - freeyaw;
+			while(diff > 180) diff -= 360;
+			while(diff < -180) diff += 360;
+			if(fabs(diff) < 150)
+			{
+				freeyaw += diff * (1 - expf(-float(curtime) / freecamfollow));
+				while(freeyaw < -180) freeyaw += 360;
+				while(freeyaw > 180) freeyaw -= 360;
+			}
+		}
 		if(free) yawnow = freeyaw;
 		target.z += (freecamheight - camheight) * freeblend;
 		if(!camset || camsmooth <= 0 || camfocus.dist(target) > max(camdist * 4, 256.0f))
@@ -714,8 +731,11 @@ namespace view
 		vec forward(camyaw * RAD, 0.0f), right(-forward.y, forward.x, 0); // what strafing right does at this yaw
 		if(infree())
 		{
-			// as the chase camera looks
-			forward = vec(freeyaw * RAD, 0.0f);
+			// as the chase camera looks when the keys were pressed: while
+			// they are held, the player goes on the same way as the camera
+			// swings round behind it
+			if(fwd != freefwd || side != freeside) { freemoveyaw = freeyaw; freefwd = fwd; freeside = side; }
+			forward = vec(freemoveyaw * RAD, 0.0f);
 			right = vec(-forward.y, forward.x, 0);
 		}
 		else if(profile == 3)
