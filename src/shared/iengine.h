@@ -308,6 +308,7 @@ extern physent *camera1;
 extern float viewcut; // the main view shows nothing nearer than this, measured level (along the
                       // ground, the way the camera faces): it is cut by an upright plane; the game
                       // sets it, 0 for none
+extern float viewcutfloor; // what is lower than this (world z) the cut leaves: the ground in front
 extern float viewcutnear; // the nearest the cut comes to the camera along its view, in the frame drawn
 extern float modelcut; // nor small map models (trees, rocks) whose middle is nearer than this, level
 extern bool modelcutover; // nor those that stand across the line from the camera to modelcutpos

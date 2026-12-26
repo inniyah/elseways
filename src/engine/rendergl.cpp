@@ -1549,7 +1549,7 @@ matrix4 cammatrix, projmatrix, camprojmatrix, invcammatrix, invcamprojmatrix, in
 FVAR(nearplane, 0.01f, 0.54f, 2.0f);
 // the main view shows nothing nearer than this, when the game sets it: a cut
 // through what stands between the camera and the player (0: off)
-float viewcut = 0, viewcutnear = 0, modelcut = 0;
+float viewcut = 0, viewcutnear = 0, modelcut = 0, viewcutfloor = -1e6f;
 bool modelcutover = false;
 vec modelcutpos(0, 0, 0);
 bool cutcaps = false; // drawing the g-buffer with back faces, for the sections of a cut
@@ -2494,11 +2494,17 @@ void gl_drawview()
     float cuta = cosf(camera1->pitch*RAD), cutb = -sinf(camera1->pitch*RAD)*tanf(fovy/2*RAD);
     // (less what may stand out in front of it whole: small models, which it
     // leaves whole rather than cut open, as a beam across it)
-    if(viewcut > 0) viewcutnear = max(viewcut / max(cuta + fabs(cutb), 1e-3f) - cutwhole, 0.0f);
+    // Not while the cut keeps what is below a floor (viewcutfloor): the
+    // ground in front of it is drawn.
+    if(viewcut > 0 && viewcutfloor < -1e5f) viewcutnear = max(viewcut / max(cuta + fabs(cutb), 1e-3f) - cutwhole, 0.0f);
     projmatrix.perspective(fovy, aspect, max(nearplane, viewcutnear), farplane);
     setcamprojmatrix();
     GLOBALPARAMF(viewcutparams, viewcut, viewcut > 0 ? cutdissolve : 0);
     GLOBALPARAMF(viewcutplane, cuta, cutb, 2.0f/max(viewh, 1));
+    // and how high a point is, the same way: camera z, sin pitch,
+    // cos pitch * tan(fovy/2), and the floor
+    GLOBALPARAMF(viewcutfloor, camera1->o.z, sinf(camera1->pitch*RAD), cosf(camera1->pitch*RAD)*tanf(fovy/2*RAD),
+                 viewcut > 0 ? viewcutfloor : -1e6f);
 
     glEnable(GL_CULL_FACE);
     glEnable(GL_DEPTH_TEST);

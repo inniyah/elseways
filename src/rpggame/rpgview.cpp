@@ -38,6 +38,8 @@ namespace view
 	FVAR(camcutmargin, 0, 8, 1024);    // how far in front of the strip the cut is (upright): walls further than
 	                                   // that in front of it go
 	VAR(camcuttime, 0, 250, 10000);    // milliseconds the cut takes to come in from the camera, or go back
+	FVAR(camcutfloor, 0, 2, 64);       // with the cut: what is lower than the floor under the player and this stays (0: everything is cut)
+	VAR(movecamleft, 0, 0, 1);         // on paths: the camera always on the left of a path, as the path goes: levels made so (tiled_side.py)
 	FVAR(camcutwall, 0, 48, 1024);     // with camcut 1: how far in front of the strip a front wall makes it indoors too
 	FVAR(camcutroof, 0, 256, 4096);    // with camcut 1: how high above the player a roof makes a place indoors
 	VAR(camlift, 0, 1, 1);             // on paths, where nothing is cut: raise the camera over what hides the player
@@ -291,7 +293,7 @@ namespace view
 		curedge = i;
 		curnode = -1;
 		pathat = at;
-		camside = !pathcamset || yawgap(edgecamyaw(edges[i], at, 1), pathcamyaw) <= yawgap(edgecamyaw(edges[i], at, -1), pathcamyaw) ? 1 : -1;
+		camside = movecamleft || !pathcamset || yawgap(edgecamyaw(edges[i], at, 1), pathcamyaw) <= yawgap(edgecamyaw(edges[i], at, -1), pathcamyaw) ? 1 : -1;
 	}
 
 	// where the player is when it starts: in a node, or on the nearest path
@@ -434,6 +436,7 @@ namespace view
 	{
 		rpgent *d = game::player1;
 		viewcut = modelcut = 0;
+		viewcutfloor = -1e6f;
 		modelcutover = false;
 		viewfov = 0;
 		shadowfocus = 0;
@@ -591,6 +594,13 @@ namespace view
 			cutamount = want ? min(cutamount + step, 1.0f) : max(cutamount - step, 0.0f);
 			float k = cutamount * cutamount * (3 - 2 * cutamount);
 			viewcut = stripcut * k;
+			// the ground in front stays: what is lower than the floor
+			// under the player isn't cut (camcutfloor)
+			if(camcutfloor && viewcut > 0)
+			{
+				float down = raycube(d->o, vec(0, 0, -1), 1024, RAY_CLIPMAT|RAY_POLY);
+				viewcutfloor = d->o.z - min(down, 1024.0f) + camcutfloor;
+			}
 		}
 
 		if(!cutting && camcollide && dist > 0)
