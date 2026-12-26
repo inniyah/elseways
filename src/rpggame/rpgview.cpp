@@ -38,6 +38,7 @@ namespace view
 	FVAR(camcutmargin, 0, 8, 1024);    // how far in front of the strip the cut is (upright): walls further than
 	                                   // that in front of it go
 	VAR(camcuttime, 0, 250, 10000);    // milliseconds the cut takes to come in from the camera, or go back
+	FVAR(camcutwall, 0, 48, 1024);     // with camcut 1: how far in front of the strip a front wall makes it indoors too
 	FVAR(camcutroof, 0, 256, 4096);    // with camcut 1: how high above the player a roof makes a place indoors
 	VAR(camlift, 0, 1, 1);             // on paths, where nothing is cut: raise the camera over what hides the player
 	FVAR(camliftmax, 0, 40, 80);       // how many degrees at most
@@ -391,6 +392,22 @@ namespace view
 		return false;
 	}
 
+	// and closed in front: a wall at the player's height between the player
+	// and the camera, along the path to either side as well, so that a
+	// platform overhead and a column in front aren't a house's front wall
+	static bool walledin(rpgent *d, const vec &side, const vec &ahead, float reach)
+	{
+		vec chest = vec(d->o).sub(vec(0, 0, d->eyeheight / 2));
+		vec back = vec(ahead).neg();
+		loopi(3)
+		{
+			vec from = vec(chest).add(vec(side).mul((i - 1) * 24.0f));
+			if(i != 1 && between(chest, from)) continue; // in a wall beside: closed there
+			if(raycube(from, back, reach, 0) >= reach) return false;
+		}
+		return true;
+	}
+
 	// what the place the player is in says about the cut
 	static int placecut()
 	{
@@ -468,14 +485,22 @@ namespace view
 			dist += (movenodedist - camdist) * nodeblend;
 		}
 		// far away: spend the sun's shadow maps around the player
-		if(dist >= 192) shadowfocus = dist;
+		// (in steps, so that the maps don't change size, and shadows shimmer,
+		// as the camera goes up and down a little)
+		if(dist >= 192) shadowfocus = ceilf(dist / 64) * 64;
 		vec dir(yawnow * RAD, pitchnow * RAD);
 		int place = effectivemove() == 3 ? placecut() : -1;
 		bool cutting = (camcut || place > 0) && place >= 0 && effectivemove() == 3;
 		if(!cutting) cutamount = 0;
 		vec side = vec(dir.y, -dir.x, 0);
 		if(!side.iszero()) side.normalize();
-		bool indoors = effectivemove() == 3 && roofed(d, side);
+		bool indoors = false;
+		if(effectivemove() == 3 && roofed(d, side))
+		{
+			vec ahead = vec(dir.x, dir.y, 0);
+			float keep = edges.inrange(curedge) ? edges[curedge].half() : nodes.inrange(curnode) ? nodes[curnode].radius : 0;
+			indoors = !ahead.iszero() && walledin(d, side, ahead.normalize(), 2 * keep + camcutmargin + camcutwall);
+		}
 
 		// on paths, where nothing is cut: up over a hill or a rock that hides
 		// the player, rather than in close to it; quickly up, slowly down.

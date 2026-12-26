@@ -150,10 +150,11 @@ def shutters(m, w, h):
     x0, x1, z0, z1 = -w / 2.0, w / 2.0, -h / 2.0 + 1, h / 2.0 - 1
     for a, b in ((x0 - w / 2.0 - 0.5, x0 - 0.5), (x1 + 0.5, x1 + w / 2.0 + 0.5)):
         m.box("wood", a, 0, z0, b, 0.75, z1)
-        # boards across
+        # boards across, hardly standing out: thin edges catch the light a
+        # pixel at a time, and shimmer as the camera moves
         for k in range(4):
             z = z0 + (k + 0.5) * (z1 - z0) / 4.0
-            m.box("wood", a + 0.5, 0.75, z - 0.6, b - 0.5, 1.25, z + 0.6)
+            m.quad("wood", (a + 0.5, 0.85, z - 0.6), (b - 0.5, 0.85, z - 0.6), (b - 0.5, 0.85, z + 0.6), (a + 0.5, 0.85, z + 0.6))
     m.box("iron", x0 - 2, 0, z0 + 2, x0 - 1, 1.0, z0 + 3)                  # their hinges
     m.box("iron", x1 + 1, 0, z0 + 2, x1 + 2, 1.0, z0 + 3)
 
