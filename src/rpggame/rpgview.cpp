@@ -44,7 +44,15 @@ namespace view
 	FVAR(camcutroof, 0, 256, 4096);    // with camcut 1: how high above the player a roof makes a place indoors
 	VAR(camlift, 0, 1, 1);             // on paths, where nothing is cut: raise the camera over what hides the player
 	FVAR(camliftmax, 0, 40, 80);       // how many degrees at most
-	FVAR(camliftwide, 0, 32, 256);     // only over what hides the path this far to either side of the player as well
+	FVAR(camliftwide, 0, 32, 256);
+	// with moveprofile 3, off the paths and squares: a chase camera, behind
+	// the player, the mouse turning it, kept in front of walls; back on a
+	// path, the path's camera again, the change smooth both ways
+	VAR(freecam, 0, 1, 1);
+	FVAR(freecampitch, -90, -15, 90);
+	FVAR(freecamdist, 0, 80, 4096);
+	FVAR(freecamheight, -1024, 6, 1024);
+	FVAR(freecamturn, 0, 1, 10);       // how fast the mouse turns it     // only over what hides the path this far to either side of the player as well
 
 	// Movement profiles
 	//   0: free; the mouse turns the player and keys move relative to the view
@@ -155,9 +163,14 @@ namespace view
 	static float liftnow = 0;   // degrees the camera is raised by to see the player
 	static bool pathcamset = false;
 
+	static float freeyaw = 0, freepitch = 0, freeblend = 0; // freeblend: 0 the path's camera, 1 the chase camera
+	static bool wasfree = false;
+
 	static void resetstate()
 	{
 		planeset = camset = pathcamset = false;
+		wasfree = false;
+		freeblend = 0;
 		nodeblend = 0;
 		curedge = curnode = -1;
 		camside = 1;
@@ -355,9 +368,24 @@ namespace view
 		return vec(camyaw * RAD, 0.0f);
 	}
 
+	// off the paths, with moveprofile 3: the chase camera
+	static bool infree()
+	{
+		return freecam && camprofile == 1 && moveprofile == 3 && !onpath();
+	}
+
 	bool mousemove(int &dx, int &dy, float &cursens)
 	{
 		if(!active() || camprofile != 1) return false;
+
+		if(infree() && freecamturn > 0)
+		{
+			freeyaw += dx * cursens * freecamturn;
+			while(freeyaw < -180) freeyaw += 360;
+			while(freeyaw > 180) freeyaw -= 360;
+			freepitch = clamp(freepitch - dy * cursens * freecamturn, -70.0f, 20.0f);
+			return true;
+		}
 
 		if(camturnspeed > 0)
 		{
@@ -476,6 +504,16 @@ namespace view
 			float wantblend = nodes.inrange(curnode) && !nodes[curnode].level ? 1 : 0;
 			nodeblend += (wantblend - nodeblend) * (camsmooth > 0 ? 1 - expf(-float(curtime) / (camsmooth * 4)) : 1);
 		}
+		// off the paths: the chase camera, from where the camera looked;
+		// back on one, the path's camera turns from where the chase one was
+		bool free = infree();
+		if(free && !wasfree) { freeyaw = yawnow; freepitch = freecampitch; }
+		if(!free && wasfree) { pathcamyaw = freeyaw; pathcamset = true; yawnow = freeyaw; }
+		wasfree = free;
+		freeblend += ((free ? 1 : 0) - freeblend) * (camsmooth > 0 ? 1 - expf(-float(curtime) / (camsmooth * 4)) : 1);
+		if(freeblend < 0.001f) freeblend = 0;
+		if(free) yawnow = freeyaw;
+		target.z += (freecamheight - camheight) * freeblend;
 		if(!camset || camsmooth <= 0 || camfocus.dist(target) > max(camdist * 4, 256.0f))
 		{
 			camfocus = target;
@@ -493,6 +531,8 @@ namespace view
 			pitchnow += (movenodepitch - campitch) * nodeblend;
 			dist += (movenodedist - camdist) * nodeblend;
 		}
+		pitchnow += ((free ? freepitch : freecampitch) - pitchnow) * freeblend;
+		dist += (freecamdist - dist) * freeblend;
 		// far away: spend the sun's shadow maps around the player
 		// (in steps, so that the maps don't change size, and shadows shimmer,
 		// as the camera goes up and down a little)
@@ -608,7 +648,7 @@ namespace view
 			}
 		}
 
-		if(!cutting && camcollide && dist > 0)
+		if(!cutting && (camcollide || freeblend > 0.5f) && dist > 0)
 		{
 			// a thin cone of rays rather than one, so that a slope passing
 			// beside the camera doesn't cut through the view
@@ -672,7 +712,13 @@ namespace view
 		    side = int(d->k_right) - int(d->k_left);
 
 		vec forward(camyaw * RAD, 0.0f), right(-forward.y, forward.x, 0); // what strafing right does at this yaw
-		if(profile == 3)
+		if(infree())
+		{
+			// as the chase camera looks
+			forward = vec(freeyaw * RAD, 0.0f);
+			right = vec(-forward.y, forward.x, 0);
+		}
+		else if(profile == 3)
 		{
 			if(curedge < 0 && curnode < 0) locate(vec2(d->o));
 			if(edges.inrange(curedge))
