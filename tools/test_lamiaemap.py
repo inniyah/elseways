@@ -355,7 +355,14 @@ def tiled_maps():
     art = open(os.path.join(root, "games", "platformer", "maps", "calle-art.cfg")).read()
     assert "mat_ladrillo" in art and "maphour = 20.0" in art and 'mappath = "40 384 984 384"' in art, art[-400:]
     assert said[-1].endswith("674 tiles, 16 coins, 12 lights, 19 windows, arches, beams and columns"), said
-    assert 'mmodel "lamiae/ventana_arco"' in art and 'mmodel "deadkir/torch"' in art and 'mapdoors = "208 240 358 -1 casa ' in art and "lamiae/farola" in art, art[:2000]
+    assert 'mmodel "lamiae/ventana_arco"' in art and 'mmodel "deadkir/torch"' in art and 'mapdoors = "208 320 240 358 casa ' in art and "lamiae/farola" in art, art[:2000]
+    # a square, with a street behind and one in front, in one map
+    said = []
+    tiled_side.build(os.path.join(os.path.dirname(os.path.abspath(__file__)), "tiled", "plaza.tmx"), root,
+                     out=said.append)
+    art = open(os.path.join(root, "games", "platformer", "maps", "plaza-art.cfg")).read()
+    assert said[-1].endswith(", 1 squares"), said
+    assert art.count("moveedge") == 4 and "movecamleft 1" in art and art.count('"always"') == 5, art[-800:]
     shutil.rmtree(root)
     return "tiled: ok"
 

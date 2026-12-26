@@ -379,6 +379,20 @@ of the first house of `calle.tmx`, through its door:
     python3 tools/tiled_side.py tools/tiled/calle.tmx .
     python3 tools/tiled_side.py tools/tiled/casa.tmx .
 
+Squares, where streets meet in the same map: `plaza`, a point on the path,
+with `radio` (the path's width by default), `atras`, the `.tmx` of the
+street that leaves it behind (away from the camera), and `delante`, the one
+in front. Each is a side level as any, drawn as its player sees it; it is
+built turned a quarter round, its start at the square, with its camera on
+its left as it goes (`movecamleft`). Leave the square, and the first
+columns of the streets that leave it, free of walls. The streets are
+joined as squares and paths (`mapgraph`); the view is cut always, but only
+above the ground under the player (`camcutfloor`): what stands between the
+camera and the player goes, the ground in front stays. `plaza.tmx` is a
+square between `norte.tmx` and `sur.tmx`:
+
+    python3 tools/tiled_side.py tools/tiled/plaza.tmx .
+
 ## Named materials
 
 `config/materials.cfg` holds ready-made materials, each an alias

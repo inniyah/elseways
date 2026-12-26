@@ -27,6 +27,16 @@
                     "name": "corte",
                     "type": "string",
                     "value": "auto"
+                },
+                {
+                    "name": "atras",
+                    "type": "file",
+                    "value": ""
+                },
+                {
+                    "name": "delante",
+                    "type": "file",
+                    "value": ""
                 }
             ]
         },

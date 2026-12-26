@@ -14,6 +14,7 @@ local function onpath()
 	e.moveprofile = 3
 	-- aliases come to Lua as functions: getalias gives their text
 	e.movepathwidth = tonumber(e.getalias("mappathwidth")) or 32
+	e.movecamleft = 0 -- mapgraph may say otherwise
 	if e.getalias("mapgraph") ~= "" then
 		e.mapgraph() -- squares and the paths between them: movenode, moveedge
 	else
@@ -49,16 +50,16 @@ local function onpath()
 	end
 	doors_arrived = false
 	-- the doors to other levels (tools/tiled_side.py: puerta): mapdoors is
-	-- "x1 x2 y side map dest; ..." for each; side -1 at the back of the path,
-	-- 1 in front. Kept by level, and the alias emptied, as aliases outlive
-	-- the level and another may have none
+	-- "x1 y1 x2 y2 map dest; ..." for each, where the player is against it.
+	-- Kept by level, and the alias emptied, as aliases outlive the level and
+	-- another may have none
 	-- (this runs as the level is loaded and as it is entered: read once)
 	doors_by_map = doors_by_map or {}
 	local text = e.getalias("mapdoors") or ""
 	if text ~= "" then
 		local list = {}
-		for x1, x2, y, side, map, dest in string.gmatch(text, "(%S+) (%S+) (%S+) (%S+) (%S+) (%S+);?") do
-			list[#list + 1] = { x1 = tonumber(x1), x2 = tonumber(x2), y = tonumber(y), side = tonumber(side),
+		for x1, y1, x2, y2, map, dest in string.gmatch(text, "(%S+) (%S+) (%S+) (%S+) (%S+) (%S+);?") do
+			list[#list + 1] = { x1 = tonumber(x1), y1 = tonumber(y1), x2 = tonumber(x2), y2 = tonumber(y2),
 				map = map, dest = tonumber(dest) }
 		end
 		doors_by_map[e.r_mapname()] = list
@@ -81,7 +82,7 @@ function doors_check()
 	local pos = e.r_get_pos("player")
 	local x, y = tonumber(e.at(pos, 0)), tonumber(e.at(pos, 1))
 	for _, d in ipairs(list) do
-		if x >= d.x1 and x <= d.x2 and (y - d.y) * d.side >= 0 then
+		if x >= d.x1 and x <= d.x2 and y >= d.y1 and y <= d.y2 then
 			if door_away < 500 then door_away = 0; return true end
 			door_held = door_held + 100
 			if door_held >= 300 then

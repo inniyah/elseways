@@ -61,7 +61,18 @@ one of arriba (on top) on its top face, if it has one.
                   front), the player goes through to the door there of the
                   same name: nombre, by default both levels' names, so that
                   two doors that lead to each other find each other. ancho,
-                  how wide it is, 32
+                  how wide it is, 32.
+                  plaza (square), a point on the path: a square there, as
+                  wide as radio (the path's ancho by default), from which
+                  other streets leave, in the same map: atras, the .tmx of
+                  the one behind (away from the camera), delante, the one in
+                  front. Each is a side level as this one, built turned a
+                  quarter round, its start at the square, its front (where
+                  its camera is) to its left as it goes; leave its first
+                  columns and the square's free of walls. The levels are
+                  joined as squares and paths (mapgraph), and the view is
+                  cut always above the ground, as the streets stand between
+                  the camera and each other
 """
 
 import math
@@ -122,29 +133,121 @@ def door_tag(key):
     return zlib.crc32(key.encode("utf-8")) % 32000 + 1
 
 
-def build(path, root, name=None, out=print):
-    src = tiled.load(path)
-    props = src.properties
-    name = name or sprop(props, "nombre") or os.path.splitext(os.path.basename(path))[0]
-    cell = int(sprop(props, "celda", 16))
-    width = int(sprop(props, "ancho", 64))
-    hour = sprop(props, "hora")
-    if cell % 8 or cell < 8:
-        raise Problem("celda is a multiple of 8 (16, 32 ...)")
-    if width % 16 or width < 16:
-        raise Problem("ancho is a multiple of 16")
-    if src.tilewidth != src.tileheight:
-        raise Problem("the tiles must be square")
-    unit = cell / float(src.tilewidth)        # units of the game a pixel is
-    W, H = src.width, src.height
+class Frame:
+    """Where a level goes in the world: its path along dir from origin, its
+    front (where the camera is) along dir turned left. Levels are built in
+    their own frame, x along the path and y across it, and turned by a
+    quarter turn at a time, so that cubes stay cubes."""
 
-    # the world: the smallest that holds the level, with the camera 520 in
-    # front of the path; the path along y = Y
-    long = MARGIN * 2 + W * cell
-    size = 1024
-    while size < long or size < BASE + H * cell + 64:
-        size *= 2
-    Y = 384 if size == 1024 else size // 2
+    def __init__(self, ox=0, oy=0, dx=1, dy=0):
+        self.ox, self.oy, self.dx, self.dy = ox, oy, dx, dy
+        self.yaw = int(round(math.degrees(math.atan2(dy, dx)))) % 360
+
+    def pt(self, x, y):
+        return (self.ox + x * self.dx - y * self.dy, self.oy + x * self.dy + y * self.dx)
+
+    def box(self, lo, hi):
+        (ax, ay), (bx, by) = self.pt(lo[0], lo[1]), self.pt(hi[0], hi[1])
+        return (min(ax, bx), min(ay, by), lo[2]), (max(ax, bx), max(ay, by), hi[2])
+
+
+class FrameMap:
+    """A map as a level in its frame sees it."""
+
+    def __init__(self, m, frame):
+        self.m, self.f = m, frame
+
+    def fill(self, lo, hi, tex=None):
+        lo, hi = self.f.box(lo, hi)
+        self.m.fill(lo, hi, tex=tex)
+
+    def carve(self, lo, hi):
+        lo, hi = self.f.box(lo, hi)
+        self.m.carve(lo, hi)
+
+    def add_entity(self, type, pos, attrs=(), name=None):
+        x, y = self.f.pt(pos[0], pos[1])
+        attrs = list(attrs)
+        if type in ("teledest", "playerstart") and attrs:
+            attrs[0] = (attrs[0] + self.f.yaw) % 360
+        return self.m.add_entity(type, (x, y, pos[2]), attrs, name=name)
+
+
+class FrameProps:
+    """Props as a level in its frame places them."""
+
+    def __init__(self, props, frame):
+        self.p, self.f = props, frame
+
+    def place(self, model, x, y, z, yaw=0, scale=100, room=0):
+        wx, wy = self.f.pt(x, y)
+        return self.p.place(model, wx, wy, z, yaw=(int(yaw or 0) + self.f.yaw) % 360, scale=scale, room=room)
+
+
+class Level:
+    """A level's Tiled map, read, and what it is made of."""
+
+    def __init__(self, path):
+        self.path = path
+        self.src = src = tiled.load(path)
+        props = src.properties
+        self.name = sprop(props, "nombre") or os.path.splitext(os.path.basename(path))[0]
+        self.cell = int(sprop(props, "celda", 16))
+        self.width = int(sprop(props, "ancho", 64))
+        self.hour = sprop(props, "hora")
+        if self.cell % 8 or self.cell < 8:
+            raise Problem("%s: celda is a multiple of 8 (16, 32 ...)" % path)
+        if self.width % 16 or self.width < 16:
+            raise Problem("%s: ancho is a multiple of 16" % path)
+        if src.tilewidth != src.tileheight:
+            raise Problem("%s: the tiles must be square" % path)
+        self.unit = self.cell / float(src.tilewidth)
+        self.length = MARGIN * 2 + src.width * self.cell
+        # its squares, and the levels that leave them: [x, radius, cut,
+        # {"atras": Level, "delante": Level}]
+        self.plazas = []
+        here = os.path.dirname(os.path.abspath(path))
+        for l in src.layers:
+            if not isinstance(l, tiled.ObjectLayer):
+                continue
+            for o in l.objects:
+                if sp(o.kind or o.name) != "plaza":
+                    continue
+                px = MARGIN + o.points()[0][0] * self.unit
+                px = int(round(px / 8.0)) * 8
+                exits = {}
+                for side in ("atras", "delante"):
+                    f = sprop(o.properties, side)
+                    if f:
+                        f = str(f)
+                        if not f.endswith(".tmx"):
+                            f += ".tmx"
+                        exits[side] = Level(os.path.join(here, f))
+                radius = int(sprop(o.properties, "radio", 0) or 0) or self.width
+                self.plazas.append([px, radius, str(sprop(o.properties, "corte", "") or ""), exits])
+        self.plazas.sort(key=lambda p: p[0])
+
+    def reach(self):
+        """How far its branches go from its path, at most."""
+        far = 0
+        for px, radius, cut, exits in self.plazas:
+            for b in exits.values():
+                far = max(far, radius + b.length + b.reach())
+        return far
+
+
+EXT_FRONT, EXT_BACK = 512, 128   # how far the ground goes on, in front and behind
+
+
+def build_level(lv, ctx, frame, Y):
+    """Build a level in its frame, its path along x at y = Y (in its frame);
+    what it says goes into ctx."""
+    src, out, root = lv.src, ctx["out"], ctx["root"]
+    name, cell, width, unit = ctx["name"], lv.cell, lv.width, lv.unit
+    W, H = src.width, src.height
+    m = FrameMap(ctx["map"], frame)
+    props = FrameProps(ctx["props"], frame)
+    material = ctx["material"]
     BACK, FRONT = Y - width // 2, Y + width // 2
     bands = {                       # each layer, from y to y
         "fondo": (BACK - 48, BACK - 8),
@@ -156,27 +259,16 @@ def build(path, root, name=None, out=print):
         "delante": (Y, FRONT),
         "frente": (FRONT + 16, FRONT + 32),
     }
-
-    with open(os.path.join(HERE, "..", "games", "platformer", "maps", "side-art.cfg")) as f:
-        art = f.read()
-    pal = materials.Palette(art)
-    known = set(materials.names())
-
-    def material(n, where):
-        n = es(n)
-        if n not in known:
-            raise Problem("%s: no material '%s' (config/materials.cfg has %s)"
-                          % (where, n, ", ".join(sorted(known))))
-        return pal(n)
+    near, far = BACK - 8 - EXT_BACK, FRONT + 4 + EXT_FRONT
 
     def tex(tile, where):
         """The slots of a tile: (sides, top), or None for none."""
         if tile is None:
             return None
-        m = sprop(tile.properties, "material") or tile.kind
-        if not m:
+        mt = sprop(tile.properties, "material") or tile.kind
+        if not mt:
             raise Problem("%s: a tile with no material" % where)
-        sides = material(m, where)
+        sides = material(mt, where)
         top = sprop(tile.properties, "arriba")
         return (sides, material(top, where)) if top else (sides, sides)
 
@@ -191,15 +283,11 @@ def build(path, root, name=None, out=print):
         if isinstance(l, tiled.TileLayer):
             k = sp(l.name)
             if k not in LAYERS:
-                out("aviso: a tile layer '%s' is none of %s, and left out" % (l.name, ", ".join(LAYERS)))
+                out("aviso: %s: a tile layer '%s' is none of %s, and left out" % (lv.name, l.name, ", ".join(LAYERS)))
                 continue
             layers[k] = l
     if "centro" not in layers:
-        raise Problem("no tile layer 'centro', with the ground and what the player stands on")
-
-    fill = material(sprop(props, "relleno", "roca"), "relleno")
-    m = lm.Map.new(size)
-    m.fill((0, 0, 0), (size, size, BASE), tex=fill)
+        raise Problem("%s: no tile layer 'centro', with the ground and what the player stands on" % lv.path)
 
     # the ground goes on in front and behind, as high as each column's
     # ground: the tiles of centro up from the bottom row
@@ -212,15 +300,15 @@ def build(path, root, name=None, out=print):
             continue
         t = tex(centro.tile(i, top), "centro (%d, %d)" % (i, top))
         z1 = zof(top) + cell
-        m.fill((xof(i), bands["centro"][1], BASE), (xof(i) + cell, size, z1), tex=t)
-        m.fill((xof(i), 0, BASE), (xof(i) + cell, BACK - 8, z1), tex=t)
+        m.fill((xof(i), bands["centro"][1], BASE), (xof(i) + cell, far, z1), tex=t)
+        m.fill((xof(i), near, BASE), (xof(i) + cell, BACK - 8, z1), tex=t)
     # and before the first column and after the last, as they
-    for i, x0, x1 in ((0, 0, MARGIN), (W - 1, xof(W), size)):
+    for i, x0, x1 in ((0, 0, MARGIN), (W - 1, xof(W), xof(W) + MARGIN)):
         j = H - 1
         while j >= 0 and centro.tile(i, j) is not None:
             j -= 1
         if j < H - 1:
-            m.fill((x0, 0, BASE), (x1, size, zof(j + 1) + cell), tex=tex(centro.tile(i, j + 1), "centro"))
+            m.fill((x0, near, BASE), (x1, far, zof(j + 1) + cell), tex=tex(centro.tile(i, j + 1), "centro"))
 
     # the layers, each row in runs of the same tile
     count = 0
@@ -242,7 +330,7 @@ def build(path, root, name=None, out=print):
                 m.fill((xof(i), y0, zof(j)), (xof(n), y1, zof(j) + cell), tex=tex(t, "%s (%d, %d)" % (k, i, j)))
                 count += n - i
                 i = n
-
+    ctx["count"] += count
     # the objects: where in the world a point of Tiled is
     def depth(o, default):
         d = sp(sprop(o.properties, "profundidad", default) or default)
@@ -279,9 +367,7 @@ def build(path, root, name=None, out=print):
         return x, y, z
 
     start, coins, lights, built = None, 0, 0, 0
-    props = lm.Props()
-    glows = set()        # models that glow at night
-    doors, arrivals = [], []
+    glows, doors = ctx["glows"], ctx["doors"]
 
     def ground_under(x, z):
         """The top of the ground (centro's tiles) under (x, z), or BASE."""
@@ -298,6 +384,8 @@ def build(path, root, name=None, out=print):
             continue
         for o in l.objects:
             kind = sp(o.kind or o.name)
+            if kind == "plaza":
+                continue                           # read with the level (Level)
             if kind == "arco":
                 # the rectangle of stone, with an opening of a round top
                 x0, z0, x1, z1 = box(o)
@@ -349,7 +437,7 @@ def build(path, root, name=None, out=print):
                     model = "lamiae/" + model
                 if not os.path.exists(os.path.join(root, "media", "models", model)) and \
                         not os.path.exists(os.path.join(HERE, "..", "media", "models", model)):
-                    out("aviso: object %d: no model %s (python3 tools/make_models.py makes the windows)" % (o.id, model))
+                    out("aviso: %s: object %d: no model %s (python3 tools/make_models.py makes the windows)" % (lv.name, o.id, model))
                 face = bands[d][1]
                 # lit at night, or always: indoors (a front wall in front of
                 # it), or as its property encendida says
@@ -400,15 +488,16 @@ def build(path, root, name=None, out=print):
                 d = depth(o, "fondo")
                 half = float(sprop(o.properties, "ancho", 32)) / 2.0
                 ground = ground_under(x, z)
+                # where the player is, against it: at the edge of the path
                 if d in ("fondo", "atras"):
-                    edge, side = BACK + 6, -1
+                    y0, y1 = BACK - 32, BACK + 6
                 else:
-                    edge, side = FRONT - 6, 1
-                doors.append("%d %d %d %d %s %d" % (x - half, x + half, edge, side, dest, tag))
+                    y0, y1 = FRONT - 6, FRONT + 32
+                lo, hi = frame.box((x - half, y0, 0), (x + half, y1, 0))
+                doors.append("%d %d %d %d %s %d" % (lo[0], lo[1], hi[0], hi[1], dest, tag))
                 # where who comes in through it appears: before it, in the
                 # middle of the path
                 m.add_entity("teledest", (x, Y, ground + 4), [270, tag])
-                arrivals.append(key)
                 built += 1
                 continue
             if kind == "inicio":
@@ -422,8 +511,8 @@ def build(path, root, name=None, out=print):
                                                     int(sprop(o.properties, "grupo", 0))])
                 lights += 1
             elif kind:
-                out("aviso: object %d: no class '%s' (inicio, moneda, luz, ventana, arco, viga, columna, antorcha, farol, farola, puerta)"
-                    % (o.id, o.kind or o.name))
+                out("aviso: %s: object %d: no class '%s' (inicio, moneda, luz, ventana, arco, viga, columna, "
+                    "antorcha, farol, farola, puerta, plaza)" % (lv.name, o.id, o.kind or o.name))
     if start is None:
         # on the ground of the first column that has some
         for i in range(W):
@@ -435,11 +524,92 @@ def build(path, root, name=None, out=print):
                 break
         else:
             start = (MARGIN, Y, BASE)
-    m.add_entity("playerstart", (start[0], start[1], start[2] + 4), [270])
-    m.add_props(props)
     # something for shiny materials to reflect, every so often
     for x in range(MARGIN + 128, xof(W), 384):
         m.add_entity("envmap", (x, Y, BASE + H * cell // 2), [256])
+    ctx["coins"] += coins
+    ctx["lights"] += lights
+    ctx["built"] += built
+    sx, sy = frame.pt(start[0], start[1])
+    return {"start": (sx, sy, start[2]), "from": frame.pt(MARGIN + cell // 2, Y),
+            "to": frame.pt(xof(W) - cell // 2, Y)}
+
+
+def build(path, root, name=None, out=print):
+    main = Level(path)
+    name = name or main.name
+    cell, width = main.cell, main.width
+    reach = main.reach()
+
+    # the world: the smallest that holds the levels, the main one along x
+    # at y = Y, those that leave its squares across it, with room for the
+    # camera, 520 in front of a path
+    size = 1024
+    while size < main.length or size < BASE + main.src.height * cell + 64 or \
+            (reach and size < 2 * (reach + 640)):
+        size *= 2
+    Y = 384 if size == 1024 and not reach else size // 2
+
+    with open(os.path.join(HERE, "..", "games", "platformer", "maps", "side-art.cfg")) as f:
+        art = f.read()
+    pal = materials.Palette(art)
+    known = set(materials.names())
+
+    def material(n, where):
+        n = es(n)
+        if n not in known:
+            raise Problem("%s: no material '%s' (config/materials.cfg has %s)"
+                          % (where, n, ", ".join(sorted(known))))
+        return pal(n)
+
+    m = lm.Map.new(size)
+    # under everything, as high as the main level's lowest ground (where
+    # every column has some), so that the ground has no edge to fall off
+    low = BASE
+    ground = []
+    for l in main.src.layers:
+        if isinstance(l, tiled.TileLayer) and sp(l.name) == "centro":
+            Hm = main.src.height
+            for i in range(main.src.width):
+                j = Hm - 1
+                while j >= 0 and l.tile(i, j) is not None:
+                    j -= 1
+                ground.append(Hm - 1 - j)
+    if ground and min(ground) > 0:
+        low = BASE + min(ground) * cell
+    m.fill((0, 0, 0), (size, size, low), tex=material(sprop(main.src.properties, "relleno", "roca"), "relleno"))
+    ctx = {"out": out, "root": root, "name": name, "map": m, "props": lm.Props(), "material": material,
+           "glows": set(), "doors": [], "count": 0, "coins": 0, "lights": 0, "built": 0}
+
+    # the levels, and the squares and paths between them
+    nodes, edges = [], []
+
+    def place(lv, frame, Yl, start_node):
+        """Build lv in frame; its path from start_node (-1: its own start),
+        through its squares, to its end."""
+        got = build_level(lv, ctx, frame, Yl)
+        pts = [got["from"]] if start_node < 0 else [nodes[start_node - 1][:2]]
+        prev = start_node
+        for px, radius, cut, exits in lv.plazas:
+            cx, cy = frame.pt(px, Yl)
+            nodes.append((cx, cy, radius, cut))
+            nid = len(nodes)
+            edges.append((prev, nid, pts + [(cx, cy)], lv.width))
+            pts, prev = [(cx, cy)], nid
+            for side, branch in exits.items():
+                # across: behind the path (atras), or in front of it
+                # (delante); its own front, where its camera is, to its left
+                bdx, bdy = (frame.dy, -frame.dx) if side == "atras" else (-frame.dy, frame.dx)
+                ox = cx + bdx * (radius - MARGIN)
+                oy = cy + bdy * (radius - MARGIN)
+                place(branch, Frame(ox, oy, bdx, bdy), 0, nid)
+        edges.append((prev, -1, pts + [got["to"]], lv.width))
+        return got
+
+    got = place(main, Frame(), Y, -1)
+    start = got["start"]
+    m.add_entity("playerstart", (start[0], start[1], start[2] + 4), [270])
+    m.add_props(ctx["props"])
     m.optimize()
     m.vars.update({"atmo": 1, "skylight": 0x505868, "sunlight": 0xE0D0A0,
                    "sunlightpitch": 40.0, "sunlightyaw": 300.0})
@@ -447,25 +617,40 @@ def build(path, root, name=None, out=print):
     mapdir = os.path.join(root, "games", "platformer", "maps")
     os.makedirs(mapdir, exist_ok=True)
     m.save(os.path.join(mapdir, name + ".ogz.new"))
-    art = art.replace("mapmodelreset\n", "mapmodelreset\n" + props.mapmodel_cfg(), 1)
+    art = art.replace("mapmodelreset\n", "mapmodelreset\n" + ctx["props"].mapmodel_cfg(), 1)
     art += pal.cfg()
-    if glows:
-        art += "\n// lit windows and lamps: their glow, at night (mapscripts/pathlevel.lua)\nmapglows = \"%s\"\n" % " ".join(sorted(glows))
+    if ctx["glows"]:
+        art += "\n// lit windows and lamps: their glow, at night (mapscripts/pathlevel.lua)\nmapglows = \"%s\"\n" \
+            % " ".join(sorted(ctx["glows"]))
     art += "\n// made by tools/tiled_side.py from %s\n" % os.path.basename(path)
-    art += "// the path to move along (mapscripts/pathlevel.lua)\n"
-    art += 'mappath = "%d %d %d %d"\n' % (MARGIN + cell // 2, Y, xof(W) - cell // 2, Y)
+    if nodes:
+        # the camera on the left of each street, as it goes, where its front
+        # is; and the view cut always, above the ground: the streets that
+        # leave a square stand between the camera and the others
+        graph = ["movepathclear", "movecamleft 1"]
+        for i, (x, y, r, cut) in enumerate(nodes):
+            graph.append("movenode %d %.1f %.1f %d %s" % (i + 1, x, y, r, '"%s"' % (cut or "always")))
+        for a, b, pts, w in edges:
+            graph.append('moveedge %d %d "%s" %d "always"' % (a, b, " ".join("%.1f %.1f" % p for p in pts), w))
+        art += "// the streets, and the squares where they meet (mapscripts/pathlevel.lua)\n"
+        art += "mapgraph = [\n\t" + "\n\t".join(graph) + "\n]\n"
+    else:
+        art += "// the path to move along (mapscripts/pathlevel.lua)\n"
+        art += 'mapgraph = ""\n'
+        art += 'mappath = "%d %d %d %d"\n' % (got["from"][0], Y, got["to"][0], Y)
     art += "mappathwidth = %d\n" % width
-    if hour not in (None, ""):
-        art += "maphour = %s\n" % float(hour)
-    art += "// doors to other levels: x1 x2 y side level arrival (mapscripts/pathlevel.lua)\n"
-    art += 'mapdoors = "%s"\n' % "; ".join(doors)
+    if main.hour not in (None, ""):
+        art += "maphour = %s\n" % float(main.hour)
+    art += "// doors to other levels: x1 y1 x2 y2 level arrival (mapscripts/pathlevel.lua)\n"
+    art += 'mapdoors = "%s"\n' % "; ".join(ctx["doors"])
     with open(os.path.join(mapdir, name + "-art.cfg.new"), "w") as f:
         f.write(art)
     os.replace(os.path.join(mapdir, name + "-art.cfg.new"), os.path.join(mapdir, name + "-art.cfg"))
     os.replace(os.path.join(mapdir, name + ".ogz.new"), os.path.join(mapdir, name + ".ogz"))
     tw.register(root, name, out)
-    out("wrote %s: %d tiles, %d coins, %d lights, %d windows, arches, beams and columns"
-        % (os.path.join(mapdir, name + ".ogz"), count, coins, lights, built))
+    out("wrote %s: %d tiles, %d coins, %d lights, %d windows, arches, beams and columns%s"
+        % (os.path.join(mapdir, name + ".ogz"), ctx["count"], ctx["coins"], ctx["lights"], ctx["built"],
+           ", %d squares" % len(nodes) if nodes else ""))
     return name
 
 
