@@ -337,7 +337,9 @@ Pieces not on the grid of tiles, as objects:
   `profundidad` (`fondo`), its middle at the point: `modelo` is
   `ventana`, `ventana_arco`, `ventana_postigos` (or any model), with
   `escala`. Its glass glows at night, and `luz` (true) puts a small light
-  in front of it, lit at night too. The models are made by
+  in front of it, lit at night too. Indoors (where a `frente` wall is in
+  front of it) it is lit always; `encendida` says otherwise: `noche` or
+  `siempre`. The models are made by
   `make_models.py` (in `media/models/lamiae`, textures from the named
   materials); the engine's `modelglow model percent` turns a model's glow,
   and the day and night script's `daynight_modelglow(model, percent, on,

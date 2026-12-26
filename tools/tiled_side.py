@@ -325,11 +325,22 @@ def build(path, root, name=None, out=print):
                         not os.path.exists(os.path.join(HERE, "..", "media", "models", model)):
                     out("aviso: object %d: no model %s (python3 tools/make_models.py makes the windows)" % (o.id, model))
                 face = bands[d][1]
+                # lit at night, or always: indoors (a front wall in front of
+                # it), or as its property encendida says
+                col, row = int((x - MARGIN) // cell), H - 1 - int((z - BASE) // cell)
+                indoors = "frente" in layers and 0 <= col < W and \
+                    any(layers["frente"].tile(col, j) is not None for j in range(max(row, 0), H))
+                when = sp(str(sprop(o.properties, "encendida", "") or ""))
+                always = when in ("siempre", "always") or (indoors and when not in ("noche", "night"))
+                if always and model.startswith("lamiae/ventana"):
+                    model += "_siempre"
                 props.place(model, x, face, z, yaw=WINDOW_YAW, scale=float(sprop(o.properties, "escala", 100)))
-                glows.add(model)
+                if not always:
+                    glows.add(model)
                 lit = sprop(o.properties, "luz", True)
                 if lit not in (False, "false", "0", 0, "no"):
-                    m.add_entity("light", (x, face + 4, z), [96, 255, 190, 110, 1, 2])  # no shadows: the frame's would shimmer
+                    # no shadows: the frame's would shimmer; group 2, lit at night
+                    m.add_entity("light", (x, face + 4, z), [96, 255, 190, 110, 1, 0 if always else 2])
                     lights += 1
                 built += 1
                 continue

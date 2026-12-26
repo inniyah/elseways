@@ -15,6 +15,8 @@ wall: placed on a wall's face, facing out, it stands out of it.
   ventana            a window of four panes, 16 wide, 22 high
   ventana_arco       the same with a round top
   ventana_postigos   with open shutters, 32 wide
+  <window>_siempre   the same window under another name, which the day and
+                     night script leaves lit (indoors)
   farol              a lantern on an iron arm out of the wall
   farola             a street lamp: an iron post with a lantern on top, 67 high
 """
@@ -259,6 +261,18 @@ def main():
                     "mdlcullface 0\n"
                     "mdlcollide 0\n" % GLOW)
         print("wrote %s: %d triangles" % (d, len(m.tris)))
+        if name.startswith("ventana"):
+            # the same window, under another name: always lit (indoors),
+            # as the day and night script lights by model
+            d = os.path.join(OUT, name + "_siempre")
+            os.makedirs(d, exist_ok=True)
+            with open(os.path.join(d, "obj.cfg"), "w") as f:
+                f.write("objload ../%s/tris.obj\n"
+                        "objskin * ../ventanas_skin.png ../ventanas_masks.png\n"
+                        "mdlglow %d 0 0\n"
+                        "mdlbrightglow 1\n"
+                        "mdlcullface 0\n"
+                        "mdlcollide 0\n" % (name, GLOW))
 
 
 if __name__ == "__main__":

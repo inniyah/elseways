@@ -185,6 +185,11 @@
                     "name": "profundidad",
                     "type": "string",
                     "value": "fondo"
+                },
+                {
+                    "name": "encendida",
+                    "type": "string",
+                    "value": ""
                 }
             ]
         },
