@@ -111,6 +111,20 @@ class TileLayer:
         """The tile at column i, row j (from the top), or None where empty."""
         return self.owner.tilebygid(self.gid(i, j))
 
+    def turn(self, i, j, v):
+        """Where the vector v of the tile's picture (x right, y down) points
+        as the tile is flipped and turned at column i, row j: Tiled flips
+        across the diagonal first, then left to right, then top to bottom."""
+        f = self.gids[j * self.width + i] & FLIPS if 0 <= i < self.width and 0 <= j < self.height else 0
+        x, y = v
+        if f & 0x20000000:
+            x, y = y, x
+        if f & 0x80000000:
+            x = -x
+        if f & 0x40000000:
+            y = -y
+        return x, y
+
 
 class Object:
     def __init__(self, id, name, kind, x, y, width, height, rotation, shape, points, properties):

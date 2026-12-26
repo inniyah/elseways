@@ -86,6 +86,11 @@
                     "name": "profundidad",
                     "type": "string",
                     "value": "centro"
+                },
+                {
+                    "name": "planta",
+                    "type": "int",
+                    "value": 0
                 }
             ]
         },
@@ -136,6 +141,11 @@
                     "name": "profundidad",
                     "type": "string",
                     "value": "centro"
+                },
+                {
+                    "name": "planta",
+                    "type": "int",
+                    "value": 0
                 }
             ]
         },
@@ -168,6 +178,16 @@
                     "name": "profundidad",
                     "type": "string",
                     "value": "centro"
+                },
+                {
+                    "name": "planta",
+                    "type": "int",
+                    "value": 0
+                },
+                {
+                    "name": "altura",
+                    "type": "float",
+                    "value": 40
                 }
             ]
         },
@@ -303,6 +323,16 @@
                     "name": "color",
                     "type": "color",
                     "value": ""
+                },
+                {
+                    "name": "planta",
+                    "type": "int",
+                    "value": 0
+                },
+                {
+                    "name": "altura",
+                    "type": "float",
+                    "value": 36
                 }
             ]
         },
@@ -335,6 +365,16 @@
                     "name": "color",
                     "type": "color",
                     "value": ""
+                },
+                {
+                    "name": "planta",
+                    "type": "int",
+                    "value": 0
+                },
+                {
+                    "name": "altura",
+                    "type": "float",
+                    "value": 36
                 }
             ]
         },
@@ -367,6 +407,11 @@
                     "name": "color",
                     "type": "color",
                     "value": ""
+                },
+                {
+                    "name": "planta",
+                    "type": "int",
+                    "value": 0
                 }
             ]
         },
@@ -399,6 +444,11 @@
                     "name": "profundidad",
                     "type": "string",
                     "value": "fondo"
+                },
+                {
+                    "name": "planta",
+                    "type": "int",
+                    "value": 0
                 }
             ]
         }

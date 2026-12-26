@@ -393,6 +393,28 @@ square between `norte.tmx` and `sur.tmx`:
 
     python3 tools/tiled_side.py tools/tiled/plaza.tmx .
 
+## Buildings drawn by floors
+
+`tiled_building.py` makes a castle, a dungeon or a mansion from a map of
+Tiled seen from above, two tile layers for each floor, from `0` at the
+bottom: `planta_N`, what stands on it, and `suelo_N`, its floor (the
+ceiling of the floor below). A tile of `materiales.tsx` in `planta_N` is a
+wall of its material, as high as the floor (`altura`, 64); the pieces of
+`plano.tsx` are doors, windows (a model on each side, lit always inside),
+stairs (up to the next floor where the tile's arrow points: turn it with
+Z; next tiles of stairs are one flight, the floor above opened over it),
+battlements, columns and empty tiles. Where `suelo_N` has nothing there is
+a hole: a courtyard, a well. Torches, lanterns, lights, coins, the start
+and doors to other levels are objects with their `planta`; those on a wall
+hang on the wall next to them. `tools/tiled/castillo.tmx` is a castle: a
+curtain wall with a gate and a walk with battlements on top, a keep of two
+floors and a roof, stairs from the courtyard to the walk, a well:
+
+    python3 tools/tiled_building.py tools/tiled/castillo.tmx .
+
+For now the player walks freely in it; paths, squares and free zones, with
+their heights, come next. `make_tileset.py` makes `plano.tsx`.
+
 ## Named materials
 
 `config/materials.cfg` holds ready-made materials, each an alias

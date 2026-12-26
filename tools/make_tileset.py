@@ -9,12 +9,18 @@ another on top (grass on earth, cobbles on stone ...).
 writes tools/tiled/materiales.tsx and materiales.png. Run it again after
 adding materials. Each tile has the property material, and arriba for the
 one on top; its class is its name.
+
+It writes too tools/tiled/plano.tsx and plano.png: the pieces of buildings
+drawn by floors (tools/tiled_building.py), each a tile of property pieza:
+puerta (door), ventana (window), escalera (stairs, going up where its arrow
+points: turn the tile in Tiled, Z, to turn it), almena (battlement),
+columna (column) and vacio (empty).
 """
 
 import os
 import sys
 
-from PIL import Image
+from PIL import Image, ImageDraw
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
@@ -43,6 +49,61 @@ def picture(name):
     return im.crop((0, 0, crop, crop)).resize((SIZE, SIZE), Image.LANCZOS)
 
 
+PIECES = ("puerta", "ventana", "escalera", "almena", "columna", "vacio")
+
+
+def piece(name):
+    """The picture of a piece of plano.tsx, seen from above."""
+    im = Image.new("RGBA", (SIZE, SIZE), (0, 0, 0, 0))
+    d = ImageDraw.Draw(im)
+    S = SIZE - 1
+    stone, dark, light = (150, 140, 125, 255), (70, 60, 50, 255), (235, 225, 190, 255)
+    if name == "puerta":
+        d.rectangle((0, 0, S, S), fill=stone)
+        d.rectangle((6, 0, S - 6, S), fill=(120, 80, 40, 255))
+        d.line((6, 0, 6, S), fill=dark, width=2)
+        d.line((S - 6, 0, S - 6, S), fill=dark, width=2)
+    elif name == "ventana":
+        d.rectangle((0, 0, S, S), fill=stone)
+        d.rectangle((6, 11, S - 6, S - 11), fill=(140, 190, 230, 255), outline=dark)
+        d.line((SIZE // 2, 11, SIZE // 2, S - 11), fill=dark)
+    elif name == "escalera":
+        d.rectangle((0, 0, S, S), fill=(170, 150, 120, 255))
+        for k in range(4):
+            y = 4 + k * 7
+            d.line((3, y, S - 3, y), fill=dark, width=2)
+        # going up towards the top of the picture
+        d.polygon([(SIZE // 2, 1), (SIZE // 2 - 7, 10), (SIZE // 2 + 7, 10)], fill=light, outline=dark)
+        d.line((SIZE // 2, 10, SIZE // 2, S - 3), fill=light, width=3)
+    elif name == "almena":
+        d.rectangle((0, 8, S, S - 8), fill=stone)
+        for x in (0, SIZE // 2):
+            d.rectangle((x + 2, 4, x + SIZE // 2 - 3, S - 4), fill=(175, 165, 150, 255), outline=dark)
+    elif name == "columna":
+        d.ellipse((5, 5, S - 5, S - 5), fill=stone, outline=dark, width=2)
+    elif name == "vacio":
+        d.rectangle((0, 0, S, S), outline=(200, 40, 40, 255), width=2)
+        d.line((0, 0, S, S), fill=(200, 40, 40, 255), width=2)
+        d.line((0, S, S, 0), fill=(200, 40, 40, 255), width=2)
+    return im
+
+
+def pieces(out):
+    sheet = Image.new("RGBA", (len(PIECES) * SIZE, SIZE), (0, 0, 0, 0))
+    xml = []
+    for i, name in enumerate(PIECES):
+        sheet.paste(piece(name), (i * SIZE, 0))
+        xml.append(' <tile id="%d" type="%s">\n  <properties>\n   <property name="pieza" value="%s"/>\n'
+                   '  </properties>\n </tile>' % (i, name, name))
+    sheet.save(os.path.join(out, "plano.png"))
+    with open(os.path.join(out, "plano.tsx"), "w") as f:
+        f.write('<?xml version="1.0" encoding="UTF-8"?>\n'
+                '<tileset version="1.10" tiledversion="1.10.2" name="plano" tilewidth="%d" tileheight="%d" '
+                'tilecount="%d" columns="%d">\n <image source="plano.png" width="%d" height="%d"/>\n%s\n</tileset>\n'
+                % (SIZE, SIZE, len(PIECES), len(PIECES), len(PIECES) * SIZE, SIZE, "\n".join(xml)))
+    print("wrote %d pieces to %s" % (len(PIECES), os.path.join(out, "plano.tsx")))
+
+
 def main():
     tiles = [(n, n, None) for n in materials.names()] + LAYERED
     rows = (len(tiles) + COLUMNS - 1) // COLUMNS
@@ -66,6 +127,7 @@ def main():
                 'tilecount="%d" columns="%d">\n <image source="materiales.png" width="%d" height="%d"/>\n%s\n</tileset>\n'
                 % (SIZE, SIZE, len(tiles), COLUMNS, COLUMNS * SIZE, rows * SIZE, "\n".join(xml)))
     print("wrote %d tiles to %s" % (len(tiles), os.path.join(out, "materiales.tsx")))
+    pieces(out)
 
 
 if __name__ == "__main__":

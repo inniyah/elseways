@@ -363,6 +363,22 @@ def tiled_maps():
     art = open(os.path.join(root, "games", "platformer", "maps", "plaza-art.cfg")).read()
     assert said[-1].endswith(", 1 squares"), said
     assert art.count("moveedge") == 4 and "movecamleft 1" in art and art.count('"always"') == 5, art[-800:]
+    # a building drawn by floors: the example castle
+    import tiled_building
+    said = []
+    tiled_building.build(os.path.join(os.path.dirname(os.path.abspath(__file__)), "tiled", "castillo.tmx"), root,
+                         out=said.append)
+    assert said[-1].endswith("3 floors, 2331 tiles, 186 pieces, 28 lights, 4 coins"), said
+    m = lm.Map.load(os.path.join(root, "games", "platformer", "maps", "castillo.ogz"))
+    X = lambda i: 704 + i * 16 + 8
+    Y = lambda j: 768 + (31 - j) * 16 + 8
+    # the stairs in the keep go up north, steps of 4, the floor above open
+    assert [m.ground(X(3), Y(j), top=190) for j in (9, 8, 7, 6)] == [140, 156, 172, 188]
+    # from the courtyard up to the walk on the wall, without a step over 4
+    climb = [m.ground(X(35), y, top=400) for y in range(Y(24), Y(2), 4)]
+    assert climb[0] == 128 and climb[-1] == 256 and all(0 <= b - a <= 4 for a, b in zip(climb, climb[1:])), climb
+    # the well digs into the ground; the gate is open under its lintel
+    assert m.ground(X(27), Y(19), top=200) == 64 and m.ground(X(19), Y(30), top=160) == 128
     shutil.rmtree(root)
     return "tiled: ok"
 
