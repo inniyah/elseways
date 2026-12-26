@@ -55,6 +55,7 @@ namespace view
 	FVAR(freecamslack, 0, 0.25f, 1);    // the leash: the player goes this much nearer or further before it pulls
 	VAR(freecampull, 1, 250, 10000);    // milliseconds to take up most of the slack
 	FVAR(freecamturn, 0, 1, 10);       // how fast the mouse turns it round the player
+	FVAR(freecamfov, 10, 75, 150);     // its field of view, rather than camfov's long lens
 	VAR(freecamzoomtime, 1, 600, 10000); // a trigger held: milliseconds to go twice as near, or as far
 
 	// Movement profiles
@@ -762,6 +763,8 @@ namespace view
 			camyawnow += diff * freeblend;
 			campitchnow += (fpitch - campitchnow) * freeblend;
 			if(freeblend > 0.5f) shadowfocus = len >= 192 ? ceilf(len / 64) * 64 : 0;
+			// the player's own field of view, not the paths' long lens
+			if(camfov > 0) viewfov = camfov + (freecamfov - camfov) * freeblend;
 		}
 
 		tempcamera = *d;
