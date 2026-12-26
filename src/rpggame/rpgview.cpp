@@ -53,7 +53,6 @@ namespace view
 	FVAR(freecamdist, 0, 200, 4096);
 	FVAR(freecamheight, -1024, 6, 1024);
 	FVAR(freecamturn, 0, 1, 10);       // how fast the mouse turns it
-	FVAR(freecamcut, 0, 4, 1024);      // what stands between it and the player is cut away, up to this far in front of the player
 	VAR(freecamfollow, 0, 1200, 10000); // as the player goes, it swings round behind, in about these milliseconds; 0: only the mouse turns it     // only over what hides the path this far to either side of the player as well
 
 	// Movement profiles
@@ -165,7 +164,7 @@ namespace view
 	static float liftnow = 0;   // degrees the camera is raised by to see the player
 	static bool pathcamset = false;
 
-	static float freeyaw = 0, freepitch = 0, freeblend = 0, freemoveyaw = 0;
+	static float freeyaw = 0, freepitch = 0, freeblend = 0, freemoveyaw = 0, freeup = 0;
 	static int freefwd = 0, freeside = 0; // the keys held, last frame: while they stay, the player keeps going the same way // freeblend: 0 the path's camera, 1 the chase camera
 	static bool wasfree = false;
 
@@ -558,7 +557,7 @@ namespace view
 		vec dir(yawnow * RAD, pitchnow * RAD);
 		int place = effectivemove() == 3 ? placecut() : -1;
 		bool cutting = (camcut || place > 0) && place >= 0 && effectivemove() == 3;
-		if(!cutting && freeblend <= 0.5f) cutamount = 0;
+		if(!cutting) cutamount = 0;
 		vec side = vec(dir.y, -dir.x, 0);
 		if(!side.iszero()) side.normalize();
 		bool indoors = false;
@@ -658,58 +657,88 @@ namespace view
 			float k = cutamount * cutamount * (3 - 2 * cutamount);
 			viewcut = stripcut * k;
 			// the ground in front stays: what is lower than the floor
-			// under the player isn't cut (camcutfloor)
+			// under the player isn't cut (camcutfloor). The floor, not a
+			// crate or a platform the player is on: the lowest ground near
+			// the player along the path, unless it is a pit
 			if(camcutfloor && viewcut > 0)
 			{
-				float down = raycube(d->o, vec(0, 0, -1), 1024, RAY_CLIPMAT|RAY_POLY);
-				viewcutfloor = d->o.z - min(down, 1024.0f) + camcutfloor;
+				float floorz = d->o.z - min(raycube(d->o, vec(0, 0, -1), 1024, RAY_CLIPMAT|RAY_POLY), 1024.0f);
+				static const float reach[] = { 24, -24, 48, -48, 80, -80 };
+				loopi(6)
+				{
+					vec at = vec(d->o).add(vec(side).mul(reach[i]));
+					if(between(d->o, at)) continue; // a wall there
+					float z = at.z - min(raycube(at, vec(0, 0, -1), 1024, RAY_CLIPMAT|RAY_POLY), 1024.0f);
+					if(z < floorz && z >= floorz - 64) floorz = z;
+				}
+				viewcutfloor = floorz + camcutfloor;
 			}
 		}
 
-		if(freeblend > 0.5f && dist > 0)
-		{
-			// the chase camera: what stands between it and the player is cut
-			// away, as on the paths indoors: upright, a little in front of
-			// the player, the ground under the player kept
-			vec cam = vec(camfocus).sub(vec(dir).mul(dist));
-			vec waist = vec(d->o).sub(vec(0, 0, d->eyeheight / 2)), feet = vec(d->o).sub(vec(0, 0, d->eyeheight - 4));
-			if(between(cam, d->o) || between(cam, waist) || between(cam, feet)) cutseen = lastmillis;
-			bool want = cutseen && lastmillis - cutseen < 500;
-			float step = camcuttime > 0 ? float(curtime) / camcuttime : 1;
-			cutamount = want ? min(cutamount + step, 1.0f) : max(cutamount - step, 0.0f);
-			vec2 ahead(dir.x, dir.y);
-			if(!ahead.iszero()) ahead.normalize();
-			float upto = max(vec2(d->o).sub(vec2(cam)).dot(ahead) - freecamcut, 0.0f);
-			float k = cutamount * cutamount * (3 - 2 * cutamount);
-			viewcut = upto * k;
-			modelcut = upto;
-			if(camcutfloor && viewcut > 0)
-			{
-				float down = raycube(d->o, vec(0, 0, -1), 1024, RAY_CLIPMAT|RAY_POLY);
-				viewcutfloor = d->o.z - min(down, 1024.0f) + camcutfloor;
-			}
-		}
-		else if(!cutting && camcollide && dist > 0)
+		if((camcollide || freeblend > 0.5f) && !cutting && dist > 0)
 		{
 			// a thin cone of rays rather than one, so that a slope passing
 			// beside the camera doesn't cut through the view
-			vec back = vec(dir).neg(), right, up;
-			right.cross(dir, vec(0, 0, 1));
-			if(right.iszero()) right = vec(1, 0, 0);
-			right.normalize();
-			up.cross(right, dir).normalize();
-			float limit = dist;
-			loopi(5)
+			auto room = [&](const vec &dir) -> float
 			{
-				vec to = vec(back).mul(dist);
-				if(i) to.add(vec(i < 3 ? right : up).mul(i&1 ? camradius : -camradius));
-				float len = to.magnitude();
-				if(len <= 0) continue;
-				float hit = raycube(camfocus, to.div(len), len, RAY_CLIPMAT|RAY_POLY);
-				if(hit < len) limit = min(limit, dist*hit/len);
+				vec back = vec(dir).neg(), right, up;
+				right.cross(dir, vec(0, 0, 1));
+				if(right.iszero()) right = vec(1, 0, 0);
+				right.normalize();
+				up.cross(right, dir).normalize();
+				float limit = dist;
+				loopi(5)
+				{
+					vec to = vec(back).mul(dist);
+					if(i) to.add(vec(i < 3 ? right : up).mul(i&1 ? camradius : -camradius));
+					float len = to.magnitude();
+					if(len <= 0) continue;
+					float hit = raycube(camfocus, to.div(len), len, RAY_CLIPMAT|RAY_POLY);
+					if(hit < len) limit = min(limit, dist*hit/len);
+				}
+				return limit;
+			};
+			// the chase camera, nothing cut: with a wall behind it, or
+			// something between it and the player, up, looking down over
+			// the player, rather than in close to its back; only where
+			// going up doesn't help, in close. Quickly up, slowly down
+			float wantup = 0, wantturn = 0;
+			if(freeblend > 0.5f)
+			{
+				vec waist = vec(d->o).sub(vec(0, 0, d->eyeheight / 2));
+				float best = -1;
+				bool found = false;
+				// how well the camera does from there: room behind it, and
+				// whether it sees the player
+				auto tryat = [&](float turn, float up) -> bool
+				{
+					vec at((yawnow + turn) * RAD, (pitchnow - up) * RAD);
+					float r = room(at);
+					vec cam = vec(camfocus).sub(vec(at).mul(max(r - 2, 0.0f)));
+					vec across = vec(at.y, -at.x, 0);
+					if(!across.iszero()) across.normalize().mul(d->radius + 4);
+					bool seen = !between(cam, waist) && !between(cam, d->o) && !between(cam, vec(waist).sub(vec(0, 0, d->eyeheight / 2 - 3))) &&
+					            !between(cam, vec(waist).add(across)) && !between(cam, vec(waist).sub(across));
+					float score = r + (seen ? dist : 0) - fabs(turn) * 0.5f - up * 0.25f;
+					if(score > best) { best = score; wantup = up; wantturn = turn; }
+					return r >= dist * 0.9f && seen;
+				};
+				// up first; and with a wall right behind the player, round
+				// to one side, along the wall
+				for(float up = 0; pitchnow - up >= -75 && !found; up += 5) found = tryat(0, up);
+				static const float turns[] = { 30, -30, 60, -60, 90, -90 };
+				for(int t = 0; t < 6 && !found; t++)
+					for(float up = 0; pitchnow - up >= -75 && !found; up += 15) found = tryat(turns[t], up);
 			}
-			dist = clamp(limit - 2, 0.0f, dist);
+			// turning round goes into the camera's own yaw, slowly
+			if(wantturn) freeyaw += wantturn * (camsmooth > 0 ? 1 - expf(-float(curtime) / (camsmooth * 6)) : 1);
+			float uprate = camsmooth > 0 ? 1 - expf(-float(curtime) / (camsmooth * (wantup > freeup ? 2 : 8))) : 1;
+			freeup += (wantup - freeup) * uprate;
+			if(freeblend <= 0.5f) freeup = 0;
+			if(freeup > 0.05f) dir = vec(yawnow * RAD, (pitchnow - freeup) * RAD);
+			dist = clamp(room(dir) - 2, 0.0f, dist);
 		}
+		else freeup = 0;
 
 		tempcamera = *d;
 		tempcamera.reset();
@@ -718,7 +747,7 @@ namespace view
 		tempcamera.yaw = yawnow;
 		followyaw = yawnow;
 		followyawset = true;
-		tempcamera.pitch = liftnow > 0.05f ? pitchnow - liftnow : pitchnow;
+		tempcamera.pitch = pitchnow - (liftnow > 0.05f ? liftnow : 0) - (freeup > 0.05f ? freeup : 0);
 		tempcamera.roll = 0;
 
 		camera1 = &tempcamera;
