@@ -42,6 +42,7 @@ namespace view
 	FVAR(camcutroof, 0, 256, 4096);    // with camcut 1: how high above the player a roof makes a place indoors
 	VAR(camlift, 0, 1, 1);             // on paths, where nothing is cut: raise the camera over what hides the player
 	FVAR(camliftmax, 0, 40, 80);       // how many degrees at most
+	FVAR(camliftwide, 0, 32, 256);     // only over what hides the path this far to either side of the player as well
 
 	// Movement profiles
 	//   0: free; the mouse turns the player and keys move relative to the view
@@ -519,20 +520,27 @@ namespace view
 			vec head = vec(d->o).sub(vec(0, 0, 2)), waist = vec(d->o).sub(vec(0, 0, d->eyeheight / 2));
 			// over hills and walls: small models in front (trees) aren't drawn
 			raymodelmin = 161;
-			for(float lift = 0; lift <= camliftmax; lift += 5)
+			// whether the camera at a lift sees the point from, past the strip
+			auto sees = [&](vec from, const vec &cam) -> bool
+			{
+				vec ray = vec(cam).sub(from);
+				float flat = vec2(ray).dot(toward);
+				if(flat <= ahead) return true;
+				from.add(ray.mul(ahead / flat)); // where the ray leaves the strip
+				return !between(from, cam, true);
+			};
+			// only over what is wide, as a hill or a wall: not a column or a
+			// post, which hide the player a moment as the player goes by, and
+			// beside which the camera sees along the path
+			vec cam0 = vec(camfocus).sub(vec(yawnow * RAD, pitchnow * RAD).mul(dist));
+			bool narrow = false;
+			for(int s = -1; s <= 1 && !narrow; s += 2)
+				if(sees(vec(waist).add(vec(side).mul(s * camliftwide)), cam0)) narrow = true;
+			if(!narrow) for(float lift = 0; lift <= camliftmax; lift += 5)
 			{
 				vec cam = vec(camfocus).sub(vec(yawnow * RAD, (pitchnow - lift) * RAD).mul(dist));
 				wantlift = lift;
-				bool seen = false;
-				loopk(2)
-				{
-					vec from = k ? waist : head, ray = vec(cam).sub(from);
-					float flat = vec2(ray).dot(toward);
-					if(flat <= ahead) { seen = true; break; }
-					from.add(ray.mul(ahead / flat)); // where the ray leaves the strip
-					if(!between(from, cam, true)) { seen = true; break; }
-				}
-				if(seen) break;
+				if(sees(head, cam) || sees(waist, cam)) break;
 			}
 			raymodelmin = 0;
 		}
