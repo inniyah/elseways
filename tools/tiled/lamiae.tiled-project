@@ -354,6 +354,38 @@
                     "value": ""
                 }
             ]
+        },
+        {
+            "id": 15,
+            "name": "puerta",
+            "type": "class",
+            "useAs": [
+                "object"
+            ],
+            "color": "#ff5aa0ff",
+            "drawFill": true,
+            "members": [
+                {
+                    "name": "destino",
+                    "type": "string",
+                    "value": ""
+                },
+                {
+                    "name": "nombre",
+                    "type": "string",
+                    "value": ""
+                },
+                {
+                    "name": "ancho",
+                    "type": "int",
+                    "value": 32
+                },
+                {
+                    "name": "profundidad",
+                    "type": "string",
+                    "value": "fondo"
+                }
+            ]
         }
     ]
 }

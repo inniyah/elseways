@@ -54,12 +54,20 @@ one of arriba (on top) on its top face, if it has one.
                   a light that flickers, lit always), farol (a lantern on the
                   wall), farola (a street lamp on the ground under the
                   point, at profundidad atras); lanterns light at night, as
-                  windows. With escala, radio and color
+                  windows. With escala, radio and color.
+                  puerta (door), a point on the ground at the door: to the
+                  level destino (its name, or its .tmx); against it at the
+                  back of the path (profundidad fondo, or frente for the
+                  front), the player goes through to the door there of the
+                  same name: nombre, by default both levels' names, so that
+                  two doors that lead to each other find each other. ancho,
+                  how wide it is, 32
 """
 
 import math
 import os
 import sys
+import zlib
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
@@ -76,7 +84,8 @@ SYNONYMS = {"back": "fondo", "behind": "atras", "middle": "centro", "ahead": "de
             "radius": "radio", "colour": "color", "group": "grupo", "top": "arriba", "window": "ventana",
             "arch": "arco", "beam": "viga", "column": "columna", "model": "modelo", "scale": "escala",
             "thickness": "grosor", "lit": "luz", "torch": "antorcha", "lantern": "farol",
-            "streetlamp": "farola"}
+            "streetlamp": "farola", "door": "puerta", "destination": "destino", "name": "nombre",
+            "width": "ancho"}
 WINDOW_YAW = 0      # the window models face north (+y) as they are
 LAYERS = ("centro", "atras", "delante", "fondo", "frente")
 
@@ -105,6 +114,12 @@ def colour(value, default=(255, 210, 160)):
         return tuple(int(v[i:i + 2], 16) for i in (0, 2, 4))
     parts = v.replace(",", " ").split()
     return tuple(int(float(p)) for p in parts[:3])
+
+
+def door_tag(key):
+    """The number of a door's arrival, the same in both levels: from its
+    name."""
+    return zlib.crc32(key.encode("utf-8")) % 32000 + 1
 
 
 def build(path, root, name=None, out=print):
@@ -266,6 +281,7 @@ def build(path, root, name=None, out=print):
     start, coins, lights, built = None, 0, 0, 0
     props = lm.Props()
     glows = set()        # models that glow at night
+    doors, arrivals = [], []
 
     def ground_under(x, z):
         """The top of the ground (centro's tiles) under (x, z), or BASE."""
@@ -371,6 +387,30 @@ def build(path, root, name=None, out=print):
                     glows.add(L["model"])
                 built += 1
                 continue
+            if kind == "puerta":
+                # a door to another level: against it at the edge of the
+                # path, the player goes through, to the door there that
+                # has the same name (by default, the two levels' names)
+                dest = str(sprop(o.properties, "destino", "") or "")
+                if not dest:
+                    raise Problem("object %d: a puerta needs its destino: the level it leads to" % o.id)
+                dest = os.path.splitext(os.path.basename(dest))[0]
+                key = str(sprop(o.properties, "nombre", "") or "") or "|".join(sorted([name, dest]))
+                tag = door_tag(key)
+                d = depth(o, "fondo")
+                half = float(sprop(o.properties, "ancho", 32)) / 2.0
+                ground = ground_under(x, z)
+                if d in ("fondo", "atras"):
+                    edge, side = BACK + 6, -1
+                else:
+                    edge, side = FRONT - 6, 1
+                doors.append("%d %d %d %d %s %d" % (x - half, x + half, edge, side, dest, tag))
+                # where who comes in through it appears: before it, in the
+                # middle of the path
+                m.add_entity("teledest", (x, Y, ground + 4), [270, tag])
+                arrivals.append(key)
+                built += 1
+                continue
             if kind == "inicio":
                 start = (x, y, z)
             elif kind == "moneda":
@@ -382,7 +422,7 @@ def build(path, root, name=None, out=print):
                                                     int(sprop(o.properties, "grupo", 0))])
                 lights += 1
             elif kind:
-                out("aviso: object %d: no class '%s' (inicio, moneda, luz, ventana, arco, viga, columna, antorcha, farol, farola)"
+                out("aviso: object %d: no class '%s' (inicio, moneda, luz, ventana, arco, viga, columna, antorcha, farol, farola, puerta)"
                     % (o.id, o.kind or o.name))
     if start is None:
         # on the ground of the first column that has some
@@ -417,6 +457,8 @@ def build(path, root, name=None, out=print):
     art += "mappathwidth = %d\n" % width
     if hour not in (None, ""):
         art += "maphour = %s\n" % float(hour)
+    art += "// doors to other levels: x1 x2 y side level arrival (mapscripts/pathlevel.lua)\n"
+    art += 'mapdoors = "%s"\n' % "; ".join(doors)
     with open(os.path.join(mapdir, name + "-art.cfg.new"), "w") as f:
         f.write(art)
     os.replace(os.path.join(mapdir, name + "-art.cfg.new"), os.path.join(mapdir, name + "-art.cfg"))

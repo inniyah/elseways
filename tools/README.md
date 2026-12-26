@@ -367,6 +367,18 @@ Pieces not on the grid of tiles, as objects:
 
 The engine's lights have a flag more, 32: the light flickers, as a flame's.
 
+Doors to other levels: `puerta`, a point on the ground at the door, with
+`destino`, the level it leads to (its name, or its `.tmx`). Against it at
+the back of the path (`profundidad` `fondo`; `frente` for a door at the
+front) for a moment, the player goes through, to the door of the same
+name in that level: `nombre`, by default both levels' names, so that two
+doors that lead to each other find each other with nothing said. The day
+goes on from one level to the next. `tools/tiled/casa.tmx` is the inside
+of the first house of `calle.tmx`, through its door:
+
+    python3 tools/tiled_side.py tools/tiled/calle.tmx .
+    python3 tools/tiled_side.py tools/tiled/casa.tmx .
+
 ## Named materials
 
 `config/materials.cfg` holds ready-made materials, each an alias
