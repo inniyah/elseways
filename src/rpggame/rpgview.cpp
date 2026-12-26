@@ -49,10 +49,11 @@ namespace view
 	// the player, the mouse turning it, kept in front of walls; back on a
 	// path, the path's camera again, the change smooth both ways
 	VAR(freecam, 0, 1, 1);
-	FVAR(freecampitch, -90, -15, 90);
-	FVAR(freecamdist, 0, 80, 4096);
+	FVAR(freecampitch, -90, -20, 90);
+	FVAR(freecamdist, 0, 200, 4096);
 	FVAR(freecamheight, -1024, 6, 1024);
 	FVAR(freecamturn, 0, 1, 10);       // how fast the mouse turns it
+	FVAR(freecamcut, 0, 4, 1024);      // what stands between it and the player is cut away, up to this far in front of the player
 	VAR(freecamfollow, 0, 1200, 10000); // as the player goes, it swings round behind, in about these milliseconds; 0: only the mouse turns it     // only over what hides the path this far to either side of the player as well
 
 	// Movement profiles
@@ -549,7 +550,7 @@ namespace view
 			dist += (movenodedist - camdist) * nodeblend;
 		}
 		pitchnow += ((free ? freepitch : freecampitch) - pitchnow) * freeblend;
-		dist += (freecamdist - dist) * freeblend;
+		dist += ((freecamdist > 0 ? freecamdist : camdist) - dist) * freeblend;
 		// far away: spend the sun's shadow maps around the player
 		// (in steps, so that the maps don't change size, and shadows shimmer,
 		// as the camera goes up and down a little)
@@ -557,7 +558,7 @@ namespace view
 		vec dir(yawnow * RAD, pitchnow * RAD);
 		int place = effectivemove() == 3 ? placecut() : -1;
 		bool cutting = (camcut || place > 0) && place >= 0 && effectivemove() == 3;
-		if(!cutting) cutamount = 0;
+		if(!cutting && freeblend <= 0.5f) cutamount = 0;
 		vec side = vec(dir.y, -dir.x, 0);
 		if(!side.iszero()) side.normalize();
 		bool indoors = false;
@@ -665,7 +666,30 @@ namespace view
 			}
 		}
 
-		if(!cutting && (camcollide || freeblend > 0.5f) && dist > 0)
+		if(freeblend > 0.5f && dist > 0)
+		{
+			// the chase camera: what stands between it and the player is cut
+			// away, as on the paths indoors: upright, a little in front of
+			// the player, the ground under the player kept
+			vec cam = vec(camfocus).sub(vec(dir).mul(dist));
+			vec waist = vec(d->o).sub(vec(0, 0, d->eyeheight / 2)), feet = vec(d->o).sub(vec(0, 0, d->eyeheight - 4));
+			if(between(cam, d->o) || between(cam, waist) || between(cam, feet)) cutseen = lastmillis;
+			bool want = cutseen && lastmillis - cutseen < 500;
+			float step = camcuttime > 0 ? float(curtime) / camcuttime : 1;
+			cutamount = want ? min(cutamount + step, 1.0f) : max(cutamount - step, 0.0f);
+			vec2 ahead(dir.x, dir.y);
+			if(!ahead.iszero()) ahead.normalize();
+			float upto = max(vec2(d->o).sub(vec2(cam)).dot(ahead) - freecamcut, 0.0f);
+			float k = cutamount * cutamount * (3 - 2 * cutamount);
+			viewcut = upto * k;
+			modelcut = upto;
+			if(camcutfloor && viewcut > 0)
+			{
+				float down = raycube(d->o, vec(0, 0, -1), 1024, RAY_CLIPMAT|RAY_POLY);
+				viewcutfloor = d->o.z - min(down, 1024.0f) + camcutfloor;
+			}
+		}
+		else if(!cutting && camcollide && dist > 0)
 		{
 			// a thin cone of rays rather than one, so that a slope passing
 			// beside the camera doesn't cut through the view
