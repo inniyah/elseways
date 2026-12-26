@@ -3628,7 +3628,14 @@ void collectlights()
             if(pvsoccludedsphere(e->o, radius)) continue;
         }
 
-        lightinfo &l = lights.add(lightinfo(i, *e, vec(red, green, blue), radius));;
+        vec color(red, green, blue);
+        if(e->attr[4] & L_FLICKER)
+        {
+            // a flame's: its brightness wavers, each light in its own way
+            float t = lastmillis/1000.0f, k = i*1.618f;
+            color.mul(0.85f + 0.08f*sinf(t*7.1f + k) + 0.05f*sinf(t*13.7f + 2.3f*k) + 0.03f*sinf(t*29.3f + 4.1f*k));
+        }
+        lightinfo &l = lights.add(lightinfo(i, *e, color, radius));;
         if(l.validscissor()) lightorder.add(lights.length()-1);
     }
 

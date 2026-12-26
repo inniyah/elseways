@@ -1608,6 +1608,40 @@ def write_png(path, width, height, rows):
         f.write(chunk(b"IEND", b""))
 
 
+
+# Lamps: their model; on a wall (its face, at the point) or on the ground
+# (under the point); their light and a torch's flame, from the model's
+# origin; lit always, or at night (light group 1, and the glow of their glass).
+# A lantern's light is inside its glass: it casts no shadows, or the glass's
+# would hide it
+L_FLICKER = 32
+LAMPS = {
+    "antorcha": dict(model="deadkir/torch", on="wall", depth="fondo", yaw=90, scale=80, lift=-6,
+                     light=(0, 10, 3), radius=128, colour=(255, 140, 60), flags=L_FLICKER, group=0,
+                     flame=(0, 3, 1), night=False),
+    "farol": dict(model="lamiae/farol", on="wall", depth="fondo", yaw=0, scale=100, lift=6,
+                  light=(0, 12, 0), radius=128, colour=(255, 210, 150), flags=1, group=1, night=True),
+    "farola": dict(model="lamiae/farola", on="ground", depth="atras", yaw=0, scale=100, lift=0,
+                   light=(0, 0, 62), radius=192, colour=(255, 215, 160), flags=1, group=1, night=True),
+}
+
+
+def place_lamp(m, props, kind, x, y, z, scale=1.0, colour=None, radius=None):
+    """A lamp of LAMPS at (x, y, z): for one on a wall, y is the wall's face
+    and z where its flame or lantern is; for one on the ground, z is the
+    ground. Its model goes in props, its light (and flame) in the map."""
+    L = LAMPS[kind]
+    s = scale
+    props.place(L["model"], x, y, z + L["lift"] * s, yaw=L["yaw"], scale=L["scale"] * s)
+    lx, ly, lz = L["light"]
+    r, g, b = colour or L["colour"]
+    m.add_entity("light", (x + lx * s, y + ly * s, z + lz * s),
+                 [int(radius or L["radius"]), r, g, b, L["flags"], L["group"]])
+    if L.get("flame"):
+        fx, fy, fz = L["flame"]
+        m.add_entity("particles", (x + fx * s, y + fy * s, z + fz * s), [1, int(100 * s), int(70 * s), 0xFF8030, 0])
+
+
 def mapmodel_cfg(models, first=0):
     """The mmodel lines for a map's -art.cfg, after its mapmodelreset, so
     that model number first + i is models[i]."""

@@ -349,6 +349,16 @@ Pieces not on the grid of tiles, as objects:
   front, of `material` (`madera_vieja`): a mine's, a ceiling's.
 * `columna` (a rectangle): a column of `material` (`piedra`), with a base
   and a capital, at `profundidad` `frente`.
+* Lamps, points: `antorcha`, a torch on the wall (the model
+  `deadkir/torch`) with a flame and a light that flickers, lit always, for
+  caves, castles and mines; `farol`, a lantern on an iron arm out of the
+  wall; `farola`, a street lamp of iron, standing on the ground under the
+  point (at `profundidad` `atras`). The lanterns' glass glows and their
+  light is on at night (light group 1), as the windows'. `escala`, `radio`
+  and `color` change them. In Python: `lamiaemap.place_lamp(map, props,
+  kind, x, y, z)`; the castle of `cave_castle.py` has torches.
+
+The engine's lights have a flag more, 32: the light flickers, as a flame's.
 
 ## Named materials
 

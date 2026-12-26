@@ -46,7 +46,6 @@ BEAMS = pal("madera_vieja")
 IRON = pal("metal")
 STEEL = pal("metal_pulido")
 WINDOW = pal("ventana_luz")
-LAMP = pal("lampara")
 
 
 def height(x, y):
@@ -106,11 +105,12 @@ for x0 in (CX0, CX1 - 16):  # doors where the path goes in and out
     m.carve((x0, Y - 24, GROUND), (x0 + 16, Y + 24, GROUND + 48))
     # an iron lintel over each
     m.fill((x0, Y - 24, GROUND + 48), (x0 + 16, Y + 24, GROUND + 56), tex=IRON)
-# lit windows high in the back wall, and lamps under the lights
+# lit windows high in the back wall, and torches on it, whose light flickers
 for x in (592, 784):
     m.fill((x, CY0, GROUND + 96), (x + 16, CY0 + 16, GROUND + 112), tex=WINDOW)
+torches = lm.Props()
 for x in (640, 760):
-    m.fill((x - 8, CY0 + 16, GROUND + 104), (x + 8, CY0 + 24, GROUND + 112), tex=LAMP)
+    lm.place_lamp(m, torches, "antorcha", x, CY0 + 16, GROUND + 104)
 # battlements along the top
 for x in range(CX0, CX1, 32):
     for y0 in (CY0, CY1 - 16):
@@ -127,8 +127,6 @@ coins += [(720, Y, UPPER + 6), (752, Y, UPPER + 6)]
 # a higher ledge to reach with the double jump
 m.fill((736, Y - 16, UPPER + 40), (760, Y + 16, UPPER + 48), tex=(STEEL, STEEL))
 coins.append((748, Y, UPPER + 54))
-light(640, Y, GROUND + 120, 128)
-light(760, Y, GROUND + 120, 128)
 m.add_entity("envmap", (696, Y, GROUND + 64), [192])
 
 # coins along the open path
@@ -141,13 +139,14 @@ m.flood(terrain.height, WATER, floor=BASE)
 m.add_entity("playerstart", (64, Y, GROUND + 4), [270])
 m.optimize()
 m.add_models(models)
+m.add_props(torches, first=len(models))
 m.vars.update({"atmo": 1, "skylight": 0x505868, "sunlight": 0xE0D0A0,
                "sunlightpitch": 40.0, "sunlightyaw": 300.0})
 
 mapdir = os.path.join(ROOT, "games", "platformer", "maps")
 os.makedirs(mapdir, exist_ok=True)
 m.save(os.path.join(mapdir, NAME + ".ogz"))
-art = BASE_ART.replace("mapmodelreset\n", "mapmodelreset\n" + lm.mapmodel_cfg(models), 1)
+art = BASE_ART.replace("mapmodelreset\n", "mapmodelreset\n" + lm.mapmodel_cfg(models) + torches.mapmodel_cfg(len(models)), 1)
 art += pal.cfg()
 art += "\n// the path to move along (mapscripts/pathlevel.lua)\n"
 art += 'mappath = "48 %d 976 %d"\n' % (Y, Y)

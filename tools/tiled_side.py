@@ -49,7 +49,12 @@ one of arriba (on top) on its top face, if it has one.
                   profundidad fondo; at centro, a gate to walk through), viga
                   (beam: across, from behind the back wall to the front, of
                   material, madera_vieja), columna (column: of material,
-                  piedra, with a base and a capital, at profundidad frente)
+                  piedra, with a base and a capital, at profundidad frente).
+                  Lamps, points: antorcha (a torch on the wall: a flame and
+                  a light that flickers, lit always), farol (a lantern on the
+                  wall), farola (a street lamp on the ground under the
+                  point, at profundidad atras); lanterns light at night, as
+                  windows. With escala, radio and color
 """
 
 import math
@@ -70,7 +75,8 @@ SYNONYMS = {"back": "fondo", "behind": "atras", "middle": "centro", "ahead": "de
             "cell": "celda", "hour": "hora", "fill": "relleno", "depth": "profundidad", "light": "luz",
             "radius": "radio", "colour": "color", "group": "grupo", "top": "arriba", "window": "ventana",
             "arch": "arco", "beam": "viga", "column": "columna", "model": "modelo", "scale": "escala",
-            "thickness": "grosor", "lit": "luz"}
+            "thickness": "grosor", "lit": "luz", "torch": "antorcha", "lantern": "farol",
+            "streetlamp": "farola"}
 WINDOW_YAW = 0      # the window models face north (+y) as they are
 LAYERS = ("centro", "atras", "delante", "fondo", "frente")
 
@@ -256,6 +262,18 @@ def build(path, root, name=None, out=print):
 
     start, coins, lights, built = None, 0, 0, 0
     props = lm.Props()
+    glows = set()        # models that glow at night
+
+    def ground_under(x, z):
+        """The top of the ground (centro's tiles) under (x, z), or BASE."""
+        col = int((x - MARGIN) // cell)
+        row = H - 1 - int((z - BASE) // cell)
+        if 0 <= col < W:
+            for j in range(max(row, 0), H):
+                if centro.tile(col, j) is not None:
+                    return zof(j) + cell
+        return BASE
+
     for l in src.layers:
         if not isinstance(l, tiled.ObjectLayer):
             continue
@@ -308,10 +326,28 @@ def build(path, root, name=None, out=print):
                     out("aviso: object %d: no model %s (python3 tools/make_models.py makes the windows)" % (o.id, model))
                 face = bands[d][1]
                 props.place(model, x, face, z, yaw=WINDOW_YAW, scale=float(sprop(o.properties, "escala", 100)))
+                glows.add(model)
                 lit = sprop(o.properties, "luz", True)
                 if lit not in (False, "false", "0", 0, "no"):
                     m.add_entity("light", (x, face + 4, z), [96, 255, 190, 110, 1, 2])  # no shadows: the frame's would shimmer
                     lights += 1
+                built += 1
+                continue
+            if kind in lm.LAMPS:
+                # a lamp: its model, its light, and a torch's flame
+                L = lm.LAMPS[kind]
+                d = depth(o, L["depth"])
+                if L["on"] == "wall":
+                    at = bands[d][1]          # on the face of the wall, towards the camera
+                else:
+                    at = y
+                    z = ground_under(x, z)    # standing on the ground under the point
+                c = sprop(o.properties, "color")
+                lm.place_lamp(m, props, kind, x, at, z, float(sprop(o.properties, "escala", 100)) / 100.0,
+                              colour(c) if c else None, sprop(o.properties, "radio"))
+                lights += 1
+                if L["night"]:
+                    glows.add(L["model"])
                 built += 1
                 continue
             if kind == "inicio":
@@ -325,7 +361,7 @@ def build(path, root, name=None, out=print):
                                                     int(sprop(o.properties, "grupo", 0))])
                 lights += 1
             elif kind:
-                out("aviso: object %d: no class '%s' (inicio, moneda, luz, ventana, arco, viga, columna)"
+                out("aviso: object %d: no class '%s' (inicio, moneda, luz, ventana, arco, viga, columna, antorcha, farol, farola)"
                     % (o.id, o.kind or o.name))
     if start is None:
         # on the ground of the first column that has some
@@ -352,8 +388,8 @@ def build(path, root, name=None, out=print):
     m.save(os.path.join(mapdir, name + ".ogz.new"))
     art = art.replace("mapmodelreset\n", "mapmodelreset\n" + props.mapmodel_cfg(), 1)
     art += pal.cfg()
-    if props.models:
-        art += "\n// lit windows: their glow, at night (mapscripts/pathlevel.lua)\nmapwindows = \"%s\"\n" % " ".join(props.models)
+    if glows:
+        art += "\n// lit windows and lamps: their glow, at night (mapscripts/pathlevel.lua)\nmapglows = \"%s\"\n" % " ".join(sorted(glows))
     art += "\n// made by tools/tiled_side.py from %s\n" % os.path.basename(path)
     art += "// the path to move along (mapscripts/pathlevel.lua)\n"
     art += 'mappath = "%d %d %d %d"\n' % (MARGIN + cell // 2, Y, xof(W) - cell // 2, Y)

@@ -353,9 +353,9 @@ def tiled_maps():
     tiled_side.build(os.path.join(os.path.dirname(os.path.abspath(__file__)), "tiled", "calle.tmx"), root,
                      out=said.append)
     art = open(os.path.join(root, "games", "platformer", "maps", "calle-art.cfg")).read()
-    assert "mat_lampara" in art and "maphour = 20.0" in art and 'mappath = "40 384 984 384"' in art, art[-400:]
-    assert said[-1].endswith("677 tiles, 16 coins, 10 lights, 14 windows, arches, beams and columns"), said
-    assert 'mmodel "lamiae/ventana_arco"' in art and "mapwindows = " in art, art[:2000]
+    assert "mat_ladrillo" in art and "maphour = 20.0" in art and 'mappath = "40 384 984 384"' in art, art[-400:]
+    assert said[-1].endswith("674 tiles, 16 coins, 12 lights, 18 windows, arches, beams and columns"), said
+    assert 'mmodel "lamiae/ventana_arco"' in art and 'mmodel "deadkir/torch"' in art and "lamiae/farola" in art, art[:2000]
     shutil.rmtree(root)
     return "tiled: ok"
 

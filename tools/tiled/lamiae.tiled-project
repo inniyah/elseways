@@ -253,6 +253,102 @@
                     "value": "frente"
                 }
             ]
+        },
+        {
+            "id": 12,
+            "name": "antorcha",
+            "type": "class",
+            "useAs": [
+                "object"
+            ],
+            "color": "#ffff8c3c",
+            "drawFill": true,
+            "members": [
+                {
+                    "name": "profundidad",
+                    "type": "string",
+                    "value": "fondo"
+                },
+                {
+                    "name": "escala",
+                    "type": "int",
+                    "value": 100
+                },
+                {
+                    "name": "radio",
+                    "type": "int",
+                    "value": 0
+                },
+                {
+                    "name": "color",
+                    "type": "color",
+                    "value": ""
+                }
+            ]
+        },
+        {
+            "id": 13,
+            "name": "farol",
+            "type": "class",
+            "useAs": [
+                "object"
+            ],
+            "color": "#ffffd296",
+            "drawFill": true,
+            "members": [
+                {
+                    "name": "profundidad",
+                    "type": "string",
+                    "value": "fondo"
+                },
+                {
+                    "name": "escala",
+                    "type": "int",
+                    "value": 100
+                },
+                {
+                    "name": "radio",
+                    "type": "int",
+                    "value": 0
+                },
+                {
+                    "name": "color",
+                    "type": "color",
+                    "value": ""
+                }
+            ]
+        },
+        {
+            "id": 14,
+            "name": "farola",
+            "type": "class",
+            "useAs": [
+                "object"
+            ],
+            "color": "#ffffd7a0",
+            "drawFill": true,
+            "members": [
+                {
+                    "name": "profundidad",
+                    "type": "string",
+                    "value": "atras"
+                },
+                {
+                    "name": "escala",
+                    "type": "int",
+                    "value": 100
+                },
+                {
+                    "name": "radio",
+                    "type": "int",
+                    "value": 0
+                },
+                {
+                    "name": "color",
+                    "type": "color",
+                    "value": ""
+                }
+            ]
         }
     ]
 }
