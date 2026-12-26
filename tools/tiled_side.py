@@ -310,7 +310,7 @@ def build(path, root, name=None, out=print):
                 props.place(model, x, face, z, yaw=WINDOW_YAW, scale=float(sprop(o.properties, "escala", 100)))
                 lit = sprop(o.properties, "luz", True)
                 if lit not in (False, "false", "0", 0, "no"):
-                    m.add_entity("light", (x, face + 16, z), [96, 255, 190, 110, 1, 2])  # no shadows: the frame's would shimmer
+                    m.add_entity("light", (x, face + 4, z), [96, 255, 190, 110, 1, 2])  # no shadows: the frame's would shimmer
                     lights += 1
                 built += 1
                 continue
