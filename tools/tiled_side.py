@@ -63,7 +63,9 @@ one of arriba (on top) on its top face, if it has one.
                   two doors that lead to each other find each other. ancho,
                   how wide it is, 32.
                   plaza (square), a point on the path: a square there, as
-                  wide as radio (the path's ancho by default), from which
+                  wide as radio (the path's ancho by default), the camera
+                  in it level, from the side, as on the streets (vista
+                  lateral), or up, looking down on it (alta), from which
                   other streets leave, in the same map: atras, the .tmx of
                   the one behind (away from the camera), delante, the one in
                   front. Each is a side level as this one, built turned a
@@ -90,7 +92,7 @@ from tiled_world import Problem, es, prop
 
 BASE = 64           # the bottom row stands on this
 MARGIN = 32         # world before the first column
-SYNONYMS = {"back": "fondo", "behind": "atras", "middle": "centro", "ahead": "delante", "front": "frente",
+SYNONYMS = {"view": "vista", "high": "alta", "side": "lateral", "back": "fondo", "behind": "atras", "middle": "centro", "ahead": "delante", "front": "frente",
             "cell": "celda", "hour": "hora", "fill": "relleno", "depth": "profundidad", "light": "luz",
             "radius": "radio", "colour": "color", "group": "grupo", "top": "arriba", "window": "ventana",
             "arch": "arco", "beam": "viga", "column": "columna", "model": "modelo", "scale": "escala",
@@ -224,13 +226,18 @@ class Level:
                             f += ".tmx"
                         exits[side] = Level(os.path.join(here, f))
                 radius = int(sprop(o.properties, "radio", 0) or 0) or self.width
-                self.plazas.append([px, radius, str(sprop(o.properties, "corte", "") or ""), exits])
+                # the camera in it: level, from the side, as on the streets
+                # (lateral), or up, looking down on it (alta)
+                view = sp(str(sprop(o.properties, "vista", "lateral") or "lateral"))
+                if view not in ("lateral", "alta"):
+                    raise Problem("%s: plaza %d: vista is lateral or alta" % (path, o.id))
+                self.plazas.append([px, radius, str(sprop(o.properties, "corte", "") or ""), exits, view == "lateral"])
         self.plazas.sort(key=lambda p: p[0])
 
     def reach(self):
         """How far its branches go from its path, at most."""
         far = 0
-        for px, radius, cut, exits in self.plazas:
+        for px, radius, cut, exits, level in self.plazas:
             for b in exits.values():
                 far = max(far, radius + b.length + b.reach())
         return far
@@ -590,9 +597,9 @@ def build(path, root, name=None, out=print):
         got = build_level(lv, ctx, frame, Yl)
         pts = [got["from"]] if start_node < 0 else [nodes[start_node - 1][:2]]
         prev = start_node
-        for px, radius, cut, exits in lv.plazas:
+        for px, radius, cut, exits, level in lv.plazas:
             cx, cy = frame.pt(px, Yl)
-            nodes.append((cx, cy, radius, cut))
+            nodes.append((cx, cy, radius, cut, level))
             nid = len(nodes)
             edges.append((prev, nid, pts + [(cx, cy)], lv.width))
             pts, prev = [(cx, cy)], nid
@@ -628,8 +635,8 @@ def build(path, root, name=None, out=print):
         # is; and the view cut always, above the ground: the streets that
         # leave a square stand between the camera and the others
         graph = ["movepathclear", "movecamleft 1"]
-        for i, (x, y, r, cut) in enumerate(nodes):
-            graph.append("movenode %d %.1f %.1f %d %s" % (i + 1, x, y, r, '"%s"' % (cut or "always")))
+        for i, (x, y, r, cut, level) in enumerate(nodes):
+            graph.append("movenode %d %.1f %.1f %d %s %d" % (i + 1, x, y, r, '"%s"' % (cut or "always"), level))
         for a, b, pts, w in edges:
             graph.append('moveedge %d %d "%s" %d "always"' % (a, b, " ".join("%.1f %.1f" % p for p in pts), w))
         art += "// the streets, and the squares where they meet (mapscripts/pathlevel.lua)\n"

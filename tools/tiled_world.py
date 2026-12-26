@@ -33,7 +33,9 @@ example and the tileset, and tools/README.md):
                   of config/materials.cfg (hierba, tierra, arena, roca,
                   nieve, adoquin ...). The ground blends 4 materials at most
   plazas          ellipses: places where paths meet, as big as drawn, or
-  (squares)       radio (radius) units; corte (cut): auto, nunca, siempre
+  (squares)       radio (radius) units; corte (cut): auto, nunca, siempre;
+                  vista (view): alta, the camera up looking down (by
+                  default), or lateral, level from the side
   caminos         polylines, smoothed into curves; an end on a square joins
   (paths)         it. ancho (width), corte (cut), monedas (coins): true
   objetos         points and shapes by their class: inicio (start, a point),
@@ -236,8 +238,13 @@ def build(path, root, name=None, out=print):
         r = float(prop(o.properties, "radio", 0)) or (o.width + o.height) / 4.0 * scale
         r = max(8.0, r)
         cut = CUTS.get(es(prop(o.properties, "corte", "")), "")
-        squares.append((x, y, r, cut, o.name or str(len(squares) + 1)))
-    for x, y, r, cut, label in squares:
+        # the camera in it: up, looking down on it (alta), or level, from
+        # the side, as on the paths (lateral)
+        view = es(str(prop(o.properties, "vista", "alta") or "alta"))
+        if view not in ("alta", "lateral"):
+            raise Problem("plaza %s: vista is alta or lateral" % (o.name or o.id))
+        squares.append((x, y, r, cut, o.name or str(len(squares) + 1), view == "lateral"))
+    for x, y, r, cut, label, _ in squares:
         z = sum(height(x + dx * r * 0.6, y + dy * r * 0.6) for dx in (-1, 0, 1) for dy in (-1, 0, 1)) / 9.0
         terrain.flatten((x - r, y - r), (x + r, y + r), z, margin=32)
 
@@ -253,7 +260,7 @@ def build(path, root, name=None, out=print):
         for k in (0, -1):
             px, py = pts[k]
             best = None
-            for si, (x, y, r, cut, label) in enumerate(squares):
+            for si, (x, y, r, cut, label, _) in enumerate(squares):
                 d = math.hypot(px - x, py - y)
                 if d <= r + 24 and (best is None or d < best[0]):
                     best = (d, si)
@@ -291,7 +298,7 @@ def build(path, root, name=None, out=print):
 
     # --- grounds ---------------------------------------------------------------
     def insquare(x, y, extra=0):
-        return any(math.hypot(x - sx, y - sy) <= r + extra for sx, sy, r, _, _ in squares)
+        return any(math.hypot(x - sx, y - sy) <= r + extra for sx, sy, r, _, _, _ in squares)
 
     role_when = {
         "orilla": lambda x, y, z, slope: z < water + 6,
@@ -407,8 +414,8 @@ def build(path, root, name=None, out=print):
         art = f.read().replace("mapmodelreset\n", "mapmodelreset\n" + lm.mapmodel_cfg(models)
                                + props.mapmodel_cfg(first=len(models)), 1)
     graph = ["movepathclear"]
-    for i, (x, y, r, cut, label) in enumerate(squares):
-        graph.append("movenode %d %.1f %.1f %d %s" % (i + 1, x, y, r, cut or '""'))
+    for i, (x, y, r, cut, label, level) in enumerate(squares):
+        graph.append("movenode %d %.1f %.1f %d %s %d" % (i + 1, x, y, r, cut or '""', level))
     for a, b, curve, w, cut, wantcoins in edges:
         graph.append('moveedge %d %d "%s" %d %s' % (a + 1 if a >= 0 else -1, b + 1 if b >= 0 else -1,
                                                      " ".join("%.1f %.1f" % p for p in curve), w, cut or '""'))

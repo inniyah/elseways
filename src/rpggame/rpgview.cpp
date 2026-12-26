@@ -143,6 +143,7 @@ namespace view
 		vec2 o;
 		float radius;
 		int cut; // as a path's
+		bool level; // the camera stays as on the paths, rather than rising to look down
 	};
 
 	static vector<pathedge> edges;
@@ -225,9 +226,12 @@ namespace view
 		return -1;
 	}
 
-	// movenode id x y radius [cut]: a place where paths meet, round, free to
-	// walk across. cut: "never", "always", or as camcut says (left out)
-	ICOMMAND(movenode, "ifffs", (int *id, float *x, float *y, float *radius, const char *cut),
+	// movenode id x y radius [cut] [level]: a place where paths meet, round,
+	// free to walk across. cut: "never", "always", or as camcut says (left
+	// out). In it the camera rises to look down and show the ways out
+	// (movenodepitch, movenodedist), or, with level 1, stays as on the paths,
+	// level, from the side, as in a square of a street
+	ICOMMAND(movenode, "ifffsi", (int *id, float *x, float *y, float *radius, const char *cut, int *level),
 	{
 		int i = findnode(*id);
 		pathnode &n = i >= 0 ? nodes[i] : nodes.add();
@@ -235,6 +239,7 @@ namespace view
 		n.o = vec2(*x, *y);
 		n.radius = max(*radius, 8.0f);
 		n.cut = parsecut(cut);
+		n.level = *level != 0;
 		resetstate();
 	});
 
@@ -468,7 +473,7 @@ namespace view
 				pathcamyaw += diff * (1 - expf(-float(curtime) / (camsmooth * 3)));
 			}
 			yawnow = pathcamyaw;
-			float wantblend = nodes.inrange(curnode) ? 1 : 0;
+			float wantblend = nodes.inrange(curnode) && !nodes[curnode].level ? 1 : 0;
 			nodeblend += (wantblend - nodeblend) * (camsmooth > 0 ? 1 - expf(-float(curtime) / (camsmooth * 4)) : 1);
 		}
 		if(!camset || camsmooth <= 0 || camfocus.dist(target) > max(camdist * 4, 256.0f))

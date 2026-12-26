@@ -37,6 +37,11 @@
                     "name": "delante",
                     "type": "file",
                     "value": ""
+                },
+                {
+                    "name": "vista",
+                    "type": "string",
+                    "value": ""
                 }
             ]
         },
