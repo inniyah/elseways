@@ -83,6 +83,13 @@ one of arriba (on top) on its top face, if it has one.
                   joined as squares and paths (mapgraph), and the view is
                   cut always above the ground, as the streets stand between
                   the camera and each other
+                  edificio (building), a point: a building of
+                  tools/tiled_building.py, plano (plan) its .tmx, built
+                  behind the path, its door puerta (which of its doors to
+                  the outside on floor 0; 0, the one nearest the middle of
+                  its bottom edge) on the back of the path at the point;
+                  up into the door the player walks in it freely, by
+                  storeys, and out of it, back on the path
 """
 
 import math
@@ -240,11 +247,28 @@ class Level:
         # its squares, and the levels that leave them: [x, radius, cut,
         # {"atras": Level, "delante": Level}]
         self.plazas = []
+        # its buildings, behind the path, walked into through their doors:
+        # [x, Building, which door]
+        self.buildings = []
         here = os.path.dirname(os.path.abspath(path))
         for l in src.layers:
             if not isinstance(l, tiled.ObjectLayer):
                 continue
             for o in l.objects:
+                if sp(o.kind or o.name) == "edificio":
+                    import tiled_building
+                    f = str(sprop(o.properties, "plano", "") or "")
+                    if not f:
+                        raise Problem("%s: edificio %d needs its plano: the building's .tmx" % (path, o.id))
+                    if not f.endswith(".tmx"):
+                        f += ".tmx"
+                    b = tiled_building.Building(os.path.join(here, f))
+                    which = int(sprop(o.properties, "puerta", 0) or 0)
+                    if which >= len(b.outer_doors()):
+                        raise Problem("%s: edificio %d: %s has %d doors to the outside on floor 0 (puerta tiles in its "
+                                      "outer wall), not a door %d" % (path, o.id, f, len(b.outer_doors()), which))
+                    self.buildings.append([MARGIN + o.points()[0][0] * self.unit, b, which])
+                    continue
                 if sp(o.kind or o.name) != "plaza":
                     continue
                 px = MARGIN + o.points()[0][0] * self.unit
@@ -265,6 +289,15 @@ class Level:
                     raise Problem("%s: plaza %d: vista is lateral or alta" % (path, o.id))
                 self.plazas.append([px, radius, str(sprop(o.properties, "corte", "") or ""), exits, view == "lateral"])
         self.plazas.sort(key=lambda p: p[0])
+
+    def depth(self):
+        """How far its buildings go back from the back of its path, at most."""
+        far = 0
+        for x, b, which in self.buildings:
+            (i0, j0, i1, j1), (di, dj) = b.outer_doors()[which]
+            e = b.extent()
+            far = max(far, ((e[3] - e[1]) if dj else (e[2] - e[0])) * b.cell)
+        return far
 
     def reach(self):
         """How far its branches go from its path, at most."""
@@ -451,6 +484,14 @@ def build_level(lv, ctx, frame, Y):
 
     glows, doors = ctx["glows"], ctx["doors"]
 
+    def column_ground(x):
+        """The ground at x: the top of centro's tiles up from the bottom row."""
+        col = min(max(int((x - MARGIN) // cell), 0), W - 1)
+        j = H - 1
+        while j >= 0 and centro.tile(col, j) is not None:
+            j -= 1
+        return zof(j + 1) + cell if j < H - 1 else BASE
+
     def ground_under(x, z):
         """The top of the ground (centro's tiles) under (x, z), or BASE."""
         col = int((x - MARGIN) // cell)
@@ -466,7 +507,7 @@ def build_level(lv, ctx, frame, Y):
             continue
         for o in l.objects:
             kind = sp(o.kind or o.name)
-            if kind == "plaza":
+            if kind in ("plaza", "edificio"):
                 continue                           # read with the level (Level)
             if kind == "arco":
                 # the rectangle of stone, with an opening of a round top
@@ -662,7 +703,57 @@ def build_level(lv, ctx, frame, Y):
             ctx["floors"].append((fx, fy, z))
     sx, sy = frame.pt(start[0], start[1])
     return {"start": (sx, sy, start[2]), "from": frame.pt(MARGIN + cell // 2, Y),
-            "to": frame.pt(xof(W) - cell // 2, Y)}
+            "to": frame.pt(xof(W) - cell // 2, Y), "ground": column_ground}
+
+
+def build_building(lv, ctx, frame, Y, x, b, which, base):
+    """A building of tools/tiled_building.py behind lv's path (in its frame,
+    the path along x at y = Y), its door which (of b.outer_doors()) at x on
+    the back of the path, facing it, its floor 0 at base; and the place it
+    is, off the path (movezone): returns that place's box in the world."""
+    import tiled_building
+    cell, H = b.cell, b.src.height
+    (i0, j0, i1, j1), (di, dj) = b.outer_doors()[which]
+    ei0, ej0, ei1, ej1 = b.extent()
+    # in the building's own frame, as tiled_building builds it from (0, 0):
+    # tile (i, j) from x = i * cell, y = (H - 1 - j) * cell; the middle of
+    # the door's outer face, and which way it faces out
+    if dj:
+        fx = (i0 + i1) / 2.0 * cell
+        fy = (H - (j1 - 1) - 1) * cell if dj > 0 else (H - j0) * cell
+    else:
+        fy = (H - (j0 + j1) / 2.0) * cell
+        fx = i1 * cell if di > 0 else i0 * cell
+    ux, uy = di, -dj
+    # turned so that it faces the path (+y in the level's frame)
+    a = math.radians(90 - math.degrees(math.atan2(uy, ux)))
+    dx, dy = int(round(math.cos(a))), int(round(math.sin(a)))
+    BACK = Y - lv.width // 2
+    # on the grid of its tiles, the door's middle as near x as that lets it
+    ox = int(round((x - (fx * dx - fy * dy)) / float(cell))) * cell
+    bf = Frame(ox, BACK - (fx * dy + fy * dx), dx, dy)
+    inner = FrameMap(FrameMap(ctx["map"], frame), bf)
+    props = FrameProps(FrameProps(ctx["props"], frame), bf)
+    world = lambda px, py: frame.pt(*bf.pt(px, py))
+    # its ground: up to its floor 0, and nothing of the level's over it
+    x0, x1 = ei0 * cell, ei1 * cell
+    y0, y1 = (H - ej1) * cell, (H - ej0) * cell
+    material = ctx["material"]
+    fill = material(sprop(b.src.properties, "relleno", "roca") or "roca", "relleno")
+    top = material(sprop(b.src.properties, "terreno", "hierba") or "hierba", "terreno")
+    inner.fill((x0, y0, 0), (x1, y1, base), tex=(fill, top))
+    inner.carve((x0, y0, base), (x1, y1, b.tops[-1] + 64))
+    got = tiled_building.build_into(b, inner, props, material, 0, 0, name=ctx["name"], world=world, out=ctx["out"])
+    ctx["floors"] += got["floors"]
+    ctx["fog"] += got["fogs"]
+    ctx["glows"].update(got["glows"])
+    ctx["doors"] += got["doors"]
+    ctx["count"] += got["count"]
+    ctx["coins"] += got["coins"]
+    ctx["lights"] += got["lights"]
+    ctx["built"] += got["built"]
+    (ax, ay), (bx, by) = world(x0, y0), world(x1, y1)
+    return ((min(ax, bx), min(ay, by), base - 16), (max(ax, bx), max(ay, by), b.tops[-1] + 64), got["storey"])
 
 
 def build(path, root, name=None, out=print):
@@ -670,6 +761,7 @@ def build(path, root, name=None, out=print):
     name = name or main.name
     cell, width = main.cell, main.width
     reach = main.reach()
+    back = main.depth()
 
     # the world: the smallest that holds the levels, the main one along x
     # at y = Y, those that leave its squares across it, with room for the
@@ -679,6 +771,10 @@ def build(path, root, name=None, out=print):
             (reach and size < 2 * (reach + 640)):
         size *= 2
     Y = 384 if size == 1024 and not reach else size // 2
+    # room behind for its buildings
+    while back and Y < width // 2 + back + 64:
+        size *= 2
+        Y = size // 2
 
     with open(os.path.join(HERE, "..", "games", "platformer", "maps", "side-art.cfg")) as f:
         art = f.read()
@@ -712,12 +808,17 @@ def build(path, root, name=None, out=print):
            "glows": set(), "doors": [], "floors": [], "fog": [], "suelos": [], "count": 0, "coins": 0, "lights": 0, "built": 0}
 
     # the levels, and the squares and paths between them
-    nodes, edges = [], []
+    nodes, edges, zones = [], [], []
 
     def place(lv, frame, Yl, start_node):
         """Build lv in frame; its path from start_node (-1: its own start),
         through its squares, to its end."""
         got = build_level(lv, ctx, frame, Yl)
+        for bx, b, which in lv.buildings:
+            import tiled_building
+            base = got["ground"](bx)
+            b = tiled_building.Building(b.path, base=base)
+            zones.append(build_building(lv, ctx, frame, Yl, bx, b, which, base))
         pts = [got["from"]] if start_node < 0 else [nodes[start_node - 1][:2]]
         prev = start_node
         for px, radius, cut, exits, level in lv.plazas:
@@ -753,16 +854,22 @@ def build(path, root, name=None, out=print):
         art += "\n// lit windows and lamps: their glow, at night (mapscripts/pathlevel.lua)\nmapglows = \"%s\"\n" \
             % " ".join(sorted(ctx["glows"]))
     art += "\n// made by tools/tiled_side.py from %s\n" % os.path.basename(path)
-    if nodes:
+    zonecmds = ["movezone %d %d %d %d %d %d %d -60 190" % (lo[0], lo[1], lo[2], hi[0], hi[1], hi[2], storey)
+                for lo, hi, storey in zones]
+    if nodes or zones:
         # the camera on the left of each street, as it goes, where its front
         # is; and the view cut always, above the ground: the streets that
         # leave a square stand between the camera and the others
-        graph = ["movepathclear", "movecamleft 1"]
+        graph = ["movepathclear", "movecamleft %d" % (1 if nodes else 0)]
         for i, (x, y, r, cut, level) in enumerate(nodes):
             graph.append("movenode %d %.1f %.1f %d %s %d" % (i + 1, x, y, r, '"%s"' % (cut or "always"), level))
         for a, b, pts, w in edges:
-            graph.append('moveedge %d %d "%s" %d "always"' % (a, b, " ".join("%.1f %.1f" % p for p in pts), w))
-        art += "// the streets, and the squares where they meet (mapscripts/pathlevel.lua)\n"
+            graph.append('moveedge %d %d "%s" %d "%s"' % (a, b, " ".join("%.1f %.1f" % p for p in pts), w,
+                                                          "always" if nodes else ""))
+        # the buildings, off the paths: walked freely, by storeys
+        graph += zonecmds
+        art += "// the streets, and the squares where they meet; the buildings off\n"
+        art += "// them (mapscripts/pathlevel.lua)\n"
         art += "mapgraph = [\n\t" + "\n\t".join(graph) + "\n]\n"
     else:
         art += "// the path to move along (mapscripts/pathlevel.lua)\n"

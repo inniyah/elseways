@@ -208,8 +208,45 @@ namespace view
 	static vector<vec> floorpts;
 	static hashtable<int, vector<int> > floorgrid; // floorpts by squares of 64
 
+	// Places off the paths, in a map that has paths: a building, walked
+	// freely with the chase camera, by storeys if storey is over 0 (as
+	// camstorey), as it looks down (freecampitch) and from how far
+	// (freecamdist). A path goes into it, through its door: along the path
+	// into the box, the player is in it, free; out of the box, back on the
+	// path. While in it, the map's camstorey, freecampitch and freecamdist
+	// are its own, and the map's again out of it.
+	struct movezone
+	{
+		vec lo, hi;
+		float storey, pitch, dist;
+
+		bool inside(const vec &p, float margin) const
+		{
+			return p.x >= lo.x + margin && p.x <= hi.x - margin && p.y >= lo.y + margin && p.y <= hi.y - margin &&
+			       p.z >= lo.z && p.z <= hi.z;
+		}
+	};
+	static vector<movezone> zones;
+	static int curzone = -1;
+	static float mapstorey = 0, mappitch = -25, mapdist = 220; // the map's, while in a zone
+
+	static void leavezone()
+	{
+		if(curzone < 0) return;
+		curzone = -1;
+		camstorey = mapstorey;
+		freecampitch = mappitch;
+		freecamdist = mapdist;
+		curedge = curnode = -1; // onto the path the player is at, then
+		storeyz = -1e6f;
+		storeyopen = 1;
+		storeyseen = 0;
+	}
+
 	static void clearpaths()
 	{
+		leavezone();
+		zones.setsize(0);
 		edges.setsize(0);
 		nodes.setsize(0);
 		resetstate();
@@ -297,6 +334,22 @@ namespace view
 		resetstate();
 	});
 
+	// movezone x1 y1 z1 x2 y2 z2 [storey] [pitch] [dist]: a place off the
+	// paths (see movezone above): storey as camstorey (0, or left out: not
+	// by storeys), pitch as freecampitch (-25), dist as freecamdist (220)
+	ICOMMAND(movezone, "fffffffff", (float *x1, float *y1, float *z1, float *x2, float *y2, float *z2, float *storey, float *pitch, float *dist),
+	{
+		movezone &z = zones.add();
+		z.lo = vec(min(*x1, *x2), min(*y1, *y2), min(*z1, *z2));
+		z.hi = vec(max(*x1, *x2), max(*y1, *y2), max(*z1, *z2));
+		z.storey = max(*storey, 0.0f);
+		z.pitch = *pitch ? *pitch : -25;
+		z.dist = *dist > 0 ? *dist : 220;
+	});
+
+	// movezonecur: which zone the player is in, counting from 0, -1 none
+	ICOMMAND(movezonecur, "", (), intret(curzone));
+
 	// movepathlength: how long the path the player is on is (0 in a node)
 	ICOMMAND(movepathlength, "", (), floatret(edges.inrange(curedge) ? edges[curedge].length() : 0));
 
@@ -312,7 +365,33 @@ namespace view
 
 	static bool onpath()
 	{
-		return edges.length() > 0;
+		return edges.length() > 0 && curzone < 0;
+	}
+
+	// into a zone, or out of it: by the player's feet, a little way in or out
+	// (so that going along its edge doesn't flicker)
+	static void updatezone(rpgent *d)
+	{
+		if(zones.empty()) return;
+		vec feet = vec(d->o).sub(vec(0, 0, d->eyeheight));
+		if(zones.inrange(curzone))
+		{
+			if(zones[curzone].inside(feet, -2)) return;
+			leavezone();
+		}
+		loopv(zones) if(zones[i].inside(feet, 2))
+		{
+			curzone = i;
+			mapstorey = camstorey;
+			mappitch = freecampitch;
+			mapdist = freecamdist;
+			camstorey = zones[i].storey;
+			freecampitch = zones[i].pitch;
+			freecamdist = zones[i].dist;
+			curedge = curnode = -1;
+			storeyz = -1e6f;
+			return;
+		}
 	}
 
 	// the yaw of a camera looking across edge e at a point, from side k
@@ -1156,6 +1235,10 @@ namespace view
 			float dist, at = edges[i].project(p, -1, dist);
 			if(dist <= edges[i].half()) { enteredge(i, at); return; }
 		}
+		// out of it into a place off the paths: through its door, as walls
+		// keep the player out of it elsewhere (into it, a little further on)
+		vec feet = vec(d->o).sub(vec(0, 0, d->eyeheight));
+		loopv(zones) if(zones[i].inside(feet, 0)) return;
 		pushback(d, push);
 	}
 
@@ -1163,6 +1246,7 @@ namespace view
 	void postmove(rpgent *d)
 	{
 		if(d != game::player1 || !active()) return;
+		if(moveprofile == 3) updatezone(d);
 		if(effectivemove() == 3) { keeponpath(d); return; }
 		if(effectivemove() != 2) return;
 

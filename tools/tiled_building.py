@@ -117,7 +117,7 @@ def numbered(name):
 class Building:
     """A building's Tiled map, read: its floors, from the bottom."""
 
-    def __init__(self, path):
+    def __init__(self, path, base=BASE):
         self.path = path
         self.src = src = tiled.load(path)
         props = src.properties
@@ -154,7 +154,7 @@ class Building:
             raise Problem("%s: no layers planta_0, suelo_0 ..." % path)
         self.count = max(list(self.storeys) + [k - 1 for k in self.floors]) + 1
         # where each floor is: tops[k], up to the roof's, tops[count]
-        self.tops, z = [], BASE
+        self.tops, z = [], base
         for k in range(self.count + 1):
             self.tops.append(z)
             l = self.storeys.get(k)
@@ -163,10 +163,67 @@ class Building:
                 raise Problem("%s: planta_%d: altura is a multiple of %d, more than grosor" % (path, k, STEP))
             z += h
 
+    def piece(self, t):
+        if t is None:
+            return None
+        p = sprop(t.properties, "pieza") or (t.kind if sp(t.kind or "") in PIECES else None)
+        return sp(p) if p else None
+
+    def used(self, i, j):
+        """Something stands or lies at (i, j), on some floor."""
+        return any(l.tile(i, j) is not None for l in list(self.storeys.values()) + list(self.floors.values()))
+
+    def extent(self):
+        """The tiles it takes up: (i0, j0, i1, j1), i1 and j1 past the last."""
+        cells = [(i, j) for j in range(self.src.height) for i in range(self.src.width) if self.used(i, j)]
+        if not cells:
+            raise Problem("%s: an empty building" % self.path)
+        return (min(c[0] for c in cells), min(c[1] for c in cells),
+                max(c[0] for c in cells) + 1, max(c[1] for c in cells) + 1)
+
+    def outer_doors(self):
+        """Its doors to the outside on floor 0: for each, the run of door
+        tiles through the outermost wall, as (i0, j0, i1, j1) in tiles and
+        the way out (di, dj) in Tiled (j down), its middle first in the list
+        the nearest to the middle of the bottom of the map."""
+        l = self.storeys.get(0)
+        if l is None:
+            return []
+        i0, j0, i1, j1 = self.extent()
+        found = []
+        sides = (((0, 1), [(i, j1 - 1) for i in range(i0, i1)]), ((0, -1), [(i, j0) for i in range(i0, i1)]),
+                 ((1, 0), [(i1 - 1, j) for j in range(j0, j1)]), ((-1, 0), [(i0, j) for j in range(j0, j1)]))
+        for (di, dj), cells in sides:
+            run = []
+            for c in cells + [None]:
+                if c is not None and self.piece(l.tile(*c)) == "puerta":
+                    run.append(c)
+                    continue
+                if run:
+                    found.append(((min(r[0] for r in run), min(r[1] for r in run),
+                                   max(r[0] for r in run) + 1, max(r[1] for r in run) + 1), (di, dj)))
+                    run = []
+        mid = ((i0 + i1) / 2.0, j1)
+        found.sort(key=lambda f: math.hypot((f[0][0] + f[0][2]) / 2.0 - mid[0], (f[0][1] + f[0][3]) / 2.0 - mid[1]))
+        return found
+
+
+def palette(art):
+    pal = materials.Palette(art)
+    known = set(materials.names())
+
+    def material(n, where):
+        n = es(n)
+        if n not in known:
+            raise Problem("%s: no material '%s' (config/materials.cfg has %s)"
+                          % (where, n, ", ".join(sorted(known))))
+        return pal(n)
+    return pal, material
+
 
 def build(path, root, name=None, out=print):
     b = Building(path)
-    src, cell, unit = b.src, b.cell, b.unit
+    src, cell = b.src, b.cell
     name = name or b.name
     W, H = src.width, src.height
     size = 1024
@@ -177,18 +234,63 @@ def build(path, root, name=None, out=print):
 
     with open(os.path.join(HERE, "..", "games", "platformer", "maps", "side-art.cfg")) as f:
         art = f.read()
-    pal = materials.Palette(art)
-    known = set(materials.names())
-
-    def material(n, where):
-        n = es(n)
-        if n not in known:
-            raise Problem("%s: no material '%s' (config/materials.cfg has %s)"
-                          % (where, n, ", ".join(sorted(known))))
-        return pal(n)
+    pal, material = palette(art)
 
     m = lm.Map.new(size)
     props = lm.Props()
+    material(es(sprop(src.properties, "muro", "piedra") or "piedra"), "muro")
+    # the ground round it, and under it
+    m.fill((0, 0, 0), (size, size, BASE),
+           tex=(material(sprop(src.properties, "relleno", "roca") or "roca", "relleno"),
+                material(sprop(src.properties, "terreno", "hierba") or "hierba", "terreno")))
+    got = build_into(b, m, props, material, ox, oy, name=name, out=out)
+    start = got["start"] or (size / 2.0, oy - 64, BASE)
+    m.add_entity("playerstart", (start[0], start[1], start[2] + 4), [0])
+    m.add_props(props)
+    m.optimize()
+    m.vars.update({"atmo": 1, "skylight": 0x505868, "sunlight": 0xE0D0A0,
+                   "sunlightpitch": 40.0, "sunlightyaw": 300.0})
+
+    mapdir = os.path.join(root, "games", "platformer", "maps")
+    os.makedirs(mapdir, exist_ok=True)
+    m.save(os.path.join(mapdir, name + ".ogz.new"))
+    art = art.replace("mapmodelreset\n", "mapmodelreset\n" + props.mapmodel_cfg(), 1)
+    art += pal.cfg()
+    if got["glows"]:
+        art += "\n// lit windows and lamps: their glow, at night (mapscripts/pathlevel.lua)\nmapglows = \"%s\"\n" \
+            % " ".join(sorted(got["glows"]))
+    art += "\n// made by tools/tiled_building.py from %s\n" % os.path.basename(path)
+    art += "// no paths: the player walks freely, seen from above by storeys, cut\n"
+    art += "// at mapstorey over the floor the player is on (mapscripts/pathlevel.lua)\n"
+    art += 'mapgraph = ""\nmappath = ""\nmappathwidth = 64\n'
+    art += 'mapview = "planta"\nmapstorey = %d\n' % got["storey"]
+    art += lm.floor_cfg(got["floors"])
+    from tiled_side import low_fog
+    art += lm.fog_cfg(got["fogs"], low_fog(src.properties, BASE))
+    if b.hour not in (None, ""):
+        art += "maphour = %s\n" % float(b.hour)
+    art += "// doors to other levels: x1 y1 x2 y2 level arrival (mapscripts/pathlevel.lua)\n"
+    art += 'mapdoors = "%s"\n' % "; ".join(got["doors"])
+    with open(os.path.join(mapdir, name + "-art.cfg.new"), "w") as f:
+        f.write(art)
+    os.replace(os.path.join(mapdir, name + "-art.cfg.new"), os.path.join(mapdir, name + "-art.cfg"))
+    os.replace(os.path.join(mapdir, name + ".ogz.new"), os.path.join(mapdir, name + ".ogz"))
+    tw.register(root, name, out)
+    out("wrote %s: %d floors, %d tiles, %d pieces, %d lights, %d coins"
+        % (os.path.join(mapdir, name + ".ogz"), b.count, got["count"], got["built"], got["lights"], got["coins"]))
+    return name
+
+
+def build_into(b, m, props, material, ox=0, oy=0, name=None, world=None, out=print):
+    """Build b into the map m (or a FrameMap), its props into props (or a
+    FrameProps), its west edge at x = ox and its south edge at y = oy; what
+    it says (floors, doors, fog ...) comes back with its points in the world:
+    world(x, y), if given, turns them there from m's frame."""
+    src, cell, unit = b.src, b.cell, b.unit
+    name = name or b.name
+    W, H = src.width, src.height
+    path = b.path
+    world = world or (lambda x, y: (x, y))
     wall_default = es(sprop(src.properties, "muro", "piedra") or "piedra")
     material(wall_default, "muro")
 
@@ -251,11 +353,6 @@ def build(path, root, name=None, out=print):
             return False
         t = l.tile(i, j)
         return t is not None and piece_of(t) in (None, "ventana", "almena")
-
-    # the ground round it, and under it
-    m.fill((0, 0, 0), (size, size, BASE),
-           tex=(material(sprop(src.properties, "relleno", "roca") or "roca", "relleno"),
-                material(sprop(src.properties, "terreno", "hierba") or "hierba", "terreno")))
 
     # the floors: slabs of grosor under each floor's top; floor 0 is the
     # ground's top, and its vacio digs into it
@@ -509,7 +606,7 @@ def build(path, root, name=None, out=print):
                              sprop(o.properties, "altura"))
         elif kind == "niebla":
             h = float(sprop(o.properties, "alto", 32))
-            fogs.append(lm.fog_volume(x, y, b.tops[k] + h * 0.3, sprop(o.properties, "radio", 96), h,
+            fogs.append(lm.fog_volume(*world(x, y), b.tops[k] + h * 0.3, sprop(o.properties, "radio", 96), h,
                                       float(sprop(o.properties, "densidad", 2)),
                                       particle_colour(sprop(o.properties, "color"))))
         elif kind == "puerta":
@@ -524,8 +621,8 @@ def build(path, root, name=None, out=print):
             # in through it appears before it
             fx, fy, dx, dy = wall_next()
             ax, ay = -dy, dx
-            corners = [(fx + ax * half - dx * 6, fy + ay * half - dy * 6),
-                       (fx - ax * half + dx * 32, fy - ay * half + dy * 32)]
+            corners = [world(fx + ax * half - dx * 6, fy + ay * half - dy * 6),
+                       world(fx - ax * half + dx * 32, fy - ay * half + dy * 32)]
             xs, ys = [c[0] for c in corners], [c[1] for c in corners]
             doors.append("%d %d %d %d %s %d" % (min(xs), min(ys), max(xs), max(ys), dest, tag))
             yaw = int(round(math.degrees(math.atan2(dy, dx)))) - 90
@@ -534,7 +631,7 @@ def build(path, root, name=None, out=print):
             out("aviso: %s: object %d: no class '%s' (inicio, moneda, luz, antorcha, farol, farola, puerta, particulas, niebla)"
                 % (b.name, o.id, o.kind or o.name))
     if start is None:
-        # on the first floor tile of floor 0, or in front of the building
+        # on the first floor tile of floor 0
         for j in range(H - 1, -1, -1):
             for i in range(W):
                 if floored(0, i, j) and not walled(0, i, j):
@@ -542,9 +639,6 @@ def build(path, root, name=None, out=print):
                     break
             if start:
                 break
-        else:
-            start = (size / 2.0, oy - 64, BASE)
-    m.add_entity("playerstart", (start[0], start[1], start[2] + 4), [0])
 
     # something for shiny materials to reflect, on each floor, every so often
     for k in range(b.count):
@@ -554,24 +648,6 @@ def build(path, root, name=None, out=print):
                 if floored(k, i, j) and not walled(k, i, j):
                     m.add_entity("envmap", (X(i) + cell // 2, Y(j) + cell // 2, zc), [192])
 
-    m.add_props(props)
-    m.optimize()
-    m.vars.update({"atmo": 1, "skylight": 0x505868, "sunlight": 0xE0D0A0,
-                   "sunlightpitch": 40.0, "sunlightyaw": 300.0})
-
-    mapdir = os.path.join(root, "games", "platformer", "maps")
-    os.makedirs(mapdir, exist_ok=True)
-    m.save(os.path.join(mapdir, name + ".ogz.new"))
-    art = art.replace("mapmodelreset\n", "mapmodelreset\n" + props.mapmodel_cfg(), 1)
-    art += pal.cfg()
-    if glows:
-        art += "\n// lit windows and lamps: their glow, at night (mapscripts/pathlevel.lua)\nmapglows = \"%s\"\n" \
-            % " ".join(sorted(glows))
-    art += "\n// made by tools/tiled_building.py from %s\n" % os.path.basename(path)
-    art += "// no paths: the player walks freely, seen from above by storeys, cut\n"
-    art += "// at mapstorey over the floor the player is on (mapscripts/pathlevel.lua)\n"
-    art += 'mapgraph = ""\nmappath = ""\nmappathwidth = 64\n'
-    art += 'mapview = "planta"\nmapstorey = %d\n' % int(sprop(src.properties, "corte", max(24, b.height - 20)))
     # the floors, each at its storey's height, every other tile (the engine
     # looks 48 round the player)
     floors = []
@@ -580,22 +656,10 @@ def build(path, root, name=None, out=print):
             for i in range(0, W, 2):
                 if any(floored(k, i + di, j + dj) for di in (0, 1) for dj in (0, 1)):
                     floors.append((X(i) + cell, Y(j), b.tops[k]))
-    art += lm.floor_cfg(floors + stairfloors)
-    from tiled_side import low_fog
-    art += lm.fog_cfg(fogs, low_fog(src.properties, BASE))
-    if b.hour not in (None, ""):
-        art += "maphour = %s\n" % float(b.hour)
-    art += "// doors to other levels: x1 y1 x2 y2 level arrival (mapscripts/pathlevel.lua)\n"
-    art += 'mapdoors = "%s"\n' % "; ".join(doors)
-    with open(os.path.join(mapdir, name + "-art.cfg.new"), "w") as f:
-        f.write(art)
-    os.replace(os.path.join(mapdir, name + "-art.cfg.new"), os.path.join(mapdir, name + "-art.cfg"))
-    os.replace(os.path.join(mapdir, name + ".ogz.new"), os.path.join(mapdir, name + ".ogz"))
-    tw.register(root, name, out)
-    out("wrote %s: %d floors, %d tiles, %d pieces, %d lights, %d coins"
-        % (os.path.join(mapdir, name + ".ogz"), b.count, count, built, lights, coins))
-    return name
-
+    floors = [world(x, y) + (z,) for x, y, z in floors + stairfloors]
+    return {"start": (world(start[0], start[1]) + (start[2],)) if start else None, "floors": floors,
+            "fogs": fogs, "glows": glows, "doors": doors, "count": count, "built": built, "lights": lights,
+            "coins": coins, "storey": int(sprop(src.properties, "corte", max(24, b.height - 20)))}
 
 def main(argv):
     return tw.run(build, argv, __doc__)

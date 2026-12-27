@@ -432,6 +432,24 @@ let go it goes back slowly to its slope (`camstorey`; the wheel or the
 triggers bring it nearer). Doors (`puerta`) lead to other levels: a
 street seen from the side, a world map. `make_tileset.py` makes `plano.tsx`.
 
+## A building in a street, in the same map
+
+A side level can hold buildings of `tiled_building.py` behind its path: an
+object `edificio` (building), a point, with `plano` (plan), the building's
+`.tmx`, and `puerta`, which of its doors to the outside on floor 0 (door
+tiles in its outermost wall; 0, the one nearest the middle of its bottom
+edge). The building is built behind the path, turned so that that door
+opens onto the back of the path at the point, its floor 0 at the ground
+there; whatever the level had there is cleared. Going up into the door,
+the player leaves the path and walks freely in the building, with the
+chase camera, by storeys as in a building of its own; out through the
+door, back on the path, seen from the side again. The engine keeps the
+building's box as a place off the paths (`movezone` in `mapgraph`).
+`tools/tiled/conjunto.tmx` is the street of `calle.tmx` with the castle of
+`castillo.tmx` behind it, its gate halfway along:
+
+    python3 tools/tiled_side.py tools/tiled/conjunto.tmx .
+
 ## Floors, for the view cut
 
 Indoors, the view cut opens the front of what stands between the camera
