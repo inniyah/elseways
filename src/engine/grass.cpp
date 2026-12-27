@@ -45,8 +45,8 @@ static vector<grassvert> grassverts;
 static GLuint grassvbo = 0;
 static int grassvbosize = 0;
 
-VARP(maxgrass, 10, 60000, 200000);
-FVARP(grasssegment, 0, 6, 64);   // grass strips cut in pieces this long (0: whole)
+VAR(maxgrass, 10, 16000, 16384); // pieces at most: they are drawn as quads, of which gle::drawquads has 16384
+FVARP(grasssegment, 0, 12, 64);   // grass strips cut in pieces this long (0: whole)
 FVARP(grassjitter, 0, 0.7f, 2);  // each piece moved to or fro by up to this much of grassstep
 FVARP(grassvary, 0, 0.25f, 0.9f); // and as much higher or lower than grassheight
 
@@ -342,10 +342,19 @@ void rendergrass()
 
     gle::bindvbo(grassvbo);
 
-    gle::vertexpointer(sizeof(grassvert), vertexoffset(&grassvert::pos));
-    gle::colorpointer(sizeof(grassvert), vertexoffset(&grassvert::color));
-    gle::texcoord0pointer(sizeof(grassvert), vertexoffset(&grassvert::tc));
-    gle::tangentpointer(sizeof(grassvert), vertexoffset(&grassvert::bounds), GL_BYTE);
+    // gle::drawquads draws no further than its 16384th quad: further on,
+    // the vertices are pointed at from a later start (base, in quads), and
+    // what was past that limit (whole patches of grass) is drawn too
+    int base = -1;
+    #define GRASSPOINTERS(b) { \
+        size_t skip = size_t(b)*4*sizeof(grassvert); \
+        gle::vertexpointer(sizeof(grassvert), (const uchar *)vertexoffset(&grassvert::pos) + skip); \
+        gle::colorpointer(sizeof(grassvert), (const uchar *)vertexoffset(&grassvert::color) + skip); \
+        gle::texcoord0pointer(sizeof(grassvert), (const uchar *)vertexoffset(&grassvert::tc) + skip); \
+        gle::tangentpointer(sizeof(grassvert), (const uchar *)vertexoffset(&grassvert::bounds) + skip, GL_BYTE); \
+        base = b; \
+    }
+    GRASSPOINTERS(0);
     gle::enablevertex();
     gle::enablecolor();
     gle::enabletexcoord0();
@@ -379,10 +388,12 @@ void rendergrass()
             blend = g.tri->blend;
         }
 
-        gle::drawquads(g.offset, g.numquads);
+        if(g.offset - base + g.numquads > 0x10000/4) GRASSPOINTERS(g.offset);
+        gle::drawquads(g.offset - base, g.numquads);
         xtravertsva += 4*g.numquads;
     }
 
+    #undef GRASSPOINTERS
     gle::disablequads();
     gle::disablevertex();
     gle::disablecolor();
