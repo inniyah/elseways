@@ -45,8 +45,8 @@ static vector<grassvert> grassverts;
 static GLuint grassvbo = 0;
 static int grassvbosize = 0;
 
-VAR(maxgrass, 10, 16000, 16384); // pieces at most: they are drawn as quads, of which gle::drawquads has 16384
-FVARP(grasssegment, 0, 12, 64);   // grass strips cut in pieces this long (0: whole)
+VAR(maxgrass, 10, 200000, 1000000); // pieces at most (rendergrass draws past the 16384 quads of gle::drawquads)
+FVARP(grasssegment, 0, 10, 64);   // grass strips cut in pieces this long (0: whole)
 FVARP(grassjitter, 0, 0.7f, 2);  // each piece moved to or fro by up to this much of grassstep
 FVARP(grassvary, 0, 0.25f, 0.9f); // and as much higher or lower than grassheight
 
