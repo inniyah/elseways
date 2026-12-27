@@ -313,6 +313,7 @@ BIH::~BIH()
 }
 
 float raymodelmin = 0;
+bool raymodelground = false;
 
 bool mmintersect(const extentity &e, const vec &o, const vec &ray, float maxdist, int mode, float &dist)
 {
@@ -322,6 +323,7 @@ bool mmintersect(const extentity &e, const vec &o, const vec &ray, float maxdist
     if(!m->bih && !m->setBIH()) return false;
     float scale = e.attr[4] ? 100.0f/e.attr[4] : 1.0f;
     if(raymodelmin > 0 && sqrtf(m->bih->entradius) < raymodelmin*scale) return false;
+    if(raymodelground && !m->nocut) return false;
     vec mo = vec(o).sub(e.o).mul(scale), mray(ray);
     float v = mo.dot(mray), inside = m->bih->entradius - mo.squaredlen();
     if((inside < 0 && v > 0) || inside + v*v < 0) return false;

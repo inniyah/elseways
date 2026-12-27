@@ -769,8 +769,10 @@ namespace view
 			if(!toward.iszero()) toward.normalize();
 			float ahead = max(keep - vec2(d->o).sub(mid).dot(toward), 0.0f); // from the player to the strip's near edge
 			vec head = vec(d->o).sub(vec(0, 0, 2)), waist = vec(d->o).sub(vec(0, 0, d->eyeheight / 2));
-			// over hills and walls: small models in front (trees) aren't drawn
-			raymodelmin = 161;
+			// over hills and walls: no other models, trees however big (those
+			// in front aren't drawn, and the camera would rise over a tree
+			// by the path), only the ground's (mdlnocut)
+			raymodelground = true;
 			// whether the camera at a lift sees the point from, past the strip
 			auto sees = [&](vec from, const vec &cam) -> bool
 			{
@@ -797,7 +799,7 @@ namespace view
 				wantlift = lift;
 				if(sees(head, cam) || sees(waist, cam)) break;
 			}
-			raymodelmin = 0;
+			raymodelground = false;
 		}
 		// and what it wanted lately, a moment longer: over a hill's uneven
 		// top, the player hidden and seen by turns, it doesn't bob

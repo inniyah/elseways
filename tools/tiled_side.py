@@ -557,7 +557,9 @@ def build_level(lv, ctx, frame, Y):
                 # a model, which the view cut indoors leaves whole, rather
                 # than cut open in the middle, as it would cubes
                 x0, z0, x1, z1 = box(o)
-                y0, y1 = bands["fondo"][0], bands["frente"][1]
+                # (its end a little out of the front wall, not in its face:
+                # seen from afar the two fought, flickering)
+                y0, y1 = bands["fondo"][0], bands["frente"][1] + 3
                 mat = es(sprop(o.properties, "material", "madera_vieja") or "madera_vieja")
                 stuff(o, mat, "viga")                    # a known material
                 diffuse, normal = materials.textures(mat)
