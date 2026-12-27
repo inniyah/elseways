@@ -426,6 +426,10 @@ void startbb(bool mask)
     gle::vertexpointer(sizeof(vec), (const vec *)0);
     gle::enablevertex();
     SETSHADER(bbquery);
+    // the boxes of the occlusion queries mark nothing in the stencil (by
+    // storeys rendergbuffer marks the cut's sections there: a box's back
+    // faces would mark the floor behind them)
+    glStencilMask(0);
     if(mask)
     {
         glDepthMask(GL_FALSE);
@@ -433,8 +437,11 @@ void startbb(bool mask)
     }
 }
 
+GLuint bbstencilmask = ~0U; // the stencil's write mask, as it was before the boxes
+
 void endbb(bool mask)
 {
+    glStencilMask(bbstencilmask);
     gle::disablevertex();
     gle::clearvbo();
     gle::clearebo();

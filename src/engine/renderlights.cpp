@@ -5231,6 +5231,7 @@ void preparegbuffer(bool depthclear)
     resetmodelbatches();
 }
 
+extern GLuint bbstencilmask;
 VAR(cutsectiondepth, 0, 1, 1); // by storeys, the sections' depth on the cut (see rendergbuffer)
 
 void rendergbuffer(bool depthclear)
@@ -5262,6 +5263,7 @@ void rendergbuffer(bool depthclear)
     {
         glEnable(GL_STENCIL_TEST);
         glStencilMask(0x40);
+        bbstencilmask = 0x40;
         glStencilFuncSeparate_(GL_FRONT, GL_ALWAYS, 0, 0x40);
         glStencilFuncSeparate_(GL_BACK, GL_ALWAYS, 0x40, 0x40);
         glStencilOp(GL_KEEP, GL_KEEP, GL_REPLACE);
@@ -5283,6 +5285,7 @@ void rendergbuffer(bool depthclear)
         glStencilFunc(GL_ALWAYS, 0, ~0);
         glStencilOp(GL_KEEP, GL_KEEP, GL_KEEP);
         glStencilMask(~0);
+        bbstencilmask = ~0U;
         glDisable(GL_STENCIL_TEST);
         GLERROR;
     }
