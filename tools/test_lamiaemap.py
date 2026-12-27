@@ -403,16 +403,11 @@ def tiled_maps():
                      out=said.append)
     art = open(os.path.join(root, "games", "platformer", "maps", "calle-art.cfg")).read()
     assert "mat_ladrillo" in art and "maphour = 20.0" in art and 'mappath = "40 384 984 384"' in art, art[-400:]
-    assert said[-1].endswith("665 tiles, 16 coins, 12 lights, 19 windows, arches, beams and columns"), said
+    assert said[-1].endswith("674 tiles, 16 coins, 12 lights, 19 windows, arches, beams and columns"), said
     # its puddle, of the layer especial, in the hole in the street
     m = lm.Map.load(os.path.join(root, "games", "platformer", "maps", "calle.ogz"))
     assert m.cube_at(MARGIN_SIDE + 21 * 16 + 8, 384, 88)[4].material & lm.MATF_VOLUME == lm.MAT_WATER
     assert m.cube_at(MARGIN_SIDE + 18 * 16 + 8, 384, 104)[4].material & lm.MATF_VOLUME == 0
-    # its mud, and its quicksand two rows deep, on a floor under the bottom row
-    assert m.cube_at(MARGIN_SIDE + 39 * 16 + 8, 384, 84)[4].material == lm.kind("barro")
-    assert m.cube_at(MARGIN_SIDE + 39 * 16 + 8, 384, 92)[4].material & lm.MATF_VOLUME == 0  # half its cell: alto
-    assert m.cube_at(MARGIN_SIDE + 47 * 16 + 8, 384, 72)[4].material == lm.kind("arenas_movedizas")
-    assert m.cube_at(MARGIN_SIDE + 47 * 16 + 8, 384, 56)[4].is_solid
     assert lm.special_material("rio_este") == lm.kind("rio_este") and lm.special_material("muerte") == lm.MAT_DEATH
     assert 'mmodel "lamiae/ventana_arco"' in art and 'mmodel "deadkir/torch"' in art and 'mapdoors = "208 320 240 358 casa ' in art and "lamiae/farola" in art, art[:2000]
     # a square, with a street behind and one in front, in one map

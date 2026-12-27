@@ -128,7 +128,7 @@ def special(name):
             d.line((k, S, k + SIZE, 0), fill=(240, 240, 240, 200), width=1)
         return im
     colour = {"cristal": (170, 220, 240), "hielo": (200, 235, 250), "lago": (30, 90, 130),
-              "pantano": (70, 80, 30), "barro": (90, 62, 36), "arenas_movedizas": (150, 122, 74)}.get(name, (210, 80, 20) if lava else (40, 110, 150))
+              "pantano": (70, 80, 30)}.get(name, (210, 80, 20) if lava else (40, 110, 150))
     d.rectangle((0, 0, S, S), fill=colour + (200,), outline=(255, 255, 255, 120))
     if not lava and name not in ("cristal", "hielo"):
         for y in (9, 19):
@@ -146,26 +146,13 @@ def special(name):
 
 def specials(out):
     import lamiaemap as lm
-    import re
     names = lm.special_names()
-    # the tiles keep their ids, as the maps painted with them have them:
-    # those already in especiales.tsx where they were, new ones after
-    try:
-        with open(os.path.join(out, "especiales.tsx")) as f:
-            old = re.findall(r'<property name="especial" value="([^"]+)"', f.read())
-    except IOError:
-        old = []
-    names = [n for n in old if n in names] + [n for n in names if n not in old]
     sheet = Image.new("RGBA", (COLUMNS * SIZE, ((len(names) + COLUMNS - 1) // COLUMNS) * SIZE), (0, 0, 0, 0))
     xml = []
     for i, name in enumerate(names):
         sheet.paste(special(name), ((i % COLUMNS) * SIZE, (i // COLUMNS) * SIZE))
-        # how high it fills its cell, in a level from the side: shallow mud
-        # a puddle in it
-        alto = {"barro": "0.5"}.get(name)
-        extra = '   <property name="alto" type="float" value="%s"/>\n' % alto if alto else ""
-        xml.append(' <tile id="%d" type="%s">\n  <properties>\n   <property name="especial" value="%s"/>\n%s'
-                   '  </properties>\n </tile>' % (i, name, name, extra))
+        xml.append(' <tile id="%d" type="%s">\n  <properties>\n   <property name="especial" value="%s"/>\n'
+                   '  </properties>\n </tile>' % (i, name, name))
     sheet.save(os.path.join(out, "especiales.png"))
     with open(os.path.join(out, "especiales.tsx"), "w") as f:
         f.write('<?xml version="1.0" encoding="UTF-8"?>\n'

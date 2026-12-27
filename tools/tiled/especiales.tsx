@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<tileset version="1.10" tiledversion="1.10.2" name="especiales" tilewidth="32" tileheight="32" tilecount="18" columns="8">
- <image source="especiales.png" width="256" height="96"/>
+<tileset version="1.10" tiledversion="1.10.2" name="especiales" tilewidth="32" tileheight="32" tilecount="16" columns="8">
+ <image source="especiales.png" width="256" height="64"/>
  <tile id="0" type="agua">
   <properties>
    <property name="especial" value="agua"/>
@@ -79,17 +79,6 @@
  <tile id="15" type="rio_sur">
   <properties>
    <property name="especial" value="rio_sur"/>
-  </properties>
- </tile>
- <tile id="16" type="arenas_movedizas">
-  <properties>
-   <property name="especial" value="arenas_movedizas"/>
-  </properties>
- </tile>
- <tile id="17" type="barro">
-  <properties>
-   <property name="especial" value="barro"/>
-   <property name="alto" type="float" value="0.5"/>
   </properties>
  </tile>
 </tileset>
