@@ -52,7 +52,9 @@ one of arriba (on top) on its top face, if it has one.
                   lit at night, as its glass glows (tools/make_models.py).
                   Rectangles: arco (arch: of material, piedra, grosor
                   (thickness) 8, with an opening of a round top, at
-                  profundidad fondo; at centro, a gate to walk through), viga
+                  profundidad fondo; at centro, a gate across the path to
+                  walk through, twice grosor thick, in the middle of the
+                  rectangle and as high as it), viga
                   (beam: across, from behind the back wall to the front, of
                   material, madera_vieja), columna (column: of material,
                   piedra, with a base and a capital, at profundidad frente).
@@ -469,8 +471,29 @@ def build_level(lv, ctx, frame, Y):
             if kind == "arco":
                 # the rectangle of stone, with an opening of a round top
                 x0, z0, x1, z1 = box(o)
-                y0, y1 = bands[depth(o, "fondo")]
+                d = depth(o, "fondo")
+                y0, y1 = bands[d]
                 t = int(sprop(o.properties, "grosor", 8))
+                if d == "centro":
+                    # a gate across the path, walked through along it, seen
+                    # from the side: as thick as grosor, twice, in the
+                    # middle of the rectangle, as high as it; its opening
+                    # goes through it along the path, between pillars at the
+                    # back and the front of the path, under a round vault
+                    mid = (x0 + x1) // 2
+                    x0, x1 = mid - t, mid + t
+                    m.fill((x0, y0, z0), (x1, y1, z1), tex=stuff(o, "piedra", "arco"))
+                    oy0, oy1, top = y0 + t, y1 - t, z1 - t
+                    r = (oy1 - oy0) / 2.0
+                    cy, spring = (oy0 + oy1) / 2.0, top - r
+                    if oy1 > oy0 and spring > z0:
+                        m.carve((x0, oy0, z0), (x1, oy1, int(spring)))
+                        for y in range(oy0, oy1, 4):
+                            for z in range(int(spring), top, 4):
+                                if math.hypot(y + 2 - cy, z + 2 - spring) <= r:
+                                    m.carve((x0, y, z), (x1, y + 4, z + 4))
+                    built += 1
+                    continue
                 m.fill((x0, y0, z0), (x1, y1, z1), tex=stuff(o, "piedra", "arco"))
                 ox0, ox1, top = x0 + t, x1 - t, z1 - t
                 r = (ox1 - ox0) / 2.0
