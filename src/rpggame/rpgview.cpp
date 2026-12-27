@@ -528,10 +528,12 @@ namespace view
 	// and closed in front: a wall between the player and the camera, along
 	// the path to either side as well, so that a platform overhead and a
 	// column in front aren't a house's front wall. Looked for level at the
-	// player's chest, and up toward the camera as well: down in a pit or
-	// in water, the player's chest is below the bottom of the wall in front,
-	// which still hides the player from the camera above
-	static bool walledin(rpgent *d, const vec &side, const vec &ahead, float reach, const vec &cam)
+	// player's chest; and, down in a pit or in water (low), up toward the
+	// camera as well: the player's chest is below the bottom of the wall in
+	// front then, which still hides the player from the camera above. Only
+	// then: on the ground, a balcony or a platform overhead, between the
+	// player and the camera, isn't a wall
+	static bool walledin(rpgent *d, const vec &side, const vec &ahead, float reach, const vec &cam, bool low)
 	{
 		vec chest = vec(d->o).sub(vec(0, 0, d->eyeheight / 2)), back = vec(ahead).neg();
 		loopi(3)
@@ -539,6 +541,7 @@ namespace view
 			vec at = vec(chest).add(vec(side).mul((i - 1) * 24.0f));
 			if(i != 1 && between(chest, at)) continue; // in a wall beside: closed there
 			if(raycube(at, back, reach, 0) < reach) continue;
+			if(!low) return false;
 			// toward the camera, from the chest and from the eyes
 			bool closed = false;
 			loopj(2)
@@ -662,7 +665,8 @@ namespace view
 			vec ahead = vec(dir.x, dir.y, 0);
 			float keep = edges.inrange(curedge) ? edges[curedge].half() : nodes.inrange(curnode) ? nodes[curnode].radius : 0;
 			vec cam = vec(camfocus).sub(vec(dir).mul(dist));
-			indoors = !ahead.iszero() && walledin(d, side, ahead.normalize(), 2 * keep + camcutmargin + camcutwall, cam);
+			bool low = d->o.z - d->eyeheight < cutfloor(d) - 2;
+			indoors = !ahead.iszero() && walledin(d, side, ahead.normalize(), 2 * keep + camcutmargin + camcutwall, cam, low);
 		}
 
 		// on paths, where nothing is cut: up over a hill or a rock that hides

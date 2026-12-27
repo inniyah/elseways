@@ -5232,7 +5232,7 @@ void preparegbuffer(bool depthclear)
 }
 
 extern GLuint bbstencilmask;
-VAR(cutsectiondepth, 0, 1, 1); // by storeys, the sections' depth on the cut (see rendergbuffer)
+VAR(cutsectiondepth, 0, 1, 1); // the sections' depth on the cut (see rendergbuffer)
 
 void rendergbuffer(bool depthclear)
 {
@@ -5253,11 +5253,10 @@ void rendergbuffer(bool depthclear)
         renderexplicitsky();
         GLERROR;
     }
-    // By storeys, the inside of what the cut opened (its back faces) is
-    // marked in the stencil, to put its depth on the cut afterwards
-    // (cutsectiondepth); a front face drawn over it clears the mark
-    extern int viewcutsection;
-    bool cutdepth = cutsectiondepth && cutcaps && viewcutsection && ghasstencil && !gdepthformat && !msaasamples;
+    // The inside of what the cut opened (its back faces) is marked in the
+    // stencil, to put its depth on the cut afterwards (cutsectiondepth); a
+    // front face drawn over it clears the mark
+    bool cutdepth = cutsectiondepth && cutcaps && ghasstencil && !gdepthformat && !msaasamples;
     float cutprojz = projmatrix.c.z, cutprojw = projmatrix.d.z;
     if(cutdepth)
     {
