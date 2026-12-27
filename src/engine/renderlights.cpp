@@ -5231,6 +5231,8 @@ void preparegbuffer(bool depthclear)
     resetmodelbatches();
 }
 
+VAR(cutsectiondepth, 0, 1, 1); // by storeys, the sections' depth on the cut (see rendergbuffer)
+
 void rendergbuffer(bool depthclear)
 {
     timer *gcputimer = drawtex ? NULL : begintimer("g-buffer", false);
@@ -5250,8 +5252,40 @@ void rendergbuffer(bool depthclear)
         renderexplicitsky();
         GLERROR;
     }
+    // By storeys, the inside of what the cut opened (its back faces) is
+    // marked in the stencil, to put its depth on the cut afterwards
+    // (cutsectiondepth); a front face drawn over it clears the mark
+    extern int viewcutsection;
+    bool cutdepth = cutsectiondepth && cutcaps && viewcutsection && ghasstencil && !gdepthformat && !msaasamples;
+    float cutprojz = projmatrix.c.z, cutprojw = projmatrix.d.z;
+    if(cutdepth)
+    {
+        glEnable(GL_STENCIL_TEST);
+        glStencilMask(0x40);
+        glStencilFuncSeparate_(GL_FRONT, GL_ALWAYS, 0, 0x40);
+        glStencilFuncSeparate_(GL_BACK, GL_ALWAYS, 0x40, 0x40);
+        glStencilOp(GL_KEEP, GL_KEEP, GL_REPLACE);
+    }
     rendergeom();
     GLERROR;
+    if(cutdepth)
+    {
+        // where it is marked, the depth goes up to the cut, and the mark goes
+        glStencilFunc(GL_EQUAL, 0x40, 0x40);
+        glStencilOp(GL_KEEP, GL_KEEP, GL_ZERO);
+        glColorMask(GL_FALSE, GL_FALSE, GL_FALSE, GL_FALSE);
+        glDepthFunc(GL_ALWAYS);
+        GLOBALPARAMF(cutdepthproj, cutprojz, cutprojw);
+        SETSHADER(cutsectiondepth);
+        screenquad();
+        glDepthFunc(GL_LESS);
+        glColorMask(GL_TRUE, GL_TRUE, GL_TRUE, GL_TRUE);
+        glStencilFunc(GL_ALWAYS, 0, ~0);
+        glStencilOp(GL_KEEP, GL_KEEP, GL_KEEP);
+        glStencilMask(~0);
+        glDisable(GL_STENCIL_TEST);
+        GLERROR;
+    }
     renderdecals();
     GLERROR;
     rendermapmodels();
