@@ -663,14 +663,27 @@ namespace view
 				// above it, both ways along the path): a step of the ground,
 				// a slope, the way out of a door, don't move it, or what the
 				// cut leaves would change as the player walks
-				float floorz = d->o.z - min(raycube(d->o, vec(0, 0, -1), 1024, RAY_CLIPMAT|RAY_POLY), 1024.0f);
+				// The top of water or lava is the floor there: a pool's
+				// bottom isn't, or the cut changes on stepping into it
+				auto groundat = [](const vec &o)
+				{
+					float z = o.z - min(raycube(o, vec(0, 0, -1), 1024, RAY_CLIPMAT|RAY_POLY), 1024.0f);
+					for(int up = 0; up < 64; up++)
+					{
+						int vol = lookupmaterial(vec(o.x, o.y, z + 0.5f)) & MATF_VOLUME;
+						if(vol != MAT_WATER && vol != MAT_LAVA) break;
+						z += 1;
+					}
+					return z;
+				};
+				float floorz = groundat(d->o);
 				static const float reach[] = { 24, 48, 80 };
 				float lower[2] = { floorz, floorz };
 				loopj(2) loopi(3)
 				{
 					vec at = vec(d->o).add(vec(side).mul(j ? -reach[i] : reach[i]));
 					if(between(d->o, at)) break; // a wall there
-					float z = at.z - min(raycube(at, vec(0, 0, -1), 1024, RAY_CLIPMAT|RAY_POLY), 1024.0f);
+					float z = groundat(at);
 					if(z < lower[j] && z >= floorz - 64) lower[j] = z;
 				}
 				if(floorz - lower[0] >= 12 && floorz - lower[1] >= 12) floorz = min(lower[0], lower[1]);
