@@ -513,6 +513,11 @@ Each call adds one slot, after the ones already there. What they do:
 * shine (`specscale`, `gloss`), as wet rock (`roca_mojada`) or metal;
 * reflection of the nearest `envmap` entity (`roca_mojada`,
   `metal_pulido`, `cristal`);
+* reflection of what is in the picture (screen reflections, `ssr`) on the
+  most polished (`gloss` 2: `marmol`, `adoquin_mojado`, `hielo`,
+  `roca_mojada`, `metal_pulido`), as much as their `specscale` and
+  `ssrscale` (0.6) say, up to `ssrdist` (384) away; `ssr 0` turns them
+  off, `ssrdebug 1` shows where they are found (green) and not (blue);
 * transparency (`cristal`): the cubes need the `alpha` material;
 * light of their own (`ventana_luz`, `lampara`, `cristal_luz`): it only
   makes the surface bright; to light what is around, add a light.
@@ -524,7 +529,7 @@ the slot. `examples/village_hills.py` uses it.
 
 In the examples: the cave (`cave_castle.py`) is of dry rock outside and
 wet rock inside, which shines and reflects, with a puddle; the castle of
-stone blocks, flagstones, planks, iron lintels, lit windows and lamps; the
+stone blocks, a floor of polished marble that reflects it, planks, iron lintels, lit windows and lamps; the
 street (`street_level.py`) of cobbles and brick, with the windows of the
 houses behind it and street lamps lit at night. A path level's art file
 can say `maphour = 21`: day and night go by from that hour (street lamps

@@ -859,8 +859,11 @@ void setupgbuffer()
     if(gw < hudw || gh < hudh) setupscale(gw, gh, hudw, hudh);
 }
 
+extern void cleanupssr();
+
 void cleanupgbuffer()
 {
+    cleanupssr();
     if(gfbo) { glDeleteFramebuffers_(1, &gfbo); gfbo = 0; }
     if(gdepthtex) { glDeleteTextures(1, &gdepthtex); gdepthtex = 0; }
     if(gcolortex) { glDeleteTextures(1, &gcolortex); gcolortex = 0; }
@@ -5342,6 +5345,69 @@ void shadesky()
     glViewport(0, 0, vieww, viewh);
 
     drawskybox((hdrclear > 0 ? hdrclear-- : msaalight) > 0);
+}
+
+// Reflections in the screen (shader ssr, deferred.cfg): what is most glossy
+// (the highest gloss: texgloss 2) reflects, as much as its spec and ssrscale,
+// what is in the picture along the reflected ray, up to ssrdist away
+VARP(ssr, 0, 1, 1);
+FVARP(ssrscale, 0, 0.6f, 4);
+VARP(ssrsteps, 4, 24, 64);
+FVARR(ssrdist, 16, 384, 4096);
+VAR(ssrdebug, 0, 0, 2); // 1: green where a reflection is found, blue where not; 2: red where it is looked for
+static GLuint ssrfbo = 0, ssrtex = 0;
+static int ssrw = -1, ssrh = -1;
+
+void cleanupssr()
+{
+    if(ssrfbo) { glDeleteFramebuffers_(1, &ssrfbo); ssrfbo = 0; }
+    if(ssrtex) { glDeleteTextures(1, &ssrtex); ssrtex = 0; }
+    ssrw = ssrh = -1;
+}
+
+void renderssr()
+{
+    if(!ssr || ssrscale <= 0 || msaalight || drawtex || !hdrfbo) return;
+    if(ssrw != gw || ssrh != gh)
+    {
+        if(!ssrtex) glGenTextures(1, &ssrtex);
+        if(!ssrfbo) glGenFramebuffers_(1, &ssrfbo);
+        createtexture(ssrtex, gw, gh, NULL, 3, 1, hdrformat, GL_TEXTURE_RECTANGLE);
+        glBindFramebuffer_(GL_FRAMEBUFFER, ssrfbo);
+        glFramebufferTexture2D_(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_RECTANGLE, ssrtex, 0);
+        if(glCheckFramebufferStatus_(GL_FRAMEBUFFER) != GL_FRAMEBUFFER_COMPLETE) { cleanupssr(); return; }
+        ssrw = gw; ssrh = gh;
+    }
+    timer *ssrtimer = begintimer("screen reflections");
+    // what is lit so far, to look at
+    glBindFramebuffer_(GL_READ_FRAMEBUFFER, hdrfbo);
+    glBindFramebuffer_(GL_DRAW_FRAMEBUFFER, ssrfbo);
+    glBlitFramebuffer_(0, 0, vieww, viewh, 0, 0, vieww, viewh, GL_COLOR_BUFFER_BIT, GL_NEAREST);
+    glBindFramebuffer_(GL_FRAMEBUFFER, hdrfbo);
+    glViewport(0, 0, vieww, viewh);
+
+    glActiveTexture_(GL_TEXTURE0); glBindTexture(GL_TEXTURE_RECTANGLE, gcolortex);
+    glActiveTexture_(GL_TEXTURE1); glBindTexture(GL_TEXTURE_RECTANGLE, gnormaltex);
+    glActiveTexture_(GL_TEXTURE3); glBindTexture(GL_TEXTURE_RECTANGLE, gdepthtex);
+    glActiveTexture_(GL_TEXTURE4); glBindTexture(GL_TEXTURE_RECTANGLE, ssrtex);
+    glActiveTexture_(GL_TEXTURE0);
+
+    GLOBALPARAM(linearworldmatrix, linearworldmatrix);
+    GLOBALPARAM(ssrprojmatrix, camprojmatrix); // the sky leaves its own in camprojmatrix
+    GLOBALPARAMF(ssrparams, ssrscale, ssrdist, float(ssrsteps), float(ssrdebug));
+    GLOBALPARAMF(ssrviewsize, float(vieww), float(viewh));
+
+    bool depthtest = glIsEnabled(GL_DEPTH_TEST), stencil = glIsEnabled(GL_STENCIL_TEST);
+    if(depthtest) glDisable(GL_DEPTH_TEST);
+    if(stencil) glDisable(GL_STENCIL_TEST);
+    glEnable(GL_BLEND);
+    glBlendFunc(GL_ONE, GL_ONE);
+    SETSHADER(ssr);
+    screenquad();
+    glDisable(GL_BLEND);
+    if(depthtest) glEnable(GL_DEPTH_TEST);
+    if(stencil) glEnable(GL_STENCIL_TEST);
+    endtimer(ssrtimer);
 }
 
 void shadegbuffer()

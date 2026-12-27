@@ -10,6 +10,8 @@ texture packs don't have: written to media/textures/lamiae/.
   briznas      blades of grass, for the grass that grows on a material
                (texgrass: the strip of the blades, seen from the side, the
                ground at the bottom; where there is none, transparent)
+  hielo        ice: pale blue, clouded, with cracks (hielo.png), and its
+               normals (hielo_n.png), the cracks cut into it
 """
 
 import math
@@ -72,6 +74,57 @@ def window():
     glow.convert("RGB").save(os.path.join(OUT, "ventana_g.png"))
 
 
+def ice():
+    rnd = random.Random(7)
+    # clouded: random values on a coarse grid that wraps, smoothed
+    def cloud(cells, seed):
+        r = random.Random(seed)
+        small = Image.new("L", (cells, cells))
+        small.putdata([r.randrange(256) for _ in range(cells * cells)])
+        big = Image.new("L", (cells * 3, cells * 3))
+        for i in range(3):
+            for j in range(3):
+                big.paste(small, (i * cells, j * cells))
+        big = big.resize((S * 3, S * 3), Image.BICUBIC)
+        return big.crop((S, S, 2 * S, 2 * S))
+    a, b = cloud(8, 1), cloud(32, 2)
+    colour = Image.new("RGB", (S, S))
+    px, pa, pb = colour.load(), a.load(), b.load()
+    for y in range(S):
+        for x in range(S):
+            k = 0.7 * pa[x, y] / 255.0 + 0.3 * pb[x, y] / 255.0
+            px[x, y] = (int(170 + 50 * k), int(200 + 40 * k), int(222 + 28 * k))
+    # cracks: lines that wander, drawn wrapping round the edges
+    cracks = Image.new("L", (S, S))
+    cp = cracks.load()
+    for _ in range(9):
+        x, y = rnd.uniform(0, S), rnd.uniform(0, S)
+        ang = rnd.uniform(0, 2 * math.pi)
+        for _ in range(rnd.randrange(40, 120)):
+            ang += rnd.uniform(-0.5, 0.5)
+            x, y = x + math.cos(ang), y + math.sin(ang)
+            cp[int(x) % S, int(y) % S] = 255
+    soft = cracks.filter(ImageFilter.GaussianBlur(1.2))
+    sp = soft.load()
+    for y in range(S):
+        for x in range(S):
+            c = sp[x, y] / 255.0
+            r, g, bl = px[x, y]
+            px[x, y] = (min(255, int(r + 70 * c)), min(255, int(g + 50 * c)), min(255, int(bl + 30 * c)))
+    colour.save(os.path.join(OUT, "hielo.png"))
+    # normals: the cracks a groove
+    normal = Image.new("RGB", (S, S))
+    np_ = normal.load()
+    for y in range(S):
+        for x in range(S):
+            dx = (sp[(x + 1) % S, y] - sp[(x - 1) % S, y]) / 255.0
+            dy = (sp[x, (y + 1) % S] - sp[x, (y - 1) % S]) / 255.0
+            nx, ny, nz = dx * 1.5, dy * 1.5, 1.0
+            l = math.sqrt(nx * nx + ny * ny + nz * nz)
+            np_[x, y] = (int(128 + 127 * nx / l), int(128 + 127 * ny / l), int(128 + 127 * nz / l))
+    normal.save(os.path.join(OUT, "hielo_n.png"))
+
+
 def blades():
     """A strip of blades of grass, 512 by 128, repeating left to right."""
     from PIL import ImageDraw
@@ -108,4 +161,5 @@ if __name__ == "__main__":
     os.makedirs(OUT, exist_ok=True)
     window()
     blades()
+    ice()
     print("wrote", OUT)

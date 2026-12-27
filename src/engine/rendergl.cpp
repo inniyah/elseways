@@ -2606,6 +2606,9 @@ void gl_drawview()
     shadegbuffer();
     GLERROR;
 
+    renderssr();
+    GLERROR;
+
     if(fogmat)
     {
         setfog(fogmat, fogbelow, 1, abovemat);
