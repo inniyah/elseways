@@ -188,7 +188,9 @@ ICOMMAND(matkind, "ss", (char *name, char *volume),
 // deep, spec, refract, fallspec, fallrefract, glowmin, glowmax; flow
 // (X Y: units a second its surface goes, and pushes what is in it); and
 // foam (0 to 1: by the shores and round what stands in it, as waterfoam). The
-// four kinds of old (water2...) set their variables
+// four kinds of old (water2...) set their variables. Mud is water that is
+// thick (0 to 1: how much it slows who walks in it, all covered), not swum
+// in, and that they sink in (units a second) where it has no bottom near
 static bool setmatkind(matkind &k, const char *setting, float x, float y, float z)
 {
     bvec c(clamp(int(x), 0, 255), clamp(int(y), 0, 255), clamp(int(z), 0, 255));
@@ -212,6 +214,8 @@ static void matkindset(const char *name, const char *setting, float x, float y, 
     int idx = mat&MATF_INDEX;
     if(!strcmp(setting, "flow")) { k.flow = vec2(x, y); return; }
     if(!strcmp(setting, "foam")) { k.foam = clamp(x, 0.0f, 1.0f); return; }
+    if(!strcmp(setting, "thick")) { k.thick = clamp(x, 0.0f, 1.0f); return; }
+    if(!strcmp(setting, "sink")) { k.sink = max(x, 0.0f); return; }
     if(idx < 4)
     {
         // water2colour and the rest

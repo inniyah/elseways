@@ -516,9 +516,11 @@ struct matkind
     float refract, fallrefract, glowmin, glowmax;
     vec2 flow; // units a second its surface goes, and pushes what is in it
     float foam; // how much foam on water by its shores, round what stands in it; < 0: waterfoam
+    float thick; // mud (water only): how much it slows who walks in it, all covered (0 to 1); not swum in
+    float sink;  // and how fast they sink in it, where it has no bottom near (units a second)
 
     matkind() : colour(0, 0, 0), deepcolour(0, 0, 0), deepfade(0, 0, 0), refractcolour(0, 0, 0), fallcolour(0, 0, 0), fallrefractcolour(0, 0, 0),
-                fog(0), deep(0), spec(0), fallspec(0), refract(0), fallrefract(0), glowmin(0), glowmax(0), flow(0, 0), foam(-1) {}
+                fog(0), deep(0), spec(0), fallspec(0), refract(0), fallrefract(0), glowmin(0), glowmax(0), flow(0, 0), foam(-1), thick(0), sink(0) {}
     void init(uint volume); // as the first kind of its volume is now
 };
 extern matkind &getmatkind(uint mat);

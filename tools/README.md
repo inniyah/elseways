@@ -516,6 +516,17 @@ fills what `vacio` dug into it with water or lava (a pool, a moat), and
 `muerte` and `clip` the whole storey. From Python:
 `lamiaemap.special_material(name)`.
 
+Mud is water that is `thick` (0 to 1): not swum in but walked in, the
+slower and the lower the jumps the more of one it covers. With `sink`
+(units a second) one sinks in it where its bottom is far, struggling up
+with jumps, and dies all under: quicksand. `barro` is mud for the street,
+and its tile fills half its cell in a side level (property `alto` of the
+tile, 0 to 1, for any special material); `arenas_movedizas` is quicksand.
+In `calle.tmx`, a puddle of mud past the ditch and a pit of quicksand two
+rows deep further on: in the bottom row, a special material with no ground
+under it stands on a floor a row down. The tiles of `especiales.tsx` keep
+their ids when kinds are added: new ones go after.
+
 Water foams where it is shallow, by its shores and round what stands in
 it: `waterfoam` (how much, 0 to 1) and `waterfoamwidth` (down to how deep)
 in a map's art, or a kind's `foam` (rivers more, the swamp hardly). Rings

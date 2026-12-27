@@ -416,7 +416,23 @@ def build_level(lv, ctx, frame, Y):
                     mat = lm.special_material(es(str(name or "")))
                 except lm.MapError as e:
                     raise Problem("%s: especial (%d, %d): %s" % (lv.name, i, j, e))
-                m.set_material((xof(i), near, zof(j)), (xof(i) + cell, far, zof(j) + cell), mat)
+                # as high as the tile says (alto, of the cell): shallow mud
+                # is a puddle, not a cell's full height over one's head
+                try:
+                    alto = float(sprop(t.properties, "alto") or 1)
+                except ValueError:
+                    raise Problem("%s: especial (%d, %d): alto is a number (of the cell, 0 to 1)" % (lv.name, i, j))
+                top = zof(j) + max(1, int(round(cell * min(max(alto, 0.0), 1.0))))
+                m.set_material((xof(i), near, zof(j)), (xof(i) + cell, far, top), mat)
+                # in the bottom row with no ground under it (a pit through
+                # the ground, for quicksand): it stands on a floor a row
+                # down, not over a hole out of the world
+                if j == H - 1 and centro.tile(i, j) is None:
+                    near_ground = next((centro.tile(c, j) for d in range(1, W) for c in (i - d, i + d)
+                                        if 0 <= c < W and centro.tile(c, j) is not None), None)
+                    if near_ground is not None:
+                        m.fill((xof(i), near, BASE - cell), (xof(i) + cell, far, BASE),
+                               tex=tex(near_ground, "centro"))
 
     glows, doors = ctx["glows"], ctx["doors"]
 

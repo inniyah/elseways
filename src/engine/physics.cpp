@@ -1691,6 +1691,11 @@ FVAR(straferoll, 0, 0.033f, 90);
 FVAR(faderoll, 0, 0.95f, 1);
 VAR(floatspeed, 1, 100, 10000);
 
+// in mud (moveplayer): how fast one goes in it, and jumps; and that one
+// may jump in it even with no floor under the feet, struggling up
+static float mudmove = 1, mudjumpk = 1;
+static bool inmud = false;
+
 void modifyvelocity(physent *pl, bool local, bool water, bool floating, int curtime)
 {
     bool allowmove = game::allowmove(pl);
@@ -1702,14 +1707,14 @@ void modifyvelocity(physent *pl, bool local, bool water, bool floating, int curt
             pl->vel.z = max(pl->vel.z, pl->jumpvel * (jumpvel / 200.0f));
         }
     }
-    else if(pl->physstate >= PHYS_SLOPE || water)
+    else if(pl->physstate >= PHYS_SLOPE || water || inmud)
     {
         if(water && !pl->inwater) pl->vel.div(8);
         if(pl->jumping && allowmove)
         {
             pl->jumping = false;
 
-            pl->vel.z = max(pl->vel.z, pl->jumpvel * (jumpvel / 200.0f)); // physics impulse upwards
+            pl->vel.z = max(pl->vel.z, pl->jumpvel * (jumpvel / 200.0f) * mudjumpk); // physics impulse upwards
             if(water) { pl->vel.x /= 8.0f; pl->vel.y /= 8.0f; } // dampen velocity change even harder, gives correct water feel
 
             game::physicstrigger(pl, local, 1, 0);
@@ -1751,6 +1756,7 @@ void modifyvelocity(physent *pl, bool local, bool water, bool floating, int curt
         }
         else if(pl->crouching) d.mul(0.4f);
     }
+    if(inmud) { d.x *= mudmove; d.y *= mudmove; }
     // a current: in a kind of water or lava that flows (matkind), even up
     // to the feet, the player goes with it
     if(!floating)
@@ -1811,10 +1817,43 @@ bool moveplayer(physent *pl, int moveres, bool local, int curtime)
     bool floating = pl->type==ENT_PLAYER && (pl->state==CS_EDITING || pl->state==CS_SPECTATOR);
     float secs = curtime/1000.f;
 
+    // Mud: a kind of water that is thick (matkind). It is not swum in: one
+    // walks in it, the slower the more of one it covers, and jumps the
+    // less; where it has no bottom near (quicksand) one sinks in it,
+    // slowly, struggling up with jumps; all under, one dies in it (quicksand: if it sinks one).
+    float mudcover = 0, mudsink = 0;
+    inmud = false;
+    if(!floating)
+    {
+        vec feet = pl->feetpos();
+        int fm = lookupmaterial(vec(feet.x, feet.y, feet.z + 1));
+        if((fm&MATF_VOLUME) == MAT_WATER && getmatkind(fm).thick > 0)
+        {
+            const matkind &k = getmatkind(fm);
+            float top = pl->o.z + pl->aboveeye, surface;
+            for(surface = feet.z + 2; surface < top; surface += 2)
+                if((lookupmaterial(vec(feet.x, feet.y, surface))&MATF_VOLUME) != MAT_WATER) break;
+            mudcover = clamp((surface - feet.z)/max(pl->eyeheight + pl->aboveeye, 1.0f), 0.0f, 1.0f);
+            mudsink = k.sink;
+            mudmove = max(1 - k.thick*mudcover, 0.12f);
+            mudjumpk = clamp(1 - 0.3f*k.thick*mudcover, 0.3f, 1.0f);
+            inmud = true;
+            water = false;
+        }
+    }
+
     // apply gravity
     if(!floating) modifygravity(pl, water, curtime);
     // apply any player generated changes in velocity
     modifyvelocity(pl, local, water, floating, curtime);
+    if(inmud && mudsink > 0)
+    {
+        // sinking in it, not falling through it (with no sink, as shallow
+        // mud is, one falls to its bottom as in the air)
+        float most = -mudsink;
+        if(pl->falling.z < most) pl->falling.z = most;
+        if(pl->vel.z < most) pl->vel.z = most;
+    }
 
     vec d(pl->vel);
     if(!floating && water) d.mul(0.5f);
@@ -1891,6 +1930,13 @@ bool moveplayer(physent *pl, int moveres, bool local, int curtime)
     }
 
     if(pl->state==CS_ALIVE && (pl->o.z < 0 || (material&MAT_DEATH && nastylava))) game::suicide(pl);
+    // all under quicksand (mud one sinks in), eyes and all
+    else if(pl->state==CS_ALIVE && inmud && mudsink > 0 && mudcover >= 1)
+    {
+        int em = lookupmaterial(vec(pl->o.x, pl->o.y, pl->o.z + 1));
+        if((em&MATF_VOLUME) == MAT_WATER && getmatkind(em).thick > 0) game::suicide(pl);
+    }
+    inmud = false;
 
     return true;
 }
