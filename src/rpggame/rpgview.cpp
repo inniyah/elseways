@@ -659,15 +659,21 @@ namespace view
 			// the player along the path, unless it is a pit
 			if(camcutfloor && viewcut > 0)
 			{
+				// Only on something standing up from the floor (12 or more
+				// above it, both ways along the path): a step of the ground,
+				// a slope, the way out of a door, don't move it, or what the
+				// cut leaves would change as the player walks
 				float floorz = d->o.z - min(raycube(d->o, vec(0, 0, -1), 1024, RAY_CLIPMAT|RAY_POLY), 1024.0f);
-				static const float reach[] = { 24, -24, 48, -48, 80, -80 };
-				loopi(6)
+				static const float reach[] = { 24, 48, 80 };
+				float lower[2] = { floorz, floorz };
+				loopj(2) loopi(3)
 				{
-					vec at = vec(d->o).add(vec(side).mul(reach[i]));
-					if(between(d->o, at)) continue; // a wall there
+					vec at = vec(d->o).add(vec(side).mul(j ? -reach[i] : reach[i]));
+					if(between(d->o, at)) break; // a wall there
 					float z = at.z - min(raycube(at, vec(0, 0, -1), 1024, RAY_CLIPMAT|RAY_POLY), 1024.0f);
-					if(z < floorz && z >= floorz - 64) floorz = z;
+					if(z < lower[j] && z >= floorz - 64) lower[j] = z;
 				}
+				if(floorz - lower[0] >= 12 && floorz - lower[1] >= 12) floorz = min(lower[0], lower[1]);
 				viewcutfloor = floorz + camcutfloor;
 			}
 		}
