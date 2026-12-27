@@ -542,7 +542,10 @@ def build(path, root, name=None, out=print):
             start = (x + r / 2, y)
         else:
             start = edges[0][2][0]
-    m.add_entity("playerstart", (start[0], start[1], terrain.height(*start) + 4), [0])
+    # on the ground, or on a level's floor there
+    sz = max([terrain.height(*start)] + [z for x, y, z in lctx["floors"]
+                                         if abs(x - start[0]) <= 24 and abs(y - start[1]) <= 48])
+    m.add_entity("playerstart", (start[0], start[1], sz + 4), [0])
     m.optimize()
 
     boxes = [l["box"] for l in levels] + [(lo[:2], hi[:2]) for lo, hi, st in zones]
