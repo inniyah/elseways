@@ -151,6 +151,10 @@ art += pal.cfg()
 art += "\n// the path to move along (mapscripts/pathlevel.lua)\n"
 art += 'mappath = "48 %d 976 %d"\n' % (Y, Y)
 art += "mappathwidth = %d\n" % WIDTH
+# the floor along it: the flattened ground outside, the cave's and the
+# hall's floors in them (the pool, the steps and the upper floor aren't)
+art += lm.floor_cfg([(x, Y, GROUND if 224 <= x < 480 or CX0 <= x < CX1 else GROUND - 2)
+                     for x in range(48, 977, 16)])
 with open(os.path.join(mapdir, NAME + "-art.cfg"), "w") as f:
     f.write(art)
 print("wrote %d coins and %s" % (len(coins), os.path.join(mapdir, NAME + ".ogz")))

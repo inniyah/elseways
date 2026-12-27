@@ -1794,6 +1794,38 @@ def rays_wanted(value, default):
     return value not in (False, "false", "0", 0, "no")
 
 
+# --- floors, for the view cut -----------------------------------------------
+# The view cut keeps what is lower than the floor under the player: the
+# floor of the path, the square, the storey, not the crate, the platform or
+# the dip the player is in (mapscripts/pathlevel.lua: mapfloor; the engine's
+# movefloor). Points on the floors, at their heights; near the player, the
+# highest that isn't above what the player stands on is the floor.
+
+def floor_profile(heights, width=5):
+    """A floor along a row of columns from their ground's heights (None: no
+    ground, a hole): bumps narrower than width columns (crates, a low wall)
+    taken off, then holes and dips narrower than it filled to their rims. A
+    hole that is deep is a pit all the same: the engine lets the cut go down
+    with the player in it."""
+    if not heights:
+        return []
+    low = min(h for h in heights if h is not None) if any(h is not None for h in heights) else 0
+    a = [low - 1000 if h is None else h for h in heights]
+    r = width // 2
+
+    def run(a, f):
+        return [f(a[max(i - r, 0):i + r + 1]) for i in range(len(a))]
+    a = run(run(a, min), max)      # opening: the bumps off
+    a = run(run(a, max), min)      # closing: the dips filled
+    return [None if h < low else h for h in a]
+
+
+def floor_cfg(points):
+    """mapfloor for the -art.cfg, from points (x, y, z) on the floors."""
+    text = " ".join("%d %d %d" % (round(x), round(y), round(z)) for x, y, z in points)
+    return "// the floors, for the view cut (mapscripts/pathlevel.lua)\nmapfloor = \"%s\"\n" % text
+
+
 def place_lamp(m, props, kind, x, y, z, scale=1.0, colour=None, radius=None, rays=None):
     """A lamp of LAMPS at (x, y, z): for one on a wall, y is the wall's face
     and z where its flame or lantern is; for one on the ground, z is the

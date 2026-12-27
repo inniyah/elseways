@@ -36,6 +36,22 @@ def roundtrip(path):
     return "%s %s v%d, %d units, %d entities, %d leaves" % (path, m.magic.decode(), m.version, m.worldsize, len(m.entities), leaves)
 
 
+def floors():
+    """The floor along a row of columns: crates off, dips filled, pits and
+    steps kept; mapfloor for the -art.cfg."""
+    g = [100] * 12 + [116, 116] + [100] * 6 + [94, 94] + [100] * 6 + [None, None, None] + [100] * 6 \
+        + [132] * 10
+    f = lm.floor_profile(g)
+    assert f[12:14] == [100, 100], f      # a crate two columns wide
+    assert f[20:22] == [100, 100], f      # a dip
+    assert f[28:31] == [100, 100, 100], f  # a narrow hole: its rim (the engine sees a pit by its depth)
+    assert f[-8:] == [132] * 8, f         # a step up, wide: kept
+    assert lm.floor_profile([None, None]) == [None, None]
+    cfg = lm.floor_cfg([(10.4, 20, 96), (26, 20, 96)])
+    assert cfg.endswith('mapfloor = "10 20 96 26 20 96"\n'), cfg
+    return "floors: ok"
+
+
 def kinds():
     """Kinds of water, lava and glass by name: kept by name in the map's
     palette, their indexes found again by it."""
@@ -428,6 +444,7 @@ def main(paths):
             print("BAD %s: %s" % (p, e))
     print(edits())
     print(kinds())
+    print(floors())
     print(slopes())
     print(levels())
     print(mesh())

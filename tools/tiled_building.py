@@ -526,6 +526,15 @@ def build(path, root, name=None, out=print):
     art += "\n// made by tools/tiled_building.py from %s\n" % os.path.basename(path)
     art += "// no paths yet: the player walks freely\n"
     art += 'mapgraph = ""\nmappath = ""\nmappathwidth = 64\n'
+    # the floors, each at its storey's height, every other tile (the engine
+    # looks 48 round the player)
+    floors = []
+    for k in range(b.count + 1):
+        for j in range(0, H, 2):
+            for i in range(0, W, 2):
+                if any(floored(k, i + di, j + dj) for di in (0, 1) for dj in (0, 1)):
+                    floors.append((X(i) + cell, Y(j), b.tops[k]))
+    art += lm.floor_cfg(floors)
     if b.hour not in (None, ""):
         art += "maphour = %s\n" % float(b.hour)
     art += "// doors to other levels: x1 y1 x2 y2 level arrival (mapscripts/pathlevel.lua)\n"

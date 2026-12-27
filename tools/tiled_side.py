@@ -554,6 +554,18 @@ def build_level(lv, ctx, frame, Y):
     ctx["coins"] += coins
     ctx["lights"] += lights
     ctx["built"] += built
+    # the floor along the path: each column's ground (centro's tiles up from
+    # the bottom row) without crates and dips (lamiaemap.floor_profile)
+    heights = []
+    for i in range(W):
+        j = H - 1
+        while j >= 0 and centro.tile(i, j) is not None:
+            j -= 1
+        heights.append(zof(j + 1) + cell if j < H - 1 else None)
+    for i, z in enumerate(lm.floor_profile(heights)):
+        if z is not None:
+            fx, fy = frame.pt(xof(i) + cell / 2.0, Y)
+            ctx["floors"].append((fx, fy, z))
     sx, sy = frame.pt(start[0], start[1])
     return {"start": (sx, sy, start[2]), "from": frame.pt(MARGIN + cell // 2, Y),
             "to": frame.pt(xof(W) - cell // 2, Y)}
@@ -603,7 +615,7 @@ def build(path, root, name=None, out=print):
         low = BASE + min(ground) * cell
     m.fill((0, 0, 0), (size, size, low), tex=material(sprop(main.src.properties, "relleno", "roca"), "relleno"))
     ctx = {"out": out, "root": root, "name": name, "map": m, "props": lm.Props(), "material": material,
-           "glows": set(), "doors": [], "count": 0, "coins": 0, "lights": 0, "built": 0}
+           "glows": set(), "doors": [], "floors": [], "count": 0, "coins": 0, "lights": 0, "built": 0}
 
     # the levels, and the squares and paths between them
     nodes, edges = [], []
@@ -663,6 +675,7 @@ def build(path, root, name=None, out=print):
         art += 'mapgraph = ""\n'
         art += 'mappath = "%d %d %d %d"\n' % (got["from"][0], Y, got["to"][0], Y)
     art += "mappathwidth = %d\n" % width
+    art += lm.floor_cfg(ctx["floors"])
     if main.hour not in (None, ""):
         art += "maphour = %s\n" % float(main.hour)
     art += "// doors to other levels: x1 y1 x2 y2 level arrival (mapscripts/pathlevel.lua)\n"

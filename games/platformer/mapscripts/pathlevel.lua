@@ -3,8 +3,9 @@
 -- width. The map's -art.cfg gives the path as mappath ("x1 y1 x2 y2 ...",
 -- points on the ground) and its width as mappathwidth; or, for paths that
 -- meet in squares where the player chooses where to go next, mapgraph, a
--- script of movenode and moveedge commands. tools/examples/path_level.py
--- and path_graph.py write them.
+-- script of movenode and moveedge commands; and mapfloor, the floors
+-- ("x1 y1 z1 ...", see movefloor). tools/examples/path_level.py and
+-- path_graph.py, and tools/tiled_*.py, write them.
 
 local e = engine
 
@@ -19,6 +20,14 @@ local function onpath()
 		e.mapgraph() -- squares and the paths between them: movenode, moveedge
 	else
 		e.movepath(e.getalias("mappath"))
+	end
+	-- the floors of the level (tools/tiled_*.py), for the view cut: what is
+	-- lower than the floor under the player isn't cut. Kept by the engine
+	-- until another map: the alias emptied, as aliases outlive the level
+	local floors = e.getalias("mapfloor") or ""
+	if floors ~= "" then
+		e.movefloor(floors)
+		e.mapfloor = ""
 	end
 	-- a long lens: narrow and from far away, the view is nearly flat, as a
 	-- drawing, and walls cut open by camcut show square sections

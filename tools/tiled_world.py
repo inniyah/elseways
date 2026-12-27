@@ -431,6 +431,18 @@ def build(path, root, name=None, out=print):
     art += "// the squares and the paths between them (mapscripts/pathlevel.lua)\n"
     art += "mapgraph = [\n\t" + "\n\t".join(graph) + "\n]\n"
     art += "mappathwidth = %d\n" % width
+    # the floors: the ground along the paths and on the squares, or the
+    # water over it
+    floors = []
+    for a, b, curve, w, cut, wantcoins in edges:
+        for k, (x, y) in enumerate(curve):
+            if k % 2 == 0 or k == len(curve) - 1:
+                floors.append((x, y, max(terrain.height(x, y), water)))
+    for x, y, r, cut, label, level in squares:
+        for dx in range(-int(r), int(r) + 1, 32):
+            for dy in range(-int(r), int(r) + 1, 32):
+                floors.append((x + dx, y + dy, max(terrain.height(x + dx, y + dy), water)))
+    art += lm.floor_cfg(floors)
     with open(os.path.join(mapdir, name + "-art.cfg.new"), "w") as f:
         f.write(art)
     os.replace(os.path.join(mapdir, name + "-art.cfg.new"), os.path.join(mapdir, name + "-art.cfg"))

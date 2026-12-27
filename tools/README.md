@@ -417,6 +417,23 @@ For now the player walks freely in it, with a chase camera on a leash
 triggers bring it nearer, the shoulder buttons or Z and X take it round); paths, squares and free zones, with their
 heights, come next. `make_tileset.py` makes `plano.tsx`.
 
+## Floors, for the view cut
+
+Indoors, the view cut opens the front of what stands between the camera
+and the player, but keeps what is lower than the floor under the player:
+the ground in front stays. The floor is the path's, the square's, the
+storey's, not the crate, the platform or the dip the player is on, nor the
+bottom of a pool: each level says where its floors are, in its -art.cfg,
+`mapfloor = "x1 y1 z1 x2 y2 z2 ..."`, points on them at their heights.
+Near the player (48 round), the highest of them that isn't above what the
+player stands on is the floor; if the player is deeper than `camcutpit`
+(12) below it, in a pit, the floor goes down with the player.
+`tiled_side.py` writes the ground along each path, with the crates and
+dips narrower than 5 columns taken off (`lamiaemap.floor_profile`);
+`tiled_building.py` each storey's floor; `tiled_world.py` the ground along
+the paths and on the squares. With no floors near, the floor is what the
+player stands on.
+
 ## Grass, rays of light and particles
 
 The material `hierba` grows blades of grass on its tops, that sway

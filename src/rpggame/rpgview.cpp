@@ -192,6 +192,10 @@ namespace view
 		resetstate();
 	}
 
+	// the level's floors (movefloor)
+	static vector<vec> floorpts;
+	static hashtable<int, vector<int> > floorgrid; // floorpts by squares of 64
+
 	static void clearpaths()
 	{
 		edges.setsize(0);
@@ -203,6 +207,8 @@ namespace view
 	void newmap()
 	{
 		clearpaths();
+		floorpts.setsize(0);
+		floorgrid.clear();
 	}
 
 	// "never" (or "no", "0"): -1; "always" ("yes", "1"): 1; anything else, as camcut says: 0
@@ -426,6 +432,70 @@ namespace view
 		vec at = vec(ray).mul(hit).add(from);
 		float edge = getworldsize() - 1;
 		return at.x > 1 && at.y > 1 && at.z > 1 && at.x < edge && at.y < edge && at.z < edge;
+	}
+
+	// The floors of the level, as its maker gives them (movefloor): points
+	// on the floor of the paths, the squares, each storey of a building, at
+	// its height. Crates, platforms, steps and dips are no floor, nor the
+	// bottom of a pool: the maker knows which is which, and leaves them out
+	static inline int floorkey(int gx, int gy) { return (gx << 16) ^ (gy & 0xFFFF); }
+
+	// movefloor "x1 y1 z1 x2 y2 z2 ...": more of the floors; "" clears them.
+	// (The paths don't clear them: a level sets its paths as it is loaded and
+	// as it is entered, its floors once; a new map clears them)
+	ICOMMAND(movefloor, "s", (const char *text),
+	{
+		vector<char *> list;
+		explodelist(text, list);
+		if(list.empty()) { floorpts.setsize(0); floorgrid.clear(); }
+		for(int i = 0; i + 2 < list.length(); i += 3)
+		{
+			vec f(parsefloat(list[i]), parsefloat(list[i+1]), parsefloat(list[i+2]));
+			floorpts.add(f);
+			floorgrid[floorkey(int(floor(f.x / 64)), int(floor(f.y / 64)))].add(floorpts.length() - 1);
+		}
+		list.deletearrays();
+	});
+
+	// what is under a point: the world's cubes, the ground's mesh; and the
+	// top of water or lava, not the bottom of the pool
+	static float groundat(const vec &o)
+	{
+		float z = o.z - min(raycube(o, vec(0, 0, -1), 1024, RAY_CLIPMAT|RAY_POLY), 1024.0f);
+		for(int up = 0; up < 64; up++)
+		{
+			int vol = lookupmaterial(vec(o.x, o.y, z + 0.5f)) & MATF_VOLUME;
+			if(vol != MAT_WATER && vol != MAT_LAVA) break;
+			z += 1;
+		}
+		return z;
+	}
+
+	VAR(camcutpit, 0, 12, 256); // with the view cut: a hole deeper than this below the floor is a pit, and the floor goes down with the player in it
+
+	// The floor of the place the player is on, for the view cut: what is
+	// lower than it isn't cut. The highest of the level's floors near the
+	// player that isn't above what the player stands on (give or take a
+	// dip): on a crate, a platform, in a dip, it is the floor round them. In
+	// a pit, and where the level gives no floors, what the player stands on
+	static float cutfloor(rpgent *d)
+	{
+		float ground = groundat(d->o), best = -1e16f;
+		const float reach = 48;
+		int gx0 = int(floor((d->o.x - reach) / 64)), gx1 = int(floor((d->o.x + reach) / 64)),
+		    gy0 = int(floor((d->o.y - reach) / 64)), gy1 = int(floor((d->o.y + reach) / 64));
+		for(int gx = gx0; gx <= gx1; gx++) for(int gy = gy0; gy <= gy1; gy++)
+		{
+			vector<int> *cell = floorgrid.access(floorkey(gx, gy));
+			if(cell) loopv(*cell)
+			{
+				const vec &f = floorpts[(*cell)[i]];
+				if(f.z > ground + camcutpit || f.z <= best) continue;
+				if(vec2(f).squaredist(vec2(d->o)) > reach*reach) continue;
+				best = f.z;
+			}
+		}
+		return best > -1e16f ? best : ground;
 	}
 
 	// indoors: under a roof of cubes, looking up from the player's head and
@@ -654,41 +724,9 @@ namespace view
 			float k = cutamount * cutamount * (3 - 2 * cutamount);
 			viewcut = stripcut * k;
 			// the ground in front stays: what is lower than the floor
-			// under the player isn't cut (camcutfloor). The floor, not a
-			// crate or a platform the player is on: the lowest ground near
-			// the player along the path, unless it is a pit
-			if(camcutfloor && viewcut > 0)
-			{
-				// Only on something standing up from the floor (12 or more
-				// above it, both ways along the path): a step of the ground,
-				// a slope, the way out of a door, don't move it, or what the
-				// cut leaves would change as the player walks
-				// The top of water or lava is the floor there: a pool's
-				// bottom isn't, or the cut changes on stepping into it
-				auto groundat = [](const vec &o)
-				{
-					float z = o.z - min(raycube(o, vec(0, 0, -1), 1024, RAY_CLIPMAT|RAY_POLY), 1024.0f);
-					for(int up = 0; up < 64; up++)
-					{
-						int vol = lookupmaterial(vec(o.x, o.y, z + 0.5f)) & MATF_VOLUME;
-						if(vol != MAT_WATER && vol != MAT_LAVA) break;
-						z += 1;
-					}
-					return z;
-				};
-				float floorz = groundat(d->o);
-				static const float reach[] = { 24, 48, 80 };
-				float lower[2] = { floorz, floorz };
-				loopj(2) loopi(3)
-				{
-					vec at = vec(d->o).add(vec(side).mul(j ? -reach[i] : reach[i]));
-					if(between(d->o, at)) break; // a wall there
-					float z = groundat(at);
-					if(z < lower[j] && z >= floorz - 64) lower[j] = z;
-				}
-				if(floorz - lower[0] >= 12 && floorz - lower[1] >= 12) floorz = min(lower[0], lower[1]);
-				viewcutfloor = floorz + camcutfloor;
-			}
+			// under the player isn't cut (camcutfloor); cutfloor() says
+			// which floor that is
+			if(camcutfloor && viewcut > 0) viewcutfloor = cutfloor(d) + camcutfloor;
 		}
 
 		if(!cutting && camcollide && dist > 0)
