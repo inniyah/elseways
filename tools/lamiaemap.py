@@ -927,15 +927,17 @@ class Map:
         return seen.pop() if len(seen) == 1 else "mixed"
 
     def conform(self):
-        """Split solid cubes where what is next to a face of theirs is partly
-        solid, partly empty (a slab against a wall, thinner than the wall's
-        cubes), until it is all one or the other. The engine draws a face
+        """Split solid cubes where what is next to a side of theirs (not their
+        top or bottom) is partly solid, partly empty (a slab against a wall,
+        thinner than the wall's cubes), until it is all one or the other. The engine draws a face
         unless something covers it whole: the wall's face went on behind the
         slab, and seen through the view cut, the slab was hollow, the wall in
         it; now that face goes, and the inside of what the cut opens is the
         inside of the solid."""
         work = [(x, y, z, size, c) for x, y, z, size, c in self.leaves() if c.kind == _SOLID and size > 1]
-        sides = ((1, 0, 0), (-1, 0, 0), (0, 1, 0), (0, -1, 0), (0, 0, 1), (0, 0, -1))
+        # only the faces that stand up: the ground's top under what stands on
+        # it is the floor the view cut keeps, where it cuts walls away
+        sides = ((1, 0, 0), (-1, 0, 0), (0, 1, 0), (0, -1, 0))
         while work:
             x, y, z, size, c = work.pop()
             if not any(self._region(x + dx * size, y + dy * size, z + dz * size, size) == "mixed" for dx, dy, dz in sides):
