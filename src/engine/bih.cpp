@@ -124,7 +124,11 @@ inline bool BIH::traverse(const mesh &m, const vec &o, const vec &ray, const vec
 
 inline bool BIH::traverse(const vec &o, const vec &ray, float maxdist, float &dist, int mode)
 {
-    vec invray(ray.x ? 1/ray.x : 1e16f, ray.y ? 1/ray.y : 1e16f, ray.z ? 1/ray.z : 1e16f);
+    // along an axis the ray doesn't move on, as if it went the negative way
+    // on it, as the traversal's order of the children takes it (ray > 0 is
+    // the positive way, else the negative one): with 1e16 the traversal went
+    // into the wrong child, and a ray straight down missed the model
+    vec invray(ray.x ? 1/ray.x : -1e16f, ray.y ? 1/ray.y : -1e16f, ray.z ? 1/ray.z : -1e16f);
     loopi(nummeshes)
     {
         mesh &m = meshes[i];
