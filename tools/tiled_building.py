@@ -461,7 +461,7 @@ def build(path, root, name=None, out=print):
                 lm.place_lamp(m, props, kind, x, y, z, sc, colour(c) if c else None, sprop(o.properties, "radio"),
                               sprop(o.properties, "rayos"))
             if L["night"]:
-                glows.add(L["model"])
+                glows.update(lm.lamp_models(kind))
             lights += 1
         elif kind == "particulas":
             tipo = es(str(sprop(o.properties, "tipo", "humo") or "humo"))

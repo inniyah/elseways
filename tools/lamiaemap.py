@@ -1780,11 +1780,21 @@ LAMPS = {
                      # its bracket on the wall, the cup 2.5 out of it
                      light=(0, 10, 3), radius=128, colour=(255, 140, 60), flags=L_FLICKER, group=0,
                      flame=(0, 2.5, 0), night=False, rays=True),
-    "farol": dict(model="lamiae/farol", on="wall", depth="fondo", yaw=0, scale=100, lift=6,
-                  light=(0, 12, 0), radius=128, colour=(255, 210, 150), flags=1, group=1, night=True, rays=False),
-    "farola": dict(model="lamiae/farola", on="ground", depth="atras", yaw=0, scale=100, lift=0,
-                   light=(0, 0, 62), radius=192, colour=(255, 215, 160), flags=1, group=1, night=True, rays=False),
+    # lanterns: their light in the glass, which casts no shadows (a model of
+    # its own, lit, tools/make_models.py); the iron of them casts theirs
+    "farol": dict(model="lamiae/farol", lit="lamiae/farol_luz", on="wall", depth="fondo", yaw=0, scale=100,
+                  lift=6, light=(0, 12, 0), radius=128, colour=(255, 210, 150), flags=0, group=1, night=True,
+                  rays=False),
+    "farola": dict(model="lamiae/farola", lit="lamiae/farola_luz", on="ground", depth="atras", yaw=0, scale=100,
+                   lift=0, light=(0, 0, 62), radius=192, colour=(255, 215, 160), flags=0, group=1, night=True,
+                   rays=False),
 }
+
+
+def lamp_models(kind):
+    """The models of a lamp of LAMPS: the lamp, and its glass if apart."""
+    L = LAMPS[kind]
+    return [L["model"]] + ([L["lit"]] if L.get("lit") else [])
 
 
 def rays_wanted(value, default):
@@ -1837,7 +1847,8 @@ def place_lamp(m, props, kind, x, y, z, scale=1.0, colour=None, radius=None, ray
     if rays_wanted(rays, L.get("rays", False)) and not flags & L_NOSHADOW:
         flags |= L_VOLUMETRIC
     s = scale
-    props.place(L["model"], x, y, z + L["lift"] * s, yaw=L["yaw"], scale=L["scale"] * s)
+    for model in lamp_models(kind):
+        props.place(model, x, y, z + L["lift"] * s, yaw=L["yaw"], scale=L["scale"] * s)
     lx, ly, lz = L["light"]
     r, g, b = colour or L["colour"]
     m.add_entity("light", (x + lx * s, y + ly * s, z + lz * s),

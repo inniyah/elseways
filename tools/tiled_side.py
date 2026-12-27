@@ -487,7 +487,7 @@ def build_level(lv, ctx, frame, Y):
                               colour(c) if c else None, sprop(o.properties, "radio"), sprop(o.properties, "rayos"))
                 lights += 1
                 if L["night"]:
-                    glows.add(L["model"])
+                    glows.update(lm.lamp_models(kind))
                 built += 1
                 continue
             if kind == "puerta":

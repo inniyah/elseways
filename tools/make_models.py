@@ -19,6 +19,8 @@ wall: placed on a wall's face, facing out, it stands out of it.
                      night script leaves lit (indoors)
   farol              a lantern on an iron arm out of the wall
   farola             a street lamp: an iron post with a lantern on top, 67 high
+  <lamp>_luz         the glass and the floor of a lamp's lantern, in the same
+                     place, which cast no shadows: its light is inside
 """
 
 import math
@@ -168,50 +170,57 @@ def shutters(m, w, h):
     m.box("iron", x1 + 1, 0, z0 + 2, x1 + 2, 1.0, z0 + 3)
 
 
-def lantern(m, cx, cy, z0, w=7.0, h=9.0):
+def lantern(m, lit, cx, cy, z0, w=7.0, h=9.0):
     """A lantern of iron and glowing glass, its bottom at z0: four panes,
-    iron at its corners, a floor and a roof with a knob."""
+    iron at its corners, a floor and a roof with a knob. Its light is in
+    it: what of it would hide the light all round, the glass and the floor,
+    goes in lit, a model that casts no shadows; the corners and the roof
+    cast theirs, as a lantern's."""
     hw = w / 2.0
     x0, x1, y0, y1 = cx - hw, cx + hw, cy - hw, cy + hw
     z1 = z0 + h
     # the glass, a little inside the corners
     g = 0.4
-    m.quad("glass", (x0 + g, y1 - g, z0 + 1), (x1 - g, y1 - g, z0 + 1), (x1 - g, y1 - g, z1 - 1), (x0 + g, y1 - g, z1 - 1))
-    m.quad("glass", (x1 - g, y0 + g, z0 + 1), (x0 + g, y0 + g, z0 + 1), (x0 + g, y0 + g, z1 - 1), (x1 - g, y0 + g, z1 - 1))
-    m.quad("glass", (x0 + g, y0 + g, z0 + 1), (x0 + g, y1 - g, z0 + 1), (x0 + g, y1 - g, z1 - 1), (x0 + g, y0 + g, z1 - 1))
-    m.quad("glass", (x1 - g, y1 - g, z0 + 1), (x1 - g, y0 + g, z0 + 1), (x1 - g, y0 + g, z1 - 1), (x1 - g, y1 - g, z1 - 1))
+    lit.quad("glass", (x0 + g, y1 - g, z0 + 1), (x1 - g, y1 - g, z0 + 1), (x1 - g, y1 - g, z1 - 1), (x0 + g, y1 - g, z1 - 1))
+    lit.quad("glass", (x1 - g, y0 + g, z0 + 1), (x0 + g, y0 + g, z0 + 1), (x0 + g, y0 + g, z1 - 1), (x1 - g, y0 + g, z1 - 1))
+    lit.quad("glass", (x0 + g, y0 + g, z0 + 1), (x0 + g, y1 - g, z0 + 1), (x0 + g, y1 - g, z1 - 1), (x0 + g, y0 + g, z1 - 1))
+    lit.quad("glass", (x1 - g, y1 - g, z0 + 1), (x1 - g, y0 + g, z0 + 1), (x1 - g, y0 + g, z1 - 1), (x1 - g, y1 - g, z1 - 1))
     c = 0.8
     for x, y in ((x0, y0), (x1 - c, y0), (x0, y1 - c), (x1 - c, y1 - c)):
         m.solid("iron", x, y, z0 + 1, x + c, y + c, z1 - 1)
-    m.solid("iron", x0 - 0.5, y0 - 0.5, z0, x1 + 0.5, y1 + 0.5, z0 + 1)            # floor
+    lit.solid("iron", x0 - 0.5, y0 - 0.5, z0, x1 + 0.5, y1 + 0.5, z0 + 1)          # floor
     m.solid("iron", x0 - 1, y0 - 1, z1 - 1, x1 + 1, y1 + 1, z1)                    # roof
     m.solid("iron", x0 + 1, y0 + 1, z1, x1 - 1, y1 - 1, z1 + 1.5)
     m.solid("iron", cx - 0.75, cy - 0.75, z1 + 1.5, cx + 0.75, cy + 0.75, z1 + 3)  # knob
 
 
-def wall_lantern(m):
+def wall_lantern(m, lit):
     """farol: a lantern on an iron arm out of the wall; its middle is 12
     out of the wall and the origin, at the wall, is level with it."""
     m.box("iron", -2, 0, -1, 2, 0.75, 7)                      # the plate on the wall
     m.box("iron", -0.6, 0.75, 4.5, 0.6, 12, 5.7)              # the arm
     m.solid("iron", -0.4, 11.6, 0.0, 0.4, 12.4, 5.7)          # down to the lantern
-    lantern(m, 0, 12, -10, 6, 8)
+    lantern(m, lit, 0, 12, -10, 6, 8)
 
 
-def street_lamp(m):
+def street_lamp(m, lit):
     """farola: an iron post with a lantern on top; the origin is at its
     foot. The lantern's middle is 62 up."""
     m.solid("iron", -3, -3, 0, 3, 3, 4)                        # the foot
     m.solid("iron", -2, -2, 4, 2, 2, 7)
     m.solid("iron", -1, -1, 7, 1, 1, 54)                       # the post
-    m.solid("iron", -2.5, -2.5, 54, 2.5, 2.5, 56)              # under the lantern
-    lantern(m, 0, 0, 56, 8, 11)
+    lit.solid("iron", -2.5, -2.5, 54, 2.5, 2.5, 56)            # under the lantern
+    lantern(m, lit, 0, 0, 56, 8, 11)
 
 
 MODELS = {
     "ventana": lambda m: frame(m, 16, 22),
     "ventana_arco": lambda m: frame(m, 16, 26, top_round=True),
     "ventana_postigos": lambda m: (frame(m, 16, 22), shutters(m, 16, 22)),
+}
+# lamps: their light is in them; <name>_luz is the part that would hide it
+# (its glass, its floor), which casts no shadows
+LAMPS = {
     "farol": wall_lantern,
     "farola": street_lamp,
 }
@@ -243,9 +252,29 @@ def textures():
     masks.save(os.path.join(OUT, "ventanas_masks.png"))
 
 
+def write(name, m, shadow=True):
+    d = os.path.join(OUT, name)
+    os.makedirs(d, exist_ok=True)
+    with open(os.path.join(d, "tris.obj"), "w") as f:
+        f.write(m.obj())
+    with open(os.path.join(d, "obj.cfg"), "w") as f:
+        f.write("objload tris.obj\n"
+                "objskin * ../ventanas_skin.png ../ventanas_masks.png\n"
+                "mdlglow %d 0 0\n"
+                "mdlbrightglow 1\n"
+                "mdlcullface 0\n"
+                "mdlcollide 0\n" % GLOW + ("" if shadow else "mdlshadow 0\n"))
+    print("wrote %s: %d triangles" % (d, len(m.tris)))
+
+
 def main():
     os.makedirs(OUT, exist_ok=True)
     textures()
+    for name, make in LAMPS.items():
+        m, lit = Mesh(), Mesh()
+        make(m, lit)
+        write(name, m)
+        write(name + "_luz", lit, shadow=False)
     for name, make in MODELS.items():
         m = Mesh()
         make(m)
