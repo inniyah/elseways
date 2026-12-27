@@ -369,7 +369,10 @@ def build(path, root, name=None, out=print):
                         m.fill(*box(i, j, z0 + 12, z0 + 28), tex=s)
                 elif p == "columna":
                     a, e = cell // 4, cell - cell // 4
-                    m.fill(*box(i, j, z0, z1, a, e), tex=s)
+                    # up to the ceiling: the floor above stays its own, not
+                    # a square of the column's stone on it
+                    ztop = z1 - b.thick if k + 1 in b.floors else z1
+                    m.fill(*box(i, j, z0, ztop, a, e), tex=s)
                     if z1 - z0 >= 24:
                         m.fill(*box(i, j, z0, z0 + 4), tex=s)
                         m.fill(*box(i, j, z1 - b.thick - 4, z1 - b.thick), tex=s)
