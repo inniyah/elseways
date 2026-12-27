@@ -555,8 +555,10 @@ def build(path, root, name=None, out=print):
         art += "\n// lit windows and lamps: their glow, at night (mapscripts/pathlevel.lua)\nmapglows = \"%s\"\n" \
             % " ".join(sorted(glows))
     art += "\n// made by tools/tiled_building.py from %s\n" % os.path.basename(path)
-    art += "// no paths yet: the player walks freely\n"
+    art += "// no paths: the player walks freely, seen from above by storeys, cut\n"
+    art += "// at mapstorey over the floor the player is on (mapscripts/pathlevel.lua)\n"
     art += 'mapgraph = ""\nmappath = ""\nmappathwidth = 64\n'
+    art += 'mapview = "planta"\nmapstorey = %d\n' % int(sprop(src.properties, "corte", max(24, b.height - 20)))
     # the floors, each at its storey's height, every other tile (the engine
     # looks 48 round the player)
     floors = []

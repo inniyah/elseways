@@ -985,7 +985,11 @@ void rendermapmodel(int idx, int anim, const vec &o, float yaw, float pitch, flo
     // is in front of the cut, rather than shown sliced, and whole otherwise;
     // its shadow too. Not big things (the ground's tiles, buildings): those
     // are shown in section.
-    if(viewcut > 0 && !drawtex && radius <= 160 &&
+    // What is lower than the floor the cut keeps (viewcutfloor), by its
+    // middle, stays whole: the player and what stands on the floor, seen
+    // from above a storey cut at its top.
+    extern float viewcutfloor;
+    if(viewcut > 0 && !drawtex && radius <= 160 && center.z > viewcutfloor &&
        vec(camera1->yaw*RAD, 0.0f).dot(vec(center).sub(camera1->o)) < viewcut) // level, as the cut is
         return;
     // In front of where the player is (modelcut), only what could hide it

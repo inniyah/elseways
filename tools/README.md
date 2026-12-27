@@ -415,10 +415,15 @@ floors and a roof, stairs from the courtyard to the walk, a well:
 
     python3 tools/tiled_building.py tools/tiled/castillo.tmx .
 
-For now the player walks freely in it, with a chase camera on a leash
-(`freecam`: the mouse or the right stick turn it, the wheel or the
-triggers bring it nearer, the shoulder buttons or Z and X take it round); paths, squares and free zones, with their
-heights, come next. `make_tileset.py` makes `plano.tsx`.
+The player walks freely in it, seen from above by storeys (`mapview =
+"planta"` in its art): everything higher than `mapstorey` (the storey's
+height less 20, or the map's property `corte`) over the floor the player
+is on is cut away, the storeys above, the roof, the tops of the walls, and
+the camera looks down on the storey as on a plan, from the same side as it
+goes (`camstorey`; the shoulder buttons, or Z and X, take it round; the
+wheel or the triggers bring it nearer). Up or down the stairs, the cut goes
+up or down with the player. Doors (`puerta`) lead to other levels: a street
+seen from the side, a world map. `make_tileset.py` makes `plano.tsx`.
 
 ## Floors, for the view cut
 

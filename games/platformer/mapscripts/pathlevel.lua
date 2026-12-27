@@ -29,6 +29,24 @@ local function onpath()
 		e.movefloor(floors)
 		e.mapfloor = ""
 	end
+	-- how the level is seen off its paths (mapview): "planta", a building
+	-- by storeys, from above, cut at the top of the player's storey; or as
+	-- the chase camera sees it. Kept by level, as the floors
+	view_by_map = view_by_map or {}
+	local view = e.getalias("mapview") or ""
+	if view ~= "" then
+		view_by_map[e.r_mapname()] = view
+		e.mapview = ""
+	end
+	if view_by_map[e.r_mapname()] == "planta" then
+		e.camstorey = tonumber(e.getalias("mapstorey")) or 44
+		e.freecampitch = -60
+		e.freecamdist = 190
+	else
+		e.camstorey = 0
+		e.freecampitch = -25
+		e.freecamdist = 220
+	end
 	-- a long lens: narrow and from far away, the view is nearly flat, as a
 	-- drawing, and walls cut open by camcut show square sections
 	e.camfov = 35

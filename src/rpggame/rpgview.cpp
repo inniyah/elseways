@@ -50,6 +50,13 @@ namespace view
 	// path, the path's camera again, the change smooth both ways
 	VAR(freecam, 0, 1, 1);
 	FVAR(freecampitch, -90, -25, 90);  // how far it looks down
+	// Buildings by storeys: with camstorey, off the paths, everything higher
+	// than this over the floor the player is on is cut away (the storeys
+	// above, the roof, the tops of the walls), and the chase camera looks
+	// down on the storey as on a plan, the same way round as it goes
+	// (the shoulder buttons and Z and X turn it, freecamround)
+	FVAR(camstorey, 0, 0, 1024);
+	FVAR(camstoreytime, 1, 250, 10000); // how quickly the cut follows the player up and down stairs
 	FVAR(freecamdist, 32, 220, 4096);   // how far it keeps (the wheel and the triggers change it)
 	FVAR(freecamheight, -1024, 6, 1024);
 	FVAR(freecamslack, 0, 0.25f, 1);    // the leash: the player goes this much nearer or further before it pulls
@@ -172,6 +179,8 @@ namespace view
 	static vec freepos(0, 0, 0); // where the camera is, on its leash
 	static int freefwd = 0, freeside = 0; // the keys held, last frame: while they stay, the player keeps going the same way // freeblend: 0 the path's camera, 1 the chase camera
 	static bool wasfree = false;
+	static bool storeyset = false;
+	static float storeyz = -1e6f;
 
 	static void resetstate()
 	{
@@ -766,12 +775,22 @@ namespace view
 			vec focus = vec(d->o).add(vec(0, 0, freecamheight));
 			vec2 off = vec2(freepos).sub(vec2(focus));
 			if(off.iszero()) off = vec2(0, -1);
+			// by storeys, the camera keeps the way round it was, as over a
+			// plan: it isn't dragged round behind the player
+			static vec2 storeyoff(0, -1);
+			if(camstorey > 0)
+			{
+				if(!storeyset) { storeyoff = vec2(off).normalize(); storeyset = true; }
+				off = vec2(storeyoff).mul(off.magnitude());
+			}
+			else storeyset = false;
 			if(freeturn)
 			{
 				// round the player: by the mouse at once, by a button's 45 degrees over a moment
 				float step = freeturn;
 				if(fabs(freeturn) >= 45 - 1e-3f || fabs(freeturn) > 30) step = freeturn * min(1.0f, float(curtime) / 120.0f);
 				off.rotate_around_z(-step * RAD);
+				if(camstorey > 0) storeyoff = vec2(off).normalize();
 				freeturn -= step;
 				if(fabs(freeturn) < 0.01f) freeturn = 0;
 			}
@@ -794,7 +813,8 @@ namespace view
 				return len <= 0 || (raycube(focus, vec(ray).div(len), len, RAY_CLIPMAT|RAY_POLY) >= len && !between(at, waist));
 			};
 			float wantup = freeup;
-			if(!clear(tilt, flat)) wantup = min(freeup + 15, 60.0f);
+			if(camstorey > 0) wantup = 0; // what is higher is cut away: nothing to look over
+			else if(!clear(tilt, flat)) wantup = min(freeup + 15, 60.0f);
 			else if(freeup > 0 && clear(max(freepitch - max(freeup - 10, 0.0f), -80.0f), flat)) wantup = max(freeup - 10, 0.0f);
 			freeup += (wantup - freeup) * (1 - expf(-float(curtime) / (wantup > freeup ? 300.0f : 1200.0f)));
 			tilt = max(freepitch - freeup, -80.0f);
@@ -804,7 +824,7 @@ namespace view
 			// it, and slides along it as it is pulled
 			vec show = freepos, ray = vec(freepos).sub(focus);
 			float len = ray.magnitude();
-			if(len > 0)
+			if(len > 0 && camstorey <= 0)
 			{
 				float hit = raycube(focus, vec(ray).div(len), len, RAY_CLIPMAT|RAY_POLY);
 				if(hit < len) show = freepos = vec(focus).add(vec(ray).mul(max(hit - camradius, 4.0f) / len));
@@ -823,6 +843,18 @@ namespace view
 			// the player's own field of view, not the paths' long lens
 			if(camfov > 0) viewfov = camfov + (freecamfov - camfov) * freeblend;
 		}
+		// by storeys: all of the view higher than camstorey over the
+		// player's floor is cut away (viewcut everywhere); the cut follows
+		// the player up and down the stairs, a moment after
+		if(camstorey > 0 && free)
+		{
+			float want = cutfloor(d) + camstorey;
+			if(storeyz < -1e5f || fabs(want - storeyz) > 512) storeyz = want;
+			else storeyz += (want - storeyz) * (1 - expf(-float(curtime) / camstoreytime));
+			viewcut = 1e5f;
+			viewcutfloor = storeyz;
+		}
+		else storeyz = -1e6f;
 
 		tempcamera = *d;
 		tempcamera.reset();
