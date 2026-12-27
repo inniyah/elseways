@@ -174,6 +174,8 @@ namespace view
 	static float cutamount = 0; // how far in the cut has come, 0 to 1
 	static int cutseen = 0;     // when walls last hid the player indoors
 	static float liftnow = 0;   // degrees the camera is raised by to see the player
+	static float liftheld = 0;  // the lift wanted lately, and when
+	static int liftheldmillis = 0;
 	static bool pathcamset = false;
 
 	static float freeyaw = 0, freepitch = 0, freeblend = 0, freemoveyaw = 0, freeup = 0, freeturn = 0;
@@ -196,7 +198,7 @@ namespace view
 		camside = 1;
 		pathat = -1;
 		jumpsused = 0;
-		liftnow = 0;
+		liftnow = liftheld = 0;
 	}
 
 	// on respawning or teleporting: the paths stay
@@ -780,11 +782,15 @@ namespace view
 			};
 			// only over what is wide, as a hill or a wall: not a column or a
 			// post, which hide the player a moment as the player goes by, and
-			// beside which the camera sees along the path
+			// beside which the camera sees along the path. Once up, it stays
+			// up while the player is hidden from below: the edge of a hill,
+			// going by, would make it seem narrow and wide by turns, and the
+			// camera jump up again and again
 			vec cam0 = vec(camfocus).sub(vec(yawnow * RAD, pitchnow * RAD).mul(dist));
 			bool narrow = false;
-			for(int s = -1; s <= 1 && !narrow; s += 2)
-				if(sees(vec(waist).add(vec(side).mul(s * camliftwide)), cam0)) narrow = true;
+			if(liftnow < 1)
+				for(int s = -1; s <= 1 && !narrow; s += 2)
+					if(sees(vec(waist).add(vec(side).mul(s * camliftwide)), cam0)) narrow = true;
 			if(!narrow) for(float lift = 0; lift <= camliftmax; lift += 5)
 			{
 				vec cam = vec(camfocus).sub(vec(yawnow * RAD, (pitchnow - lift) * RAD).mul(dist));
@@ -793,6 +799,14 @@ namespace view
 			}
 			raymodelmin = 0;
 		}
+		// and what it wanted lately, a moment longer: over a hill's uneven
+		// top, the player hidden and seen by turns, it doesn't bob
+		if(wantlift >= liftheld || lastmillis - liftheldmillis > 800 || lastmillis < liftheldmillis)
+		{
+			liftheld = wantlift;
+			liftheldmillis = lastmillis;
+		}
+		else wantlift = liftheld;
 		float liftrate = camsmooth > 0 ? 1 - expf(-float(curtime) / (camsmooth * (wantlift > liftnow ? 2 : 8))) : 1;
 		liftnow += (wantlift - liftnow) * liftrate;
 		if(liftnow > 0.05f) dir = vec(yawnow * RAD, (pitchnow - liftnow) * RAD);
