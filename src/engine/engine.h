@@ -514,15 +514,17 @@ struct matkind
     int fog, deep, spec, fallspec;
     float refract, fallrefract, glowmin, glowmax;
     vec2 flow; // units a second its surface goes, and pushes what is in it
+    float foam; // how much foam on water by its shores, round what stands in it; < 0: waterfoam
 
     matkind() : colour(0, 0, 0), deepcolour(0, 0, 0), deepfade(0, 0, 0), refractcolour(0, 0, 0), fallcolour(0, 0, 0), fallrefractcolour(0, 0, 0),
-                fog(0), deep(0), spec(0), fallspec(0), refract(0), fallrefract(0), glowmin(0), glowmax(0), flow(0, 0) {}
+                fog(0), deep(0), spec(0), fallspec(0), refract(0), fallrefract(0), glowmin(0), glowmax(0), flow(0, 0), foam(-1) {}
     void init(uint volume); // as the first kind of its volume is now
 };
 extern matkind &getmatkind(uint mat);
 extern const char *matkindname(uint mat);
 extern int newmatkind(const char *name, uint volume);
 static inline const vec2 &getmatflow(uint mat) { return getmatkind(mat).flow; }
+extern void addwaterripple(const vec &o, float strength);
 
 #define GETMATIDXVAR(name, vol, var, type) \
     type get##name##var(int mat) \

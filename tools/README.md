@@ -474,6 +474,12 @@ Python they are `lm.kind("rio_este")`:
 
     m.set_material((x0, y0, z0), (x1, y1, z1), lm.kind("rio_este"))
 
+Water foams where it is shallow, by its shores and round what stands in
+it: `waterfoam` (how much, 0 to 1) and `waterfoamwidth` (down to how deep)
+in a map's art, or a kind's `foam` (rivers more, the swamp hardly). Rings
+of ripples spread from where something goes into the water or wades
+through it (`waterripplespeed`; `waterripple X Y Z STRENGTH` makes one).
+
 ## Named materials
 
 `config/materials.cfg` holds ready-made materials, each an alias

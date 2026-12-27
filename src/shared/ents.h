@@ -71,6 +71,8 @@ struct physent                                  // base entity type, can be affe
 
     ushort timeinair;
     ushort inwater;          // the volume of the material (MATF_VOLUME) the player is in, or MAT_AIR
+    bool wading;             // the water's surface goes across the player: ripples (physics.cpp)
+    int lastripple;
     bool jumping, flying;
 
     schar move, strafe, altitude, crouching;
@@ -98,6 +100,8 @@ struct physent                                  // base entity type, can be affe
     void reset()
     {
         inwater = 0;
+        wading = false;
+        lastripple = 0;
         timeinair = 0;
         eyeheight = maxheight;
         jumping = false;

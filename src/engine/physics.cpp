@@ -1865,6 +1865,31 @@ bool moveplayer(physent *pl, int moveres, bool local, int curtime)
     else if(pl->inwater && !water) game::physicstrigger(pl, local, 0, 1, pl->inwater);
     pl->inwater = water ? material&MATF_VOLUME : int(MAT_AIR);
 
+    // ripples on water whose surface goes across the player: going into it
+    // (falling in, the faster the stronger) and wading through it
+    if(pl->state == CS_ALIVE)
+    {
+        vec feet = pl->feetpos();
+        bool wading = false;
+        float surface = 0;
+        if((lookupmaterial(vec(feet.x, feet.y, feet.z + 1))&MATF_VOLUME) == MAT_WATER)
+        {
+            float top = pl->o.z + pl->aboveeye;
+            for(surface = feet.z + 2; surface < top; surface += 2)
+                if((lookupmaterial(vec(feet.x, feet.y, surface))&MATF_VOLUME) != MAT_WATER) break;
+            wading = surface < top;
+            surface = floorf(surface - 1);
+        }
+        if(wading)
+        {
+            float speed = vec2(pl->vel.x, pl->vel.y).magnitude();
+            vec at(feet.x, feet.y, surface);
+            if(!pl->wading) { addwaterripple(at, clamp(0.3f + max(-pl->vel.z, 0.0f)/250.0f, 0.3f, 1.0f)); pl->lastripple = lastmillis; }
+            else if(speed > 10 && lastmillis - pl->lastripple > 280) { addwaterripple(at, clamp(speed/180.0f, 0.12f, 0.45f)); pl->lastripple = lastmillis; }
+        }
+        pl->wading = wading;
+    }
+
     if(pl->state==CS_ALIVE && (pl->o.z < 0 || (material&MAT_DEATH && nastylava))) game::suicide(pl);
 
     return true;

@@ -185,8 +185,9 @@ ICOMMAND(matkind, "ss", (char *name, char *volume),
 // matkindset NAME SETTING VALUES: a setting of a kind of water, lava or
 // glass: colour (R G B, 0 to 255), and as for watercolour and the rest,
 // deepcolour, deepfade, refractcolour, fallcolour, fallrefractcolour, fog,
-// deep, spec, refract, fallspec, fallrefract, glowmin, glowmax; and flow
-// (X Y: units a second its surface goes, and pushes what is in it). The
+// deep, spec, refract, fallspec, fallrefract, glowmin, glowmax; flow
+// (X Y: units a second its surface goes, and pushes what is in it); and
+// foam (0 to 1: by the shores and round what stands in it, as waterfoam). The
 // four kinds of old (water2...) set their variables
 static bool setmatkind(matkind &k, const char *setting, float x, float y, float z)
 {
@@ -210,6 +211,7 @@ static void matkindset(const char *name, const char *setting, float x, float y, 
     matkind &k = getmatkind(mat);
     int idx = mat&MATF_INDEX;
     if(!strcmp(setting, "flow")) { k.flow = vec2(x, y); return; }
+    if(!strcmp(setting, "foam")) { k.foam = clamp(x, 0.0f, 1.0f); return; }
     if(idx < 4)
     {
         // water2colour and the rest

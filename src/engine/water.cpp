@@ -598,8 +598,46 @@ void renderwaterfalls()
     }
 }
 
+// Foam on water where it is shallow, by its shores and round what stands
+// in it: how much (waterfoam, or a kind's foam) and how far from them
+// (waterfoamwidth, units of depth)
+FVARR(waterfoam, 0, 0.7f, 1);
+FVARR(waterfoamwidth, 0.5f, 16, 64);
+// Ripples: rings that spread on the water from where something goes into
+// it or wades through it (physics.cpp), as many as MAXRIPPLES at once
+FVARR(waterripplespeed, 1, 40, 1000);
+#define MAXRIPPLES 8
+struct waterripple { vec o; float strength; int start; };
+static waterripple ripples[MAXRIPPLES];
+static int nextripple = 0;
+
+void addwaterripple(const vec &o, float strength)
+{
+    waterripple &r = ripples[nextripple];
+    nextripple = (nextripple + 1) % MAXRIPPLES;
+    r.o = o;
+    r.strength = clamp(strength, 0.0f, 1.0f);
+    r.start = lastmillis;
+}
+ICOMMAND(waterripple, "ffff", (float *x, float *y, float *z, float *strength), addwaterripple(vec(*x, *y, *z), *strength));
+
+static void setrippleparams()
+{
+    // each: where (x, y), how far it has spread, how strong it still is
+    vec4 data[MAXRIPPLES];
+    loopi(MAXRIPPLES)
+    {
+        const waterripple &r = ripples[i];
+        float age = r.start > 0 && lastmillis >= r.start ? (lastmillis - r.start)/1000.0f : 1e3f;
+        if(age > 3 || r.strength <= 0) { data[i] = vec4(-1e4f, -1e4f, 0, 0); continue; }
+        data[i] = vec4(r.o.x, r.o.y, age*waterripplespeed, r.strength*expf(-1.5f*age));
+    }
+    GLOBALPARAMV(waterripples, data, MAXRIPPLES);
+}
+
 void renderwater()
 {
+    setrippleparams();
     loopk(MAXMATKINDS)
     {
         vector<materialsurface> &surfs = watersurfs[k];
@@ -648,6 +686,8 @@ void renderwater()
             deepfade.z ? calcfogdensity(deepfade.z) : -1e4f,
             deep ? calcfogdensity(deep) : -1e4f);
         GLOBALPARAMF(waterspec, spec/100.0f);
+        float foam = getmatkind(MAT_WATER+k).foam;
+        GLOBALPARAMF(waterfoamparams, foam < 0 ? waterfoam : foam, 1.0f/waterfoamwidth, lastmillis/1000.0f);
         GLOBALPARAMF(waterreflect, reflectscale, reflectscale, reflectscale, waterreflectstep);
         GLOBALPARAMF(waterrefract, refractcolor.x*refractscale, refractcolor.y*refractscale, refractcolor.z*refractscale, refract*viewh);
 
