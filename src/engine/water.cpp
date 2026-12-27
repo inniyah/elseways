@@ -444,6 +444,7 @@ void preloadwatershaders(bool force)
     useshaderbyname("waterfog");
 
     useshaderbyname("waterminimap");
+    useshaderbyname("mud");
 }
 
 static float wfwave = 0.0f;
@@ -700,6 +701,9 @@ void renderwater()
 
         Shader *aboveshader = NULL;
         if(drawtex == DRAWTEX_MINIMAP) SETWATERSHADER(above, waterminimap);
+        // mud (a kind that is thick): a surface of its own, lit, not seen
+        // through (shader mud)
+        else if(getmatkind(MAT_WATER+k).thick > 0) SETWATERSHADER(above, mud);
         else if(caustics && causticscale && causticmillis)
         {
             if(waterreflect) SETWATERSHADER(above, waterreflectcaustics);

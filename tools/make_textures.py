@@ -12,6 +12,10 @@ texture packs don't have: written to media/textures/lamiae/.
                ground at the bottom; where there is none, transparent)
   hielo        ice: pale blue, clouded, with cracks (hielo.png), and its
                normals (hielo_n.png), the cracks cut into it
+  barro        mud, thick as chocolate: dark brown in slow lumps and folds
+               (barro.png), and its normals (barro_n.png)
+  arenas       quicksand: wet sand, grained, in soft ripples (arenas.png,
+               arenas_n.png)
 """
 
 import math
@@ -157,9 +161,71 @@ def blades():
     im.save(os.path.join(OUT, "briznas.png"))
 
 
+def _field(size, seed, falloff, lo=1.0, hi=None):
+    """Noise that repeats at the edges, of features from size/hi to size/lo
+    across: random, filtered by frequency (the larger falloff, the
+    smoother); from -1 to 1."""
+    import numpy as np
+    r = np.random.default_rng(seed)
+    f = np.fft.fft2(r.standard_normal((size, size)))
+    k = np.fft.fftfreq(size) * size
+    kk = np.sqrt(k[:, None] ** 2 + k[None, :] ** 2)
+    w = 1.0 / np.maximum(kk, lo) ** falloff
+    w[kk < lo] = 0
+    if hi:
+        w[kk > hi] = 0
+    h = np.real(np.fft.ifft2(f * w))
+    return h / np.abs(h).max()
+
+
+def _save(rgb, h, strength, name):
+    """The colour, and the normals of the heights h (0 to 1), as name.png
+    and name_n.png."""
+    import numpy as np
+    Image.fromarray(np.clip(rgb, 0, 255).astype("uint8"), "RGB").save(os.path.join(OUT, name + ".png"))
+    dx = (np.roll(h, -1, 1) - np.roll(h, 1, 1)) * strength
+    dy = (np.roll(h, -1, 0) - np.roll(h, 1, 0)) * strength
+    n = np.stack([-dx, -dy, np.ones_like(h)], -1)
+    n /= np.linalg.norm(n, axis=-1, keepdims=True)
+    Image.fromarray((128 + 127 * n).astype("uint8"), "RGB").save(os.path.join(OUT, name + "_n.png"))
+
+
+def mud():
+    """Mud, thick as chocolate: in slow lumps and folds, lighter on top of
+    them and darker in between."""
+    import numpy as np
+    n = 512
+    lumps = _field(n, 21, 2.2, 2, 40)
+    folds = np.abs(_field(n, 22, 1.6, 3, 60))       # creases where it folded on itself
+    h = 0.8 * lumps - 0.35 * folds + 0.012 * _field(n, 23, 1.0, 40, 200)
+    h = (h - h.min()) / (h.max() - h.min())
+    tone = 0.7 * h + 0.3 * (0.5 + 0.5 * _field(n, 24, 2.0, 1, 8))
+    dark, light = np.array([40, 25, 14]), np.array([96, 64, 38])
+    rgb = dark + (light - dark) * tone[..., None]
+    _save(rgb, h, 22.0, "barro")
+
+
+def quicksand():
+    """Quicksand: wet sand, grained, in soft ripples that wander."""
+    import numpy as np
+    n = 512
+    y = np.arange(n)[:, None] * np.ones((1, n))
+    wander = _field(n, 31, 2.0, 1, 6)
+    ripples = np.sin(2 * np.pi * (y / n * 9 + 1.5 * wander))     # 9 across, wavering
+    h = 0.5 + 0.25 * ripples + 0.2 * _field(n, 32, 2.0, 2, 30) + 0.05 * _field(n, 33, 0.3, 60, 256)
+    h = (h - h.min()) / (h.max() - h.min())
+    grain = _field(n, 34, 0.0, 100, 256)
+    tone = 0.6 * h + 0.25 * (0.5 + 0.5 * _field(n, 35, 2.0, 1, 10)) + 0.15 * (0.5 + 0.5 * grain)
+    dark, light = np.array([104, 82, 50]), np.array([176, 148, 100])
+    rgb = dark + (light - dark) * tone[..., None]
+    _save(rgb, h, 9.0, "arenas")
+
+
 if __name__ == "__main__":
     os.makedirs(OUT, exist_ok=True)
     window()
     blades()
     ice()
+    mud()
+    quicksand()
     print("wrote", OUT)
