@@ -362,8 +362,8 @@ Pieces not on the grid of tiles, as objects:
   wall; `farola`, a street lamp of iron, standing on the ground under the
   point (at `profundidad` `atras`). The lanterns' glass glows and their
   light is on at night (light group 1), as the windows'. Every lamp's light
-  casts shadows: a lantern's corners and roof cast theirs on the wall, and
-  its glass and floor are a model apart (`farol_luz`, `farola_luz`,
+  casts shadows: a lantern's roof, arm and post cast theirs, and its glass,
+  corners and floor are a model apart (`farol_luz`, `farola_luz`,
   tools/make_models.py) that casts none, as the light is inside. `escala`, `radio`
   and `color` change them. In Python: `lamiaemap.place_lamp(map, props,
   kind, x, y, z)`; the castle of `cave_castle.py` has torches.

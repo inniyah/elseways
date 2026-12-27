@@ -173,9 +173,10 @@ def shutters(m, w, h):
 def lantern(m, lit, cx, cy, z0, w=7.0, h=9.0):
     """A lantern of iron and glowing glass, its bottom at z0: four panes,
     iron at its corners, a floor and a roof with a knob. Its light is in
-    it: what of it would hide the light all round, the glass and the floor,
-    goes in lit, a model that casts no shadows; the corners and the roof
-    cast theirs, as a lantern's."""
+    it: what of it is round the light, the glass, the corners and the floor,
+    goes in lit, a model that casts no shadows (so near the light, the
+    corners cast wide wedges of shadow across the ground); the roof casts
+    its shadow up the wall."""
     hw = w / 2.0
     x0, x1, y0, y1 = cx - hw, cx + hw, cy - hw, cy + hw
     z1 = z0 + h
@@ -187,7 +188,7 @@ def lantern(m, lit, cx, cy, z0, w=7.0, h=9.0):
     lit.quad("glass", (x1 - g, y1 - g, z0 + 1), (x1 - g, y0 + g, z0 + 1), (x1 - g, y0 + g, z1 - 1), (x1 - g, y1 - g, z1 - 1))
     c = 0.8
     for x, y in ((x0, y0), (x1 - c, y0), (x0, y1 - c), (x1 - c, y1 - c)):
-        m.solid("iron", x, y, z0 + 1, x + c, y + c, z1 - 1)
+        lit.solid("iron", x, y, z0 + 1, x + c, y + c, z1 - 1)
     lit.solid("iron", x0 - 0.5, y0 - 0.5, z0, x1 + 0.5, y1 + 0.5, z0 + 1)          # floor
     m.solid("iron", x0 - 1, y0 - 1, z1 - 1, x1 + 1, y1 + 1, z1)                    # roof
     m.solid("iron", x0 + 1, y0 + 1, z1, x1 - 1, y1 - 1, z1 + 1.5)
