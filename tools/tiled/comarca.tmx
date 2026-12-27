@@ -109,10 +109,10 @@
   <object id="9" type="inicio" x="300" y="1060">
    <point/>
   </object>
-  <object id="10" type="bosque" x="700" y="560" width="260" height="220"/>
+  <object id="10" type="bosque" x="700" y="200" width="300" height="240"/>
   <object id="11" type="bosque" x="1700" y="400" width="250" height="300"/>
   <object id="12" type="bosque" x="80" y="1250" width="200" height="160"/>
-  <object id="13" type="arbol" x="420" y="1000">
+  <object id="13" type="arbol" x="150" y="960">
    <point/>
   </object>
  </objectgroup>

@@ -259,6 +259,7 @@ def build(path, root, name=None, out=print):
     # --- paths ---------------------------------------------------------------
     edges = []  # (from id or -1, to id or -1, points, width, cut, coins, level or None)
     levels = []
+    views = []      # in front of the levels, the camera's: no trees
     here = os.path.dirname(os.path.abspath(path))
 
     def place_level(f, pts, ends, o):
@@ -325,6 +326,10 @@ def build(path, root, name=None, out=print):
         for x, y in (lo[:2], hi[:2]):
             if not (0 <= x <= W and 0 <= y <= H):
                 raise Problem("the level %s along the path at %s goes out of the map" % (f, where(*o.points()[0])))
+        # and in front of it, where the camera is (520 away, as on its own),
+        # no trees: the camera would rise over them, to see the player
+        vlo, vhi = frame.box((-64, front, 0), (L + 64, 600, 0))
+        views.append((vlo[:2], vhi[:2]))
         return {"lv": lv, "frame": frame, "base": base, "box": (lo[:2], hi[:2]), "width": lv.width,
                 "from": frame.pt(0, 0), "to": frame.pt(L, 0)}
     pl = src.layer("caminos") or src.layer("paths")
@@ -475,6 +480,9 @@ def build(path, root, name=None, out=print):
             start = world(*o.points()[0])
         elif kind == "arbol":
             x, y = world(*o.points()[0])
+            if any(lo[0] <= x <= hi[0] and lo[1] <= y <= hi[1] for lo, hi in views):
+                out("aviso: the tree at %s stands in front of a level, where the camera is: it will rise over it"
+                    % where(o.x, o.y))
             props.place(prop(o.properties, "modelo", "") or TREES[len(props.placed) % len(TREES)],
                         x, y, terrain.height(x, y) - 1, scale=prop(o.properties, "escala", 100), room=24)
         elif kind == "moneda":
@@ -544,13 +552,18 @@ def build(path, root, name=None, out=print):
                 and not insquare(x, y, 16)
                 and not any(lo[0] - 16 <= x <= hi[0] + 16 and lo[1] - 16 <= y <= hi[1] + 16 for lo, hi in boxes))
 
+    def open_view(x, y):
+        return not any(lo[0] <= x <= hi[0] and lo[1] <= y <= hi[1] for lo, hi in views)
+
     for poly in forests:
         xs, ys = [p[0] for p in poly], [p[1] for p in poly]
         area = (min(xs), min(ys), max(xs), max(ys))
         props.scatter(terrain.height, TREES, spacing=36, chance=0.8, room=24, scale=(70, 120), area=area,
-                      where=lambda x, y, z, slope, poly=poly: inside(poly, x, y) and clear(x, y, z, slope))
+                      where=lambda x, y, z, slope, poly=poly: inside(poly, x, y) and clear(x, y, z, slope)
+                      and open_view(x, y))
         props.scatter(terrain.height, BUSHES, spacing=40, chance=0.4, room=10, scale=(70, 130), area=area,
-                      where=lambda x, y, z, slope, poly=poly: inside(poly, x, y) and clear(x, y, z, slope))
+                      where=lambda x, y, z, slope, poly=poly: inside(poly, x, y) and clear(x, y, z, slope)
+                      and open_view(x, y))
     # grass where it is seen: by the paths and the squares
     props.scatter(terrain.height, GRASS, spacing=24, chance=0.4, room=6, scale=(70, 130), area=(0, 0, W, H),
                   where=lambda x, y, z, slope: clear(x, y, z, slope) and (terrain.near_path(x, y, extra=160)
