@@ -522,10 +522,6 @@ slower and the lower the jumps the more of one it covers. With `sink`
 with jumps, and dies all under: quicksand. `barro` is mud for the street,
 and its tile fills half its cell in a side level (property `alto` of the
 tile, 0 to 1, for any special material); `arenas_movedizas` is quicksand.
-Mud is not drawn as water but as a surface of its own (shader `mud`): lit
-as the ground is, of its kind's textures (`kindtextures` in
-`config/especiales.cfg`: colour and normals, from `make_textures.py`),
-still but for a slow heave and the ripples of what goes into it.
 In `calle.tmx`, a puddle of mud past the ditch and a pit of quicksand two
 rows deep further on: in the bottom row, a special material with no ground
 under it stands on a floor a row down. The tiles of `especiales.tsx` keep
