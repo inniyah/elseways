@@ -396,6 +396,7 @@ def tiled_maps():
             pass
     # a level seen from the side: the example street
     import shutil, tiled_side
+    MARGIN_SIDE = tiled_side.MARGIN
     root = tempfile.mkdtemp()
     said = []
     tiled_side.build(os.path.join(os.path.dirname(os.path.abspath(__file__)), "tiled", "calle.tmx"), root,
@@ -403,6 +404,11 @@ def tiled_maps():
     art = open(os.path.join(root, "games", "platformer", "maps", "calle-art.cfg")).read()
     assert "mat_ladrillo" in art and "maphour = 20.0" in art and 'mappath = "40 384 984 384"' in art, art[-400:]
     assert said[-1].endswith("674 tiles, 16 coins, 12 lights, 19 windows, arches, beams and columns"), said
+    # its puddle, of the layer especial, in the hole in the street
+    m = lm.Map.load(os.path.join(root, "games", "platformer", "maps", "calle.ogz"))
+    assert m.cube_at(MARGIN_SIDE + 21 * 16 + 8, 384, 88)[4].material & lm.MATF_VOLUME == lm.MAT_WATER
+    assert m.cube_at(MARGIN_SIDE + 18 * 16 + 8, 384, 104)[4].material & lm.MATF_VOLUME == 0
+    assert lm.special_material("rio_este") == lm.kind("rio_este") and lm.special_material("muerte") == lm.MAT_DEATH
     assert 'mmodel "lamiae/ventana_arco"' in art and 'mmodel "deadkir/torch"' in art and 'mapdoors = "208 320 240 358 casa ' in art and "lamiae/farola" in art, art[:2000]
     # a square, with a street behind and one in front, in one map
     said = []

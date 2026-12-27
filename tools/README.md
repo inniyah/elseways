@@ -491,6 +491,19 @@ Python they are `lm.kind("rio_este")`:
 
     m.set_material((x0, y0, z0), (x1, y1, z1), lm.kind("rio_este"))
 
+In Tiled they are painted: the tileset `tools/tiled/especiales.tsx`
+(`make_tileset.py` makes it) has a tile for each, of property `especial`:
+`agua`, `lava`, `cristal`, `muerte` (what kills), `clip` (an invisible
+wall) and the kinds of `config/especiales.cfg`, rivers with an arrow the
+way they flow. In a side level, a tile layer `especial` sets its tile's
+cell across the whole depth of the path (the street of `calle.tmx` has a
+ditch of water); in a world map, a layer `especial` over the terrain makes
+the water of its cells of that kind, or lava, and `muerte` and `clip` go
+from the bottom up over the ground; in a building, `especial_N` on floor N
+fills what `vacio` dug into it with water or lava (a pool, a moat), and
+`muerte` and `clip` the whole storey. From Python:
+`lamiaemap.special_material(name)`.
+
 Water foams where it is shallow, by its shores and round what stands in
 it: `waterfoam` (how much, 0 to 1) and `waterfoamwidth` (down to how deep)
 in a map's art, or a kind's `foam` (rivers more, the swamp hardly). Rings

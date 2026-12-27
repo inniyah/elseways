@@ -134,7 +134,7 @@ class Building:
         if src.tilewidth != src.tileheight:
             raise Problem("%s: the tiles must be square" % path)
         self.unit = self.cell / float(src.tilewidth)
-        self.storeys, self.floors, self.objects = {}, {}, []
+        self.storeys, self.floors, self.objects, self.specials = {}, {}, [], {}
         for l in src.layers:
             if isinstance(l, tiled.TileLayer):
                 n = numbered(l.name)
@@ -142,8 +142,10 @@ class Building:
                     self.storeys[n[1]] = l
                 elif n and n[0] == "suelo":
                     self.floors[n[1]] = l
+                elif n and n[0] in ("especial", "special"):
+                    self.specials[n[1]] = l
                 else:
-                    raise Problem("%s: a tile layer '%s' is none of planta_N, suelo_N" % (path, l.name))
+                    raise Problem("%s: a tile layer '%s' is none of planta_N, suelo_N, especial_N" % (path, l.name))
             elif isinstance(l, tiled.ObjectLayer):
                 n = numbered(l.name)
                 k = n[1] if n and n[0] == "objetos" else 0
@@ -275,6 +277,29 @@ def build(path, root, name=None, out=print):
                     count += 1
                 else:
                     raise Problem("%s (%d, %d): a %s on a floor: only materials and vacio" % (l.name, i, j, p))
+
+    # special materials (especial_N, tiles of especiales.tsx) on floor N:
+    # water and lava fill what vacio dug into the floor, up to a little under
+    # it (a pool, a moat); what kills and invisible walls, the whole storey
+    for k, l in sorted(b.specials.items()):
+        if k > b.count:
+            raise Problem("%s: especial_%d is above the roof" % (path, k))
+        z = b.tops[k]
+        for j in range(H):
+            for i in range(W):
+                t = l.tile(i, j)
+                if t is None:
+                    continue
+                name = es(str(sprop(t.properties, "especial") or t.kind or ""))
+                try:
+                    mat = lm.special_material(name)
+                except lm.MapError as e:
+                    raise Problem("%s (%d, %d): %s" % (l.name, i, j, e))
+                if mat & lm.MATF_VOLUME in (lm.MAT_WATER, lm.MAT_LAVA):
+                    m.set_material(*box(i, j, max(z - 64, 0) if k == 0 else z - b.thick, z - 2), material=mat)
+                else:
+                    top = b.tops[k + 1] if k < b.count else z + b.height
+                    m.set_material(*box(i, j, z, top), material=mat)
 
     # the stairs: flights, each the tiles of stairs next to each other that
     # go up the same way

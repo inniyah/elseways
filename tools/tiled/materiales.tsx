@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<tileset version="1.10" tiledversion="1.10.2" name="materiales" tilewidth="32" tileheight="32" tilecount="32" columns="8">
- <image source="materiales.png" width="256" height="128"/>
+<tileset version="1.10" tiledversion="1.10.2" name="materiales" tilewidth="32" tileheight="32" tilecount="35" columns="8">
+ <image source="materiales.png" width="256" height="160"/>
  <tile id="0" type="piedra">
   <properties>
    <property name="material" value="piedra"/>
@@ -165,6 +165,21 @@
   <properties>
    <property name="material" value="madera_vieja"/>
    <property name="arriba" value="madera"/>
+  </properties>
+ </tile>
+ <tile id="32" type="marmol">
+  <properties>
+   <property name="material" value="marmol"/>
+  </properties>
+ </tile>
+ <tile id="33" type="adoquin_mojado">
+  <properties>
+   <property name="material" value="adoquin_mojado"/>
+  </properties>
+ </tile>
+ <tile id="34" type="hielo">
+  <properties>
+   <property name="material" value="hielo"/>
   </properties>
  </tile>
 </tileset>

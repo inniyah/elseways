@@ -15,6 +15,12 @@ drawn by floors (tools/tiled_building.py), each a tile of property pieza:
 puerta (door), ventana (window), escalera (stairs, going up where its arrow
 points: turn the tile in Tiled, Z, to turn it), almena (battlement),
 columna (column) and vacio (empty).
+
+And tools/tiled/especiales.tsx and especiales.png: the special materials
+to paint in a layer especial (side levels and world maps) or especial_N
+(buildings): agua, lava, cristal, muerte (what kills), clip (an invisible
+wall) and the kinds of config/especiales.cfg (rivers, a lake, a swamp,
+flowing lava, ice), each a tile of property especial.
 """
 
 import os
@@ -104,8 +110,72 @@ def pieces(out):
     print("wrote %d pieces to %s" % (len(PIECES), os.path.join(out, "plano.tsx")))
 
 
+def special(name):
+    """The picture of a special material: its colour, arrows for the way a
+    river or lava flows, a mark for what kills or walls."""
+    im = Image.new("RGBA", (SIZE, SIZE), (0, 0, 0, 0))
+    d = ImageDraw.Draw(im)
+    S = SIZE - 1
+    lava = name == "lava" or name.startswith("colada")
+    if name == "muerte":
+        d.rectangle((0, 0, S, S), fill=(60, 0, 0, 160), outline=(220, 30, 30, 255), width=2)
+        d.line((6, 6, S - 6, S - 6), fill=(255, 60, 60, 255), width=3)
+        d.line((6, S - 6, S - 6, 6), fill=(255, 60, 60, 255), width=3)
+        return im
+    if name == "clip":
+        d.rectangle((0, 0, S, S), fill=(200, 200, 200, 90), outline=(240, 240, 240, 255), width=2)
+        for k in range(-SIZE, SIZE, 8):
+            d.line((k, S, k + SIZE, 0), fill=(240, 240, 240, 200), width=1)
+        return im
+    colour = {"cristal": (170, 220, 240), "hielo": (200, 235, 250), "lago": (30, 90, 130),
+              "pantano": (70, 80, 30)}.get(name, (210, 80, 20) if lava else (40, 110, 150))
+    d.rectangle((0, 0, S, S), fill=colour + (200,), outline=(255, 255, 255, 120))
+    if not lava and name not in ("cristal", "hielo"):
+        for y in (9, 19):
+            d.arc((3, y - 3, 15, y + 3), 200, 340, fill=(200, 230, 255, 255))
+            d.arc((15, y - 3, 27, y + 3), 20, 160, fill=(200, 230, 255, 255))
+    way = {"este": (1, 0), "oeste": (-1, 0), "norte": (0, -1), "sur": (0, 1)}.get(name.rpartition("_")[2])
+    if way:
+        cx, cy, dx, dy = SIZE // 2, SIZE // 2, way[0], way[1]
+        tip = (cx + dx * 11, cy + dy * 11)
+        d.line((cx - dx * 11, cy - dy * 11) + tip, fill=(255, 255, 255, 255), width=3)
+        d.polygon([tip, (tip[0] - dx * 7 - dy * 6, tip[1] - dy * 7 - dx * 6),
+                   (tip[0] - dx * 7 + dy * 6, tip[1] - dy * 7 + dx * 6)], fill=(255, 255, 255, 255))
+    return im
+
+
+def specials(out):
+    import lamiaemap as lm
+    names = lm.special_names()
+    sheet = Image.new("RGBA", (COLUMNS * SIZE, ((len(names) + COLUMNS - 1) // COLUMNS) * SIZE), (0, 0, 0, 0))
+    xml = []
+    for i, name in enumerate(names):
+        sheet.paste(special(name), ((i % COLUMNS) * SIZE, (i // COLUMNS) * SIZE))
+        xml.append(' <tile id="%d" type="%s">\n  <properties>\n   <property name="especial" value="%s"/>\n'
+                   '  </properties>\n </tile>' % (i, name, name))
+    sheet.save(os.path.join(out, "especiales.png"))
+    with open(os.path.join(out, "especiales.tsx"), "w") as f:
+        f.write('<?xml version="1.0" encoding="UTF-8"?>\n'
+                '<tileset version="1.10" tiledversion="1.10.2" name="especiales" tilewidth="%d" tileheight="%d" '
+                'tilecount="%d" columns="%d">\n <image source="especiales.png" width="%d" height="%d"/>\n%s\n</tileset>\n'
+                % (SIZE, SIZE, len(names), COLUMNS, sheet.size[0], sheet.size[1], "\n".join(xml)))
+    print("wrote %d special materials to %s" % (len(names), os.path.join(out, "especiales.tsx")))
+
+
 def main():
     tiles = [(n, n, None) for n in materials.names()] + LAYERED
+    # the tiles there were keep their numbers, which the levels drawn with
+    # them use; new ones go after them
+    out = os.path.join(HERE, "tiled")
+    try:
+        import re
+        with open(os.path.join(out, "materiales.tsx")) as f:
+            old = re.findall(r'<tile id="(\d+)" type="([^"]+)"', f.read())
+        order = {name: int(i) for i, name in old}
+        first = {t[0]: k for k, t in enumerate(tiles)}
+        tiles.sort(key=lambda t: order.get(t[0], len(order) + first[t[0]]))
+    except OSError:
+        pass
     rows = (len(tiles) + COLUMNS - 1) // COLUMNS
     sheet = Image.new("RGB", (COLUMNS * SIZE, rows * SIZE), (0, 0, 0))
     xml = []
@@ -128,6 +198,7 @@ def main():
                 % (SIZE, SIZE, len(tiles), COLUMNS, COLUMNS * SIZE, rows * SIZE, "\n".join(xml)))
     print("wrote %d tiles to %s" % (len(tiles), os.path.join(out, "materiales.tsx")))
     pieces(out)
+    specials(out)
 
 
 if __name__ == "__main__":

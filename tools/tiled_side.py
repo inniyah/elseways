@@ -187,6 +187,10 @@ class FrameMap:
         lo, hi = self.f.box(lo, hi)
         self.m.carve(lo, hi)
 
+    def set_material(self, lo, hi, material):
+        lo, hi = self.f.box(lo, hi)
+        self.m.set_material(lo, hi, material)
+
     def add_entity(self, type, pos, attrs=(), name=None):
         x, y = self.f.pt(pos[0], pos[1])
         attrs = list(attrs)
@@ -309,6 +313,9 @@ def build_level(lv, ctx, frame, Y):
     for l in src.layers:
         if isinstance(l, tiled.TileLayer):
             k = sp(l.name)
+            if k == "especial":
+                layers[k] = l
+                continue
             if k not in LAYERS:
                 out("aviso: %s: a tile layer '%s' is none of %s, and left out" % (lv.name, l.name, ", ".join(LAYERS)))
                 continue
@@ -394,6 +401,23 @@ def build_level(lv, ctx, frame, Y):
         return x, y, z
 
     start, coins, lights, built = None, 0, 0, 0
+    # special materials (the layer especial, tiles of especiales.tsx): water,
+    # lava, glass, what kills, invisible walls, kinds by name, in each tile's
+    # cell, across the whole depth of the path
+    if "especial" in layers:
+        esp = layers["especial"]
+        for j in range(H):
+            for i in range(W):
+                t = esp.tile(i, j)
+                if t is None:
+                    continue
+                name = sprop(t.properties, "especial") or t.kind
+                try:
+                    mat = lm.special_material(es(str(name or "")))
+                except lm.MapError as e:
+                    raise Problem("%s: especial (%d, %d): %s" % (lv.name, i, j, e))
+                m.set_material((xof(i), near, zof(j)), (xof(i) + cell, far, zof(j) + cell), mat)
+
     glows, doors = ctx["glows"], ctx["doors"]
 
     def ground_under(x, z):

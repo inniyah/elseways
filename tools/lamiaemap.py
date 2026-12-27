@@ -129,6 +129,24 @@ def kind_name(m):
     return _KIND_NAMES.get(m & (MATF_VOLUME | MATF_INDEX))
 
 
+# materials to paint in Tiled (a layer especial, the tiles of especiales.tsx):
+# by their name there, the material they set
+SPECIALS = {"agua": MAT_WATER, "lava": MAT_LAVA, "cristal": MAT_GLASS, "muerte": MAT_DEATH, "clip": MAT_CLIP}
+
+
+def special_names():
+    """The names of SPECIALS and of the kinds of config/especiales.cfg."""
+    return list(SPECIALS) + sorted(_kinds_cfg())
+
+
+def special_material(name):
+    """The material of a name of special_names(): agua, lava, cristal (glass),
+    muerte (what kills), clip (an invisible wall), or a kind by name."""
+    if name in SPECIALS:
+        return SPECIALS[name]
+    return kind(name)
+
+
 def legacy_material(m):
     """A material of 16 bits, as maps before version 5 and Tesseract's keep
     them, as it is now."""

@@ -327,6 +327,33 @@ def build(path, root, name=None, out=print):
     m.fill((0, 0, 0), (worldsize, worldsize, BASE), tex=STONE)
     m.flood(terrain.height, water, floor=BASE)
 
+    # special materials (the layer especial, tiles of especiales.tsx), each
+    # tile over its cell of the terrain: kinds of water (a river, a swamp)
+    # and lava in place of the water there; what kills, from the bottom up
+    # a little over the ground or the water; invisible walls, up high
+    esp = src.layer("especial") or src.layer("special")
+    if isinstance(esp, tiled.TileLayer):
+        for jj in range(src.height):
+            j = src.height - 1 - jj
+            for i in range(src.width):
+                t = esp.tile(i, j)
+                if t is None:
+                    continue
+                name = es(str(prop(t.properties, "especial", None) or t.kind or ""))
+                try:
+                    mat = lm.special_material(name)
+                except lm.MapError as e:
+                    raise Problem("especial (%d, %d): %s" % (i, j, e))
+                x0, y0 = i * T, jj * T
+                top = max(height(x0 + T / 2.0, y0 + T / 2.0), water)
+                vol = mat & lm.MATF_VOLUME
+                if vol in (lm.MAT_WATER, lm.MAT_LAVA):
+                    m.set_material((x0, y0, BASE), (x0 + T, y0 + T, water), mat)
+                elif mat == lm.MAT_CLIP:
+                    m.set_material((x0, y0, BASE), (x0 + T, y0 + T, top + 256), mat)
+                else:
+                    m.set_material((x0, y0, BASE), (x0 + T, y0 + T, top + 8), mat)
+
     # --- objects -----------------------------------------------------------------
     coins = []
     props = lm.Props(seed=7)
