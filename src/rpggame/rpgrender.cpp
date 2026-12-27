@@ -54,6 +54,12 @@ namespace game
 					fabs(camera::camera.o.y - curmap->objs[i]->o.y) > curmap->objs[i]->radius
 				) : (curmap->objs[i] != player1 || isthirdperson()))
 				{
+					// by storeys, what reaches above the cut goes whole, as
+					// the torches up there: a "?" block hanging in the air,
+					// not cut in two; not who walks (they jump through it)
+					if(viewcutsection && viewcut > 0 && curmap->objs[i]->type() != ENT_CHAR &&
+					   curmap->objs[i]->o.z + curmap->objs[i]->aboveeye > viewcutfloor)
+						continue;
 					curmap->objs[i]->temp.alpha = clamp(curmap->objs[i]->temp.alpha, 0, 1);
 					curmap->objs[i]->render();
 
