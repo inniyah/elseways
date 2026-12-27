@@ -688,6 +688,7 @@ struct Slot
     bool loaded;
     uint texmask;
     char *grass;
+    int suelo; // the class of floor its tops are (texsuelo; suelos.cpp), or -1
     Texture *grasstex, *thumbnail;
 
     Slot(int index = -1) : index(index), variants(NULL), grass(NULL) { reset(); }
@@ -718,6 +719,7 @@ struct Slot
         loaded = false;
         texmask = 0;
         DELETEA(grass);
+        suelo = -1;
         grasstex = NULL;
         thumbnail = NULL;
     }

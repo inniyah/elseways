@@ -530,7 +530,13 @@ is the game's: Lua hears of the player going onto a class with one, being
 on it and leaving it (`config/rpg/utilities/suelos.lua`: a function by the
 property's name in `suelos_props`; `quema` is there, as an example).
 
-Where: zones (boxes) of the map, `suelozona NAME X1 Y1 Z1 X2 Y2 Z2` in its
+A material's texture can be of a class: `texsuelo CLASS` in
+`config/materials.cfg` (ice slides, snow and sand let one sink a little,
+wet stone grips less), wherever it is, with nothing painted: what looks
+like ice, is. `/echo (sueloaqui)` says what the player is on.
+
+Where else: zones (boxes) of the map, that win over the texture under them
+(mud that looks like earth, a hidden trap): `suelozona NAME X1 Y1 Z1 X2 Y2 Z2` in its
 `-art.cfg`, cleared as a map starts; one is on a zone with one's feet in it
 or on its top. In Tiled, a tile layer `suelo` with the tiles of
 `tools/tiled/suelos.tsx` (`make_tileset.py` makes it, from

@@ -18,7 +18,11 @@
 // player's going onto a class with any of them, being on it and leaving it
 // (Lua: suelo_evento(event, class), events entra, esta, sale).
 //
-// Where: zones, boxes, of the map (its -art.cfg), cleared as a map starts:
+// What: a texture's tops can be of a class (texsuelo NAME, after its
+// texture: config/materials.cfg), wherever they are: ice slides.
+//
+// Where else: zones, boxes, of the map (its -art.cfg), cleared as a map
+// starts, that win over the texture under them:
 //
 //     suelozona NAME X1 Y1 Z1 X2 Y2 Z2
 //
@@ -120,8 +124,9 @@ ICOMMAND(suelozona, "sffffff", (char *name, float *x1, float *y1, float *z1, flo
 void clearsuelozonas() { suelozonas.setsize(0); }
 ICOMMAND(suelozonaclear, "", (), clearsuelozonas());
 
-// the class one's feet are on (feet: where they are), or -1; the last zone
-// given wins where they overlap
+// the class one's feet are on (feet: where they are), or -1: a zone's (the
+// last given wins where they overlap), or else the class of the texture of
+// the top of the floor under them (texsuelo)
 int suelobajo(const vec &feet)
 {
     for(int i = suelozonas.length()-1; i >= 0; i--)
@@ -131,5 +136,21 @@ int suelobajo(const vec &feet)
            feet.z >= z.lo.z - 1 && feet.z <= z.hi.z + 1)
             return z.clase;
     }
+    loopi(2)
+    {
+        ivec at(int(floorf(feet.x)), int(floorf(feet.y)), int(floorf(feet.z)) - 1 - i);
+        if(at.x < 0 || at.y < 0 || at.z < 0 || at.x >= worldsize || at.y >= worldsize || at.z >= worldsize) return -1;
+        cube &c = lookupcube(at);
+        if(isempty(c)) continue;
+        return lookupvslot(c.texture[O_TOP], false).slot->suelo;
+    }
     return -1;
 }
+
+// the class of floor the player is on, by name ("" if none): to check a
+// map's floors from the console, /echo (sueloaqui)
+ICOMMAND(sueloaqui, "", (),
+{
+    sueloclase *c = player ? getsueloclase(player->suelo) : NULL;
+    result(c ? c->name : "");
+});
