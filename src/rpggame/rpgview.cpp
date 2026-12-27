@@ -57,6 +57,7 @@ namespace view
 	// (the shoulder buttons and Z and X turn it, freecamround)
 	FVAR(camstorey, 0, 0, 1024);
 	FVAR(camstoreytime, 1, 250, 10000); // how quickly the cut follows the player up and down stairs
+	FVAR(camstoreyopen, 0, 256, 4096);  // from how high above it the cut comes down, going in under a roof
 	FVAR(freecamdist, 32, 220, 4096);   // how far it keeps (the wheel and the triggers change it)
 	FVAR(freecamheight, -1024, 6, 1024);
 	FVAR(freecamslack, 0, 0.25f, 1);    // the leash: the player goes this much nearer or further before it pulls
@@ -180,7 +181,8 @@ namespace view
 	static int freefwd = 0, freeside = 0; // the keys held, last frame: while they stay, the player keeps going the same way // freeblend: 0 the path's camera, 1 the chase camera
 	static bool wasfree = false;
 	static bool storeyset = false;
-	static int freepitchmillis = 0;
+	static int freepitchmillis = 0, storeyseen = 0;
+	static float storeyopen = 1; // by storeys: 0 cut (indoors), 1 not (outdoors), and on the way
 	static float storeyz = -1e6f;
 
 	static void resetstate()
@@ -490,10 +492,10 @@ namespace view
 	// player that isn't above what the player stands on (give or take a
 	// dip): on a crate, a platform, in a dip, it is the floor round them. In
 	// a pit, and where the level gives no floors, what the player stands on
-	static float cutfloor(rpgent *d)
+	static float cutfloor(rpgent *d, float reach = 48, float above = -1)
 	{
+		if(above < 0) above = camcutpit;
 		float ground = groundat(d->o), best = -1e16f;
-		const float reach = 48;
 		int gx0 = int(floor((d->o.x - reach) / 64)), gx1 = int(floor((d->o.x + reach) / 64)),
 		    gy0 = int(floor((d->o.y - reach) / 64)), gy1 = int(floor((d->o.y + reach) / 64));
 		for(int gx = gx0; gx <= gx1; gx++) for(int gy = gy0; gy <= gy1; gy++)
@@ -502,7 +504,7 @@ namespace view
 			if(cell) loopv(*cell)
 			{
 				const vec &f = floorpts[(*cell)[i]];
-				if(f.z > ground + camcutpit || f.z <= best) continue;
+				if(f.z > ground + above || f.z <= best) continue;
 				if(vec2(f).squaredist(vec2(d->o)) > reach*reach) continue;
 				best = f.z;
 			}
@@ -824,7 +826,8 @@ namespace view
 				return len <= 0 || (raycube(focus, vec(ray).div(len), len, RAY_CLIPMAT|RAY_POLY) >= len && !between(at, waist));
 			};
 			float wantup = freeup;
-			if(camstorey > 0) wantup = 0; // what is higher is cut away: nothing to look over
+			bool storeycut = camstorey > 0;
+			if(storeycut) wantup = 0; // by storeys, what hides the player is cut away: nothing to look over
 			else if(!clear(tilt, flat)) wantup = min(freeup + 15, 60.0f);
 			else if(freeup > 0 && clear(max(freepitch - max(freeup - 10, 0.0f), -80.0f), flat)) wantup = max(freeup - 10, 0.0f);
 			freeup += (wantup - freeup) * (1 - expf(-float(curtime) / (wantup > freeup ? 300.0f : 1200.0f)));
@@ -835,19 +838,12 @@ namespace view
 			// it, and slides along it as it is pulled
 			vec show = freepos, ray = vec(freepos).sub(focus);
 			float len = ray.magnitude();
-			if(len > 0)
+			// (by storeys nothing stops it: what is between it and the player
+			// is cut away, and the walls the cut leaves are lower than the
+			// camera, which looks over them)
+			if(len > 0 && !storeycut)
 			{
-				// by storeys, only what the cut leaves stops it: walls
-				// lower than the cut, not the storeys above, the roof
-				vec dir = vec(ray).div(len);
-				float hit = 0, from = 0;
-				loopi(8)
-				{
-					float h = raycube(vec(dir).mul(from).add(focus), dir, len - from, RAY_CLIPMAT|RAY_POLY);
-					hit = from + h;
-					if(hit >= len || camstorey <= 0 || focus.z + dir.z * hit <= storeyz) break;
-					from = hit + 0.5f;
-				}
+				float hit = raycube(focus, vec(ray).div(len), len, RAY_CLIPMAT|RAY_POLY);
 				if(hit < len) show = freepos = vec(focus).add(vec(ray).mul(max(hit - camradius, 4.0f) / len));
 			}
 			// looking at the player
@@ -869,17 +865,38 @@ namespace view
 		// the player up and down the stairs, a moment after
 		if(camstorey > 0 && free)
 		{
+			// only indoors, under a roof, as on the paths: outdoors (the
+			// courtyard, the walk on the walls) nothing is cut. The cut comes
+			// down from above going in, and goes up going out
+			// and where walls hide the player from the camera, as on the paths
+			bool hidden = false;
+			{
+				vec feet = vec(d->o).sub(vec(0, 0, d->eyeheight - 4)), ray = vec(feet).sub(campos);
+				float len = ray.magnitude();
+				hidden = len > 0 && raycube(campos, ray.div(len), len, 0) < len - 2;
+			}
+			if(hidden || raycube(d->o, vec(0, 0, 1), camcutroof, 0) < camcutroof) storeyseen = lastmillis;
+			bool inside = storeyseen && lastmillis - storeyseen < 400;
+			float step = camstoreytime > 0 ? float(curtime) / (camstoreytime * 2) : 1;
+			storeyopen = inside ? max(storeyopen - step, 0.0f) : min(storeyopen + step, 1.0f);
 			// the floor of the storey, or of the stairs as the player goes
 			// up and down them (their steps are floors too: the cut goes up
 			// and down with the player; a crate isn't one)
-			float want = cutfloor(d) + camstorey;
+			// (only what is right under the player: a step a little further
+			// on, or the foot of the stairs, isn't the floor yet, or the cut
+			// would go up and down by the stairs as the player goes by)
+			float want = cutfloor(d, 24, 2) + camstorey;
 			if(storeyz < -1e5f || fabs(want - storeyz) > 512) storeyz = want;
 			else storeyz += (want - storeyz) * (1 - expf(-float(curtime) / camstoreytime));
-			viewcut = 1e5f;
-			viewcutfloor = storeyz;
-			viewcutsection = 1;
+			if(storeyopen < 1)
+			{
+				float k = storeyopen * storeyopen * (3 - 2 * storeyopen);
+				viewcut = 1e5f;
+				viewcutfloor = storeyz + k * camstoreyopen;
+				viewcutsection = 1;
+			}
 		}
-		else storeyz = -1e6f;
+		else { storeyz = -1e6f; storeyopen = 1; storeyseen = 0; }
 
 		tempcamera = *d;
 		tempcamera.reset();

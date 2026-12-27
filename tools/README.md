@@ -415,20 +415,22 @@ floors and a roof, stairs from the courtyard to the walk, a well:
 
     python3 tools/tiled_building.py tools/tiled/castillo.tmx .
 
-The player walks freely in it, seen from above by storeys (`mapview =
-"planta"` in its art): everything higher than `mapstorey` (the storey's
-height less 20, or the map's property `corte`) over the floor the player
-is on is cut away, the storeys above, the roof, the tops of the walls, and
-the camera looks down on the storey as on a plan, from the same side as it
-goes (`camstorey`; the shoulder buttons, or Z and X, take it round; the
-wheel or the triggers bring it nearer). Up or down the stairs, the cut goes
-up or down with the player. What the cut opens is flat black, as the walls of a plan; the
-flames and smoke of the storeys above aren't made; the camera keeps its
-distance; the mouse and the right stick turn it round and tilt it, and a
-moment after they let go it goes back slowly to its slope; it comes in
-front of the walls the cut leaves, not of those it takes away. On the
-stairs the cut goes up and down with the player, step by step: the steps are floors too (`mapfloor`), and crates are not. Doors (`puerta`) lead to other levels: a street
-seen from the side, a world map. `make_tileset.py` makes `plano.tsx`.
+The player walks freely in it, seen from above (`mapview = "planta"` in
+its art), and by storeys where it is indoors, as the paths cut the view:
+under a roof, or where walls hide the player from the camera, everything
+higher than `mapstorey` (the storey's height less 20, or the map's
+property `corte`) over the floor right under the player is cut away, the
+storeys above, the roof, the tops of the walls, and what the cut opens is
+flat black, as the walls of a plan; going in, the cut comes down from
+above (`camstoreyopen`), and going out it goes up again. Outdoors (the
+courtyard, the walk on the walls) nothing is cut. On the stairs the cut
+goes up and down step by step: the steps are floors too (`mapfloor`),
+crates are not. The flames and smoke of the storeys cut away aren't made.
+The camera keeps its distance, the same way round as it goes; the mouse
+and the right stick turn it round and tilt it, and a moment after they
+let go it goes back slowly to its slope (`camstorey`; the wheel or the
+triggers bring it nearer). Doors (`puerta`) lead to other levels: a
+street seen from the side, a world map. `make_tileset.py` makes `plano.tsx`.
 
 ## Floors, for the view cut
 
