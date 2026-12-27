@@ -179,11 +179,13 @@ def specials(out):
 def suelo_tile(name):
     """The tile of a class of floor: a colour of its own, and its first
     letters."""
+    import zlib
     from PIL import ImageDraw
     S = SIZE
     colour = {"hielo": (170, 220, 245), "barro": (100, 68, 40), "arenas_movedizas": (190, 160, 100),
-              "pegajoso": (120, 160, 60), "rebota": (230, 120, 200), "brasas": (230, 90, 30)}.get(
-        name, tuple(64 + (hash(name) >> k) % 160 for k in (0, 8, 16)))
+              "pegajoso": (120, 160, 60), "rebota": (230, 120, 200), "brasas": (230, 90, 30),
+              "nieve": (240, 245, 250), "arena": (220, 200, 140), "mojado": (90, 110, 130)}.get(
+        name, tuple(64 + (zlib.crc32(name.encode()) >> k) % 160 for k in (0, 8, 16)))
     im = Image.new("RGBA", (S, S), (0, 0, 0, 0))
     d = ImageDraw.Draw(im)
     d.rectangle((0, 0, S - 1, S - 1), fill=colour + (150,), outline=colour + (255,), width=2)

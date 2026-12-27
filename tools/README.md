@@ -533,7 +533,10 @@ property's name in `suelos_props`; `quema` is there, as an example).
 A material's texture can be of a class: `texsuelo CLASS` in
 `config/materials.cfg` (ice slides, snow and sand let one sink a little,
 wet stone grips less), wherever it is, with nothing painted: what looks
-like ice, is. `/echo (sueloaqui)` says what the player is on.
+like ice, is. Materials made for it: `barro` (mud), `arenas_movedizas`
+(quicksand), `brasas` (embers, glowing), `resina` (sticky resin) and
+`seta` (a mushroom's cap, that bounces), their textures from
+`make_textures.py`. `/echo (sueloaqui)` says what the player is on.
 
 Where else: zones (boxes) of the map, that win over the texture under them
 (mud that looks like earth, a hidden trap): `suelozona NAME X1 Y1 Z1 X2 Y2 Z2` in its

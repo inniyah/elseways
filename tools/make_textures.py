@@ -12,6 +12,13 @@ texture packs don't have: written to media/textures/lamiae/.
                ground at the bottom; where there is none, transparent)
   hielo        ice: pale blue, clouded, with cracks (hielo.png), and its
                normals (hielo_n.png), the cracks cut into it
+  barro        mud, thick: dark brown in lumps and folds
+  arenas_movedizas  quicksand: wet sand in soft ripples
+  brasas       embers: grey ash, cracked, glowing orange in the cracks
+               (brasas_g.png)
+  resina       resin, sticky: dark amber, with drops in it
+  seta         a mushroom's cap, springy: red with pale spots
+               (each with its normals, NAME_n.png)
 """
 
 import math
@@ -157,9 +164,149 @@ def blades():
     im.save(os.path.join(OUT, "briznas.png"))
 
 
+def _field(size, seed, falloff, lo=1.0, hi=None):
+    """Noise that repeats at the edges, of features from size/hi to size/lo
+    across: random, filtered by frequency (the larger falloff, the
+    smoother); from -1 to 1."""
+    import numpy as np
+    r = np.random.default_rng(seed)
+    f = np.fft.fft2(r.standard_normal((size, size)))
+    k = np.fft.fftfreq(size) * size
+    kk = np.sqrt(k[:, None] ** 2 + k[None, :] ** 2)
+    w = 1.0 / np.maximum(kk, lo) ** falloff
+    w[kk < lo] = 0
+    if hi:
+        w[kk > hi] = 0
+    h = np.real(np.fft.ifft2(f * w))
+    return h / np.abs(h).max()
+
+
+def _norm01(h):
+    return (h - h.min()) / (h.max() - h.min())
+
+
+def _cells(size, seed, count):
+    """Distance to the nearest of count random points, repeating at the
+    edges, and to the second nearest: for spots, cells and cracks."""
+    import numpy as np
+    r = np.random.default_rng(seed)
+    pts = r.uniform(0, size, (count, 2))
+    y, x = np.mgrid[0:size, 0:size].astype(float)
+    d1 = np.full((size, size), 1e9)
+    d2 = np.full((size, size), 1e9)
+    for px, py in pts:
+        dx = np.abs(x - px)
+        dx = np.minimum(dx, size - dx)
+        dy = np.abs(y - py)
+        dy = np.minimum(dy, size - dy)
+        d = np.sqrt(dx * dx + dy * dy)
+        d2 = np.where(d < d1, d1, np.minimum(d2, d))
+        d1 = np.minimum(d1, d)
+    return d1, d2
+
+
+def _save(name, rgb, h, strength, glow=None):
+    """name.png (colour), name_n.png (normals of the heights h, 0 to 1) and
+    name_g.png (where it glows), in OUT."""
+    import numpy as np
+    Image.fromarray(np.clip(rgb, 0, 255).astype("uint8"), "RGB").save(os.path.join(OUT, name + ".png"))
+    dx = (np.roll(h, -1, 1) - np.roll(h, 1, 1)) * strength
+    dy = (np.roll(h, -1, 0) - np.roll(h, 1, 0)) * strength
+    n = np.stack([-dx, -dy, np.ones_like(h)], -1)
+    n /= np.linalg.norm(n, axis=-1, keepdims=True)
+    Image.fromarray((128 + 127 * n).astype("uint8"), "RGB").save(os.path.join(OUT, name + "_n.png"))
+    if glow is not None:
+        Image.fromarray(np.clip(glow, 0, 255).astype("uint8"), "RGB").save(os.path.join(OUT, name + "_g.png"))
+
+
+def _mix(dark, light, t):
+    import numpy as np
+    return np.array(dark) + (np.array(light) - np.array(dark)) * t[..., None]
+
+
+def mud():
+    """Mud, thick as chocolate: dark brown in lumps and folds, lighter on
+    top of them."""
+    import numpy as np
+    n = 512
+    h = _norm01(0.8 * _field(n, 21, 2.2, 2, 40) - 0.35 * np.abs(_field(n, 22, 1.6, 3, 60))
+                + 0.012 * _field(n, 23, 1.0, 40, 200))
+    tone = 0.7 * h + 0.3 * (0.5 + 0.5 * _field(n, 24, 2.0, 1, 8))
+    _save("barro", _mix([40, 25, 14], [96, 64, 38], tone), h, 22.0)
+
+
+def quicksand():
+    """Quicksand: wet sand, darker than dry, grained, in soft ripples that
+    wander."""
+    import numpy as np
+    n = 512
+    y = np.mgrid[0:n, 0:n][0].astype(float)
+    ripples = np.sin(2 * np.pi * (y / n * 9 + 1.5 * _field(n, 31, 2.0, 1, 6)))
+    h = _norm01(0.25 * ripples + 0.2 * _field(n, 32, 2.0, 2, 30) + 0.05 * _field(n, 33, 0.3, 60, 256))
+    tone = 0.6 * h + 0.25 * (0.5 + 0.5 * _field(n, 35, 2.0, 1, 10)) + 0.15 * (0.5 + 0.5 * _field(n, 34, 0.0, 100, 256))
+    _save("arenas_movedizas", _mix([92, 72, 44], [160, 132, 88], tone), h, 9.0)
+
+
+def embers():
+    """Embers: grey ash in lumps, cracked, glowing orange in the cracks and
+    the hollows (brasas_g.png)."""
+    import numpy as np
+    n = 512
+    d1, d2 = _cells(n, 41, 70)
+    crack = np.exp(-((d2 - d1) / 3.0) ** 2)           # the lines between cells
+    lumps = _norm01(_field(n, 42, 2.0, 2, 40))
+    h = _norm01(0.6 * lumps - 0.5 * crack + 0.1 * _field(n, 43, 0.5, 40, 256))
+    ash = 0.5 + 0.5 * _field(n, 44, 1.0, 4, 120)
+    rgb = _mix([38, 34, 32], [120, 112, 104], 0.6 * ash + 0.4 * h)
+    heat = np.clip(1.2 * crack + 0.6 * (1 - h) ** 3 * (0.5 + 0.5 * _field(n, 45, 2.0, 1, 10)), 0, 1)
+    rgb = rgb * (1 - 0.8 * heat[..., None]) + np.array([140, 40, 10]) * heat[..., None]
+    glow = _mix([0, 0, 0], [255, 120, 30], heat ** 1.5)
+    _save("brasas", rgb, h, 12.0, glow)
+
+
+def resin():
+    """Resin, sticky: dark amber, smooth, with drops and strings in it."""
+    import numpy as np
+    n = 512
+    r = np.random.default_rng(51)
+    y, x = np.mgrid[0:n, 0:n].astype(float)
+    drops = np.zeros((n, n))
+    for px, py, size in zip(r.uniform(0, n, 24), r.uniform(0, n, 24), r.uniform(12, 30, 24)):
+        dx = np.abs(x - px)
+        dx = np.minimum(dx, n - dx)
+        dy = np.abs(y - py)
+        dy = np.minimum(dy, n - dy)
+        drops += np.exp(-(dx * dx + dy * dy) / (size * size))
+    drops = np.clip(drops, 0, 1)
+    flow = _field(n, 52, 2.4, 1, 20)
+    h = _norm01(0.6 * flow + 0.5 * drops)
+    tone = _norm01(0.5 * flow + 0.4 * drops + 0.1 * _field(n, 53, 1.0, 10, 100))
+    _save("resina", _mix([46, 26, 8], [170, 104, 28], tone ** 1.4), h, 10.0)
+
+
+def mushroom():
+    """A mushroom's cap, springy: red, with pale spots raised on it."""
+    import numpy as np
+    n = 512
+    d1, _ = _cells(n, 61, 22)
+    edge = d1 / 26.0 + 0.25 * _field(n, 62, 1.5, 4, 40)    # ragged, of sizes of their own
+    spot = np.clip((0.75 - edge) / 0.12, 0, 1)
+    spot = spot * spot * (3 - 2 * spot)
+    skin = 0.5 + 0.5 * _field(n, 63, 1.6, 2, 60)
+    h = _norm01(0.5 * skin + 0.5 * spot)
+    rgb = _mix([150, 24, 18], [214, 52, 34], skin)
+    rgb = rgb * (1 - spot[..., None]) + np.array([236, 226, 200]) * spot[..., None]
+    _save("seta", rgb, h, 8.0)
+
+
 if __name__ == "__main__":
     os.makedirs(OUT, exist_ok=True)
     window()
     blades()
     ice()
+    mud()
+    quicksand()
+    embers()
+    resin()
+    mushroom()
     print("wrote", OUT)
