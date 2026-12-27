@@ -105,7 +105,7 @@ import tiled
 import tiled_world as tw
 from tiled_world import Problem, es, prop
 
-BASE = 64           # the bottom row stands on this
+BASE = 64           # the bottom row stands on this (a level in a world map: its own, ctx["base"])
 MARGIN = 32         # world before the first column
 SYNONYMS = {"view": "vista", "high": "alta", "side": "lateral", "back": "fondo", "behind": "atras", "middle": "centro", "ahead": "delante", "front": "frente",
             "cell": "celda", "hour": "hora", "fill": "relleno", "depth": "profundidad", "light": "luz",
@@ -309,11 +309,16 @@ class Level:
 
 
 EXT_FRONT, EXT_BACK = 512, 128   # how far the ground goes on, in front and behind
+DEFAULT_BASE, DEFAULT_EXT_FRONT, DEFAULT_EXT_BACK = BASE, EXT_FRONT, EXT_BACK
 
 
 def build_level(lv, ctx, frame, Y):
     """Build a level in its frame, its path along x at y = Y (in its frame);
-    what it says goes into ctx."""
+    what it says goes into ctx: its bottom row at ctx["base"] (BASE), its
+    ground on in front and behind as far as ctx["ext"] says (EXT_FRONT,
+    EXT_BACK)."""
+    BASE = ctx.get("base", DEFAULT_BASE)
+    EXT_FRONT, EXT_BACK = ctx.get("ext", (DEFAULT_EXT_FRONT, DEFAULT_EXT_BACK))
     src, out, root = lv.src, ctx["out"], ctx["root"]
     name, cell, width, unit = ctx["name"], lv.cell, lv.width, lv.unit
     W, H = src.width, src.height

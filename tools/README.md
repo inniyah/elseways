@@ -450,6 +450,29 @@ building's box as a place off the paths (`movezone` in `mapgraph`).
 
     python3 tools/tiled_side.py tools/tiled/conjunto.tmx .
 
+## Streets and buildings in a world map
+
+A path of `tiled_world.py` can be a whole side level: a polyline in
+`caminos` with the property `nivel` (level), the level's `.tmx`. The path
+runs straight then, north, south, east or west, from the square at one end
+to the square at the other (a little off is put straight), and the level
+is built in the middle of it, of cubes, its front (where the camera is) to
+the left as the path goes, its ground at the height of the world there:
+the world is flattened under it, and at its ends as high as its first and
+last columns, for the rest of the path to come up to them. Along it the
+camera stays in front of it, as in the level on its own (`moveedge`'s last
+argument); its buildings (`edificio`) come with it, behind it, walked into
+through their doors. Its floors, lamps, lit windows, fog, floors that
+behave (`suelo`) and doors are the world's. `tools/tiled/comarca.tmx` is a
+world of four squares, the street of `conjunto.tmx` with its castle
+between two of them:
+
+    python3 tools/tiled_world.py tools/tiled/comarca.tmx .
+
+From the square where the player starts, east: the street, seen from the
+side; halfway along, up into the castle's gate, seen from above by
+storeys; out again, on along the street to the next square.
+
 ## Floors, for the view cut
 
 Indoors, the view cut opens the front of what stands between the camera

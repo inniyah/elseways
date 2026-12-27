@@ -37,7 +37,14 @@ example and the tileset, and tools/README.md):
                   vista (view): alta, the camera up looking down (by
                   default), or lateral, level from the side
   caminos         polylines, smoothed into curves; an end on a square joins
-  (paths)         it. ancho (width), corte (cut), monedas (coins): true
+  (paths)         it. ancho (width), corte (cut), monedas (coins): true;
+                  nivel (level): a level of tools/tiled_side.py (its .tmx)
+                  along it, seen from the side, its front (where the camera
+                  is) to the left as the path goes: the path is straight
+                  then, from the square at one end to the square at the
+                  other, north, south, east or west, the level in the
+                  middle of it, at the height of the ground there; its
+                  buildings (edificio) with it, behind it
   objetos         points and shapes by their class: inicio (start, a point),
   (objects)       arbol (tree, a point), bosque (forest, a rectangle or
                   polygon), moneda (coin, a point)
@@ -62,6 +69,7 @@ import tiled
 
 BASE = 96
 STONE, WOOD, PLANK = 4, 3, 6
+EXT_FRONT, EXT_BACK = 32, 48    # how far a level's ground goes on, in front and behind, in the world
 TREES = ["vini/tree", "wind/trees/tree1", "wind/trees/green1", "vini/tree3"]
 BUSHES = ["vini/bush", "wind/trees/shrub1"]
 GRASS = ["wind/trees/grass1", "vini/grass"]
@@ -77,7 +85,7 @@ SYNONYMS = {"sand": "arena", "dirt": "tierra", "earth": "tierra", "rock": "roca"
             "terrain": "terreno", "squares": "plazas", "paths": "caminos", "objects": "objetos",
             "height": "altura", "ground": "suelo", "water": "agua", "width": "ancho", "cut": "corte",
             "coins": "monedas", "smoothing": "suavizado", "name": "nombre",
-            "start": "inicio", "tree": "arbol", "forest": "bosque", "coin": "moneda",
+            "start": "inicio", "tree": "arbol", "forest": "bosque", "coin": "moneda", "level": "nivel",
             "never": "nunca", "always": "siempre"}
 CUTS = {"": "", "auto": "", "nunca": "never", "siempre": "always", "no": "never", "si": "always"}
 
@@ -249,7 +257,76 @@ def build(path, root, name=None, out=print):
         terrain.flatten((x - r, y - r), (x + r, y + r), z, margin=32)
 
     # --- paths ---------------------------------------------------------------
-    edges = []  # (from id or -1, to id or -1, points, width, cut, coins)
+    edges = []  # (from id or -1, to id or -1, points, width, cut, coins, level or None)
+    levels = []
+    here = os.path.dirname(os.path.abspath(path))
+
+    def place_level(f, pts, ends, o):
+        """Where a level of tiled_side.py goes along the path pts: its
+        frame, its ground's height, and what it takes up."""
+        import tiled_side as ts
+        if not f.endswith(".tmx"):
+            f += ".tmx"
+        lv = ts.Level(os.path.join(here, f))
+        (ax, ay), (bx, by) = pts[0], pts[-1]
+        dx, dy = bx - ax, by - ay
+        if abs(dx) >= abs(dy):
+            ux, uy, run, off = (1 if dx > 0 else -1), 0, abs(dx), abs(dy)
+        else:
+            ux, uy, run, off = 0, (1 if dy > 0 else -1), abs(dy), abs(dx)
+        if off > 0.2 * run:
+            raise Problem("the path at %s with the level %s goes neither north, south, east nor west: it runs "
+                          "straight from end to end" % (where(*o.points()[0]), f))
+        ra = squares[ends[0]][2] if ends[0] >= 0 else 0
+        rb = squares[ends[1]][2] if ends[1] >= 0 else 0
+        free = run - ra - rb
+        if free < lv.length + 32:
+            raise Problem("the path at %s is too short for the level %s: %d units between its squares, the level "
+                          "is %d long" % (where(*o.points()[0]), f, free, lv.length))
+        # in the middle of it, on the grid of the level's tiles, level with
+        # the first end across
+        s0 = ra + (free - lv.length) / 2.0
+        g = lambda v: int(round(v / float(lv.cell))) * lv.cell
+        ox, oy = g(ax + ux * s0), g(ay + uy * s0)
+        if ux:
+            oy = g(ay)
+        else:
+            ox = g(ax)
+        frame = ts.Frame(ox, oy, ux, uy)
+        L = lv.length
+        # its ground: the height of the world at its ends, its first column
+        # there; the world flattened under all of it, as low as its lowest
+        # ground, from what is behind it to a little in front of it
+        rows = []
+        for l in lv.src.layers:
+            if isinstance(l, tiled.TileLayer) and ts.sp(l.name) == "centro":
+                for i in range(lv.src.width):
+                    j = lv.src.height - 1
+                    while j >= 0 and l.tile(i, j) is not None:
+                        j -= 1
+                    rows.append(lv.src.height - 1 - j)
+        if not rows:
+            raise Problem("%s: no tile layer 'centro'" % f)
+        p0, p1 = frame.pt(0, 0), frame.pt(L, 0)
+        gz = (height(*p0) + height(*p1)) / 2.0
+        gz = max(gz, water + 16)
+        gz = int(round(gz / float(lv.cell))) * lv.cell
+        base = gz - rows[0] * lv.cell
+        back = lv.width // 2 + 48 + EXT_BACK + lv.depth()
+        front = lv.width // 2 + 32 + EXT_FRONT
+        lo, hi = frame.box((0, -back, 0), (L, front, 0))
+        # (not under the water: the world's water would flood its pits)
+        terrain.flatten(lo[:2], hi[:2], max(base + min(rows) * lv.cell - 2, water + 4), margin=48)
+        # and at its ends, as high as its first and last columns, for the
+        # path to come up to them
+        for x0, x1, r in ((-48, ts.MARGIN + lv.cell, rows[0]), (L - ts.MARGIN - lv.cell, L + 48, rows[-1])):
+            elo, ehi = frame.box((x0, -lv.width // 2 - 8, 0), (x1, lv.width // 2 + 8, 0))
+            terrain.flatten(elo[:2], ehi[:2], base + r * lv.cell - 1, margin=32)
+        for x, y in (lo[:2], hi[:2]):
+            if not (0 <= x <= W and 0 <= y <= H):
+                raise Problem("the level %s along the path at %s goes out of the map" % (f, where(*o.points()[0])))
+        return {"lv": lv, "frame": frame, "base": base, "box": (lo[:2], hi[:2]), "width": lv.width,
+                "from": frame.pt(0, 0), "to": frame.pt(L, 0)}
     pl = src.layer("caminos") or src.layer("paths")
     for o in (pl.objects if isinstance(pl, tiled.ObjectLayer) else []):
         if o.shape != "polyline":
@@ -270,22 +347,33 @@ def build(path, root, name=None, out=print):
             pts.insert(0, squares[ends[0]][:2])
         if ends[1] >= 0:
             pts.append(squares[ends[1]][:2])
-        curve = smooth(pts)
         w = float(prop(o.properties, "ancho", width))
         cut = CUTS.get(es(prop(o.properties, "corte", "")), "")
         coins = prop(o.properties, "monedas", True)
         if ends[0] < 0 and ends[1] < 0:
             out("aviso: the path at %s doesn't start or end on a square" % where(*o.points()[0]))
+        lvfile = str(prop(o.properties, "nivel", "") or "")
+        if lvfile:
+            # a level seen from the side along it: straight, from end to end
+            level = place_level(lvfile, pts, ends, o)
+            curve = [pts[0], level["from"], level["to"], pts[-1]]
+            levels.append(level)
+            w, cut, coins = level["width"], "", False
+            for seg in ([pts[0], level["from"]], [level["to"], pts[-1]]):
+                terrain.path(seg, width=w + 8, grade=24)
+            edges.append((ends[0], ends[1], curve, w, cut, coins, level))
+            continue
+        curve = smooth(pts)
         for x, y in curve:
             if not (8 <= x <= W - 8 and 8 <= y <= H - 8):
                 raise Problem("the path at %s goes out of the map" % where(*o.points()[0]))
-        edges.append((ends[0], ends[1], curve, w, cut, coins))
+        edges.append((ends[0], ends[1], curve, w, cut, coins, None))
         terrain.path(curve, width=w + 8, grade=24)
     if not squares and not edges:
         raise Problem("no squares ('plazas') and no paths ('caminos')")
 
     # how steep the paths are, once the ground is cut level across them
-    for a, b, curve, w, cut, coins in edges:
+    for a, b, curve, w, cut, coins, lvl in edges:
         steep = None
         for (ax, ay), (bx, by) in zip(curve, curve[1:]):
             run = math.hypot(bx - ax, by - ay)
@@ -327,6 +415,27 @@ def build(path, root, name=None, out=print):
     m.fill((0, 0, 0), (worldsize, worldsize, BASE), tex=STONE)
     m.flood(terrain.height, water, floor=BASE)
 
+    # the levels along the paths, and their buildings, of cubes on the
+    # flattened ground; their props, materials, floors and the rest with
+    # the world's
+    with open(os.path.join(HERE, "..", "games", "platformer", "maps", "side-art.cfg")) as f:
+        sideart = f.read()
+    import tiled_building
+    pal, material = tiled_building.palette(sideart)
+    props = lm.Props(seed=7)
+    lctx = {"out": out, "root": root, "name": name, "map": m, "props": props, "material": material,
+            "glows": set(), "doors": [], "floors": [], "fog": [], "suelos": [], "count": 0, "coins": 0,
+            "lights": 0, "built": 0, "ext": (EXT_FRONT, EXT_BACK)}
+    zones = []
+    for lvl in levels:
+        import tiled_side as ts
+        lctx["base"] = lvl["base"]
+        got = ts.build_level(lvl["lv"], lctx, lvl["frame"], 0)
+        for bx, b, which in lvl["lv"].buildings:
+            bbase = got["ground"](bx)
+            b = tiled_building.Building(b.path, base=bbase)
+            zones.append(ts.build_building(lvl["lv"], lctx, lvl["frame"], 0, bx, b, which, bbase))
+
     # special materials (the layer especial, tiles of especiales.tsx), each
     # tile over its cell of the terrain: kinds of water (a river, a swamp)
     # and lava in place of the water there; what kills, from the bottom up
@@ -339,9 +448,9 @@ def build(path, root, name=None, out=print):
                 t = esp.tile(i, j)
                 if t is None:
                     continue
-                name = es(str(prop(t.properties, "especial", None) or t.kind or ""))
+                ename = es(str(prop(t.properties, "especial", None) or t.kind or ""))
                 try:
-                    mat = lm.special_material(name)
+                    mat = lm.special_material(ename)
                 except lm.MapError as e:
                     raise Problem("especial (%d, %d): %s" % (i, j, e))
                 x0, y0 = i * T, jj * T
@@ -356,7 +465,6 @@ def build(path, root, name=None, out=print):
 
     # --- objects -----------------------------------------------------------------
     coins = []
-    props = lm.Props(seed=7)
     start = None
     forests = []
     fogs = []
@@ -397,7 +505,7 @@ def build(path, root, name=None, out=print):
             out("aviso: an object of unknown class %r at %s: left out" % (o.kind or o.name, where(o.x, o.y)))
 
     # coins along the paths, weaving across them, outside the squares
-    for a, b, curve, w, cut, wantcoins in edges:
+    for a, b, curve, w, cut, wantcoins, lvl in edges:
         if not wantcoins:
             continue
         total = length(curve)
@@ -429,9 +537,12 @@ def build(path, root, name=None, out=print):
     m.add_entity("playerstart", (start[0], start[1], terrain.height(*start) + 4), [0])
     m.optimize()
 
+    boxes = [l["box"] for l in levels] + [(lo[:2], hi[:2]) for lo, hi, st in zones]
+
     def clear(x, y, z, slope):
         return (z > water + 8 and slope < 30 and not terrain.near_path(x, y, extra=width / 2 + 12)
-                and not insquare(x, y, 16))
+                and not insquare(x, y, 16)
+                and not any(lo[0] - 16 <= x <= hi[0] + 16 and lo[1] - 16 <= y <= hi[1] + 16 for lo, hi in boxes))
 
     for poly in forests:
         xs, ys = [p[0] for p in poly], [p[1] for p in poly]
@@ -454,15 +565,23 @@ def build(path, root, name=None, out=print):
     # the map and its -art.cfg swapped in at once, each as a whole
     m.save(os.path.join(mapdir, name + ".ogz.new"))
 
-    with open(os.path.join(HERE, "..", "games", "platformer", "maps", "side-art.cfg")) as f:
-        art = f.read().replace("mapmodelreset\n", "mapmodelreset\n" + lm.mapmodel_cfg(models)
-                               + props.mapmodel_cfg(first=len(models)), 1)
+    art = sideart.replace("mapmodelreset\n", "mapmodelreset\n" + lm.mapmodel_cfg(models)
+                          + props.mapmodel_cfg(first=len(models)), 1)
+    art += pal.cfg()
+    if lctx["glows"]:
+        art += "\n// lit windows and lamps: their glow, at night (mapscripts/pathlevel.lua)\nmapglows = \"%s\"\n" \
+            % " ".join(sorted(lctx["glows"]))
     graph = ["movepathclear"]
     for i, (x, y, r, cut, label, level) in enumerate(squares):
         graph.append("movenode %d %.1f %.1f %d %s %d" % (i + 1, x, y, r, cut or '""', level))
-    for a, b, curve, w, cut, wantcoins in edges:
-        graph.append('moveedge %d %d "%s" %d %s' % (a + 1 if a >= 0 else -1, b + 1 if b >= 0 else -1,
-                                                     " ".join("%.1f %.1f" % p for p in curve), w, cut or '""'))
+    for a, b, curve, w, cut, wantcoins, lvl in edges:
+        # along a level, the camera in front of it, to the left as it goes
+        graph.append('moveedge %d %d "%s" %d %s %d' % (a + 1 if a >= 0 else -1, b + 1 if b >= 0 else -1,
+                                                        " ".join("%.1f %.1f" % p for p in curve), w, cut or '""',
+                                                        1 if lvl else 0))
+    # the buildings, off the paths: walked freely, by storeys
+    for lo, hi, storey in zones:
+        graph.append("movezone %d %d %d %d %d %d %d -60 190" % (lo[0], lo[1], lo[2], hi[0], hi[1], hi[2], storey))
     art += "\n// made by tools/tiled_world.py from %s\n" % os.path.basename(path)
     art += "// the squares and the paths between them (mapscripts/pathlevel.lua)\n"
     art += "mapgraph = [\n\t" + "\n\t".join(graph) + "\n]\n"
@@ -470,10 +589,20 @@ def build(path, root, name=None, out=print):
     # the floors: the ground along the paths and on the squares, or the
     # water over it
     floors = []
-    for a, b, curve, w, cut, wantcoins in edges:
+    for a, b, curve, w, cut, wantcoins, lvl in edges:
+        if lvl:
+            # the ends, to the level; the level's own floors along it
+            for seg in ([curve[0], curve[1]], [curve[2], curve[3]]):
+                n = max(1, int(math.hypot(seg[1][0] - seg[0][0], seg[1][1] - seg[0][1]) // 16))
+                for k in range(n + 1):
+                    x = seg[0][0] + (seg[1][0] - seg[0][0]) * k / n
+                    y = seg[0][1] + (seg[1][1] - seg[0][1]) * k / n
+                    floors.append((x, y, max(terrain.height(x, y), water)))
+            continue
         for k, (x, y) in enumerate(curve):
             if k % 2 == 0 or k == len(curve) - 1:
                 floors.append((x, y, max(terrain.height(x, y), water)))
+    floors += lctx["floors"]
     for x, y, r, cut, label, level in squares:
         for dx in range(-int(r), int(r) + 1, 32):
             for dy in range(-int(r), int(r) + 1, 32):
@@ -481,7 +610,10 @@ def build(path, root, name=None, out=print):
     art += lm.floor_cfg(floors)
     # fog on the ground, by the water, if the map's property niebla says so
     from tiled_side import low_fog
-    art += lm.fog_cfg(fogs, low_fog(src.properties, water))
+    art += lm.fog_cfg(fogs + lctx["fog"], low_fog(src.properties, water))
+    art += lm.suelo_cfg(lctx["suelos"])
+    art += "// doors to other levels: x1 y1 x2 y2 level arrival (mapscripts/pathlevel.lua)\n"
+    art += 'mapdoors = "%s"\n' % "; ".join(lctx["doors"])
     with open(os.path.join(mapdir, name + "-art.cfg.new"), "w") as f:
         f.write(art)
     os.replace(os.path.join(mapdir, name + "-art.cfg.new"), os.path.join(mapdir, name + "-art.cfg"))

@@ -106,8 +106,9 @@ namespace view
 		int from, to; // ids of the nodes at its ends; -1: a dead end
 		float width;  // how wide the strip along it is; 0: movepathwidth
 		int cut;      // the view cut on it: -1 never, 0 as camcut says, 1 always
+		int side;     // the camera: 1 always on its left as it goes, -1 on its right, 0 as movecamleft says
 
-		pathedge() : from(-1), to(-1), width(0), cut(0) {}
+		pathedge() : from(-1), to(-1), width(0), cut(0), side(0) {}
 
 		float half() const { return (width > 0 ? width : movepathwidth) / 2; }
 
@@ -318,17 +319,20 @@ namespace view
 		resetstate();
 	});
 
-	// moveedge from to "x1 y1 x2 y2 ..." [width] [cut]: a path between two
-	// nodes (-1 for a dead end), from the middle of one to the middle of the
-	// other; width: of the strip along it (movepathwidth if left out or 0);
-	// cut: "never", "always", or as camcut says (left out)
-	ICOMMAND(moveedge, "iisfs", (int *from, int *to, const char *points, float *width, const char *cut),
+	// moveedge from to "x1 y1 x2 y2 ..." [width] [cut] [side]: a path between
+	// two nodes (-1 for a dead end), from the middle of one to the middle of
+	// the other; width: of the strip along it (movepathwidth if left out or
+	// 0); cut: "never", "always", or as camcut says (left out); side: the
+	// camera always on its left as it goes (1), on its right (-1), or as
+	// movecamleft says (0, left out), as for a level seen from the side
+	ICOMMAND(moveedge, "iisfsi", (int *from, int *to, const char *points, float *width, const char *cut, int *side),
 	{
 		pathedge e;
 		e.from = *from;
 		e.to = *to;
 		e.width = max(*width, 0.0f);
 		e.cut = parsecut(cut);
+		e.side = clamp(*side, -1, 1);
 		parsepoints(points, e);
 		if(e.pts.length() >= 2) edges.add(e);
 		resetstate();
@@ -415,7 +419,7 @@ namespace view
 		curedge = i;
 		curnode = -1;
 		pathat = at;
-		camside = movecamleft || !pathcamset || yawgap(edgecamyaw(edges[i], at, 1), pathcamyaw) <= yawgap(edgecamyaw(edges[i], at, -1), pathcamyaw) ? 1 : -1;
+		camside = edges[i].side ? edges[i].side : movecamleft || !pathcamset || yawgap(edgecamyaw(edges[i], at, 1), pathcamyaw) <= yawgap(edgecamyaw(edges[i], at, -1), pathcamyaw) ? 1 : -1;
 	}
 
 	// where the player is when it starts: in a node, or on the nearest path
