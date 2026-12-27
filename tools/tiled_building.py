@@ -77,7 +77,7 @@ import materials
 import tiled
 import tiled_world as tw
 from tiled_world import Problem, es
-from tiled_side import Frame, FrameMap, FrameProps, colour, door_tag
+from tiled_side import Frame, FrameMap, FrameProps, colour, door_tag, particle_colour
 
 BASE = 128          # the ground round the building; floor 0 is on it
 MARGIN = 256        # world round the building, for the camera
@@ -88,7 +88,8 @@ SYNONYMS = {"storey": "planta", "floor": "suelo", "objects": "objetos", "cell": 
             "battlement": "almena", "column": "columna", "empty": "vacio", "piece": "pieza",
             "start": "inicio", "coin": "moneda", "light": "luz", "torch": "antorcha", "lantern": "farol",
             "streetlamp": "farola", "radius": "radio", "colour": "color", "group": "grupo",
-            "destination": "destino", "width": "ancho", "scale": "escala"}
+            "destination": "destino", "width": "ancho", "scale": "escala", "particles": "particulas",
+            "kind": "tipo", "rays": "rayos"}
 PIECES = ("puerta", "ventana", "escalera", "almena", "columna", "vacio")
 NEAR = ((1, 0), (-1, 0), (0, 1), (0, -1))           # in tiles: right, left, down, up
 
@@ -442,7 +443,9 @@ def build(path, root, name=None, out=print):
         elif kind == "luz":
             r, g, bl = colour(sprop(o.properties, "color"))
             m.add_entity("light", (x, y, z + float(sprop(o.properties, "altura", 40))),
-                         [int(sprop(o.properties, "radio", 96)), r, g, bl, 0, int(sprop(o.properties, "grupo", 0))])
+                         [int(sprop(o.properties, "radio", 96)), r, g, bl,
+                          lm.L_VOLUMETRIC if lm.rays_wanted(sprop(o.properties, "rayos"), False) else 0,
+                          int(sprop(o.properties, "grupo", 0))])
             lights += 1
         elif kind in lm.LAMPS:
             L = lm.LAMPS[kind]
@@ -453,12 +456,18 @@ def build(path, root, name=None, out=print):
                 fr = Frame(fx, fy, *facing(dx, dy))
                 lm.place_lamp(FrameMap(m, fr), FrameProps(props, fr), kind, 0, 0,
                               z + float(sprop(o.properties, "altura", 36)), sc, colour(c) if c else None,
-                              sprop(o.properties, "radio"))
+                              sprop(o.properties, "radio"), sprop(o.properties, "rayos"))
             else:
-                lm.place_lamp(m, props, kind, x, y, z, sc, colour(c) if c else None, sprop(o.properties, "radio"))
+                lm.place_lamp(m, props, kind, x, y, z, sc, colour(c) if c else None, sprop(o.properties, "radio"),
+                              sprop(o.properties, "rayos"))
             if L["night"]:
                 glows.add(L["model"])
             lights += 1
+        elif kind == "particulas":
+            tipo = es(str(sprop(o.properties, "tipo", "humo") or "humo"))
+            lm.add_particles(m, tipo, x, y, z, float(sprop(o.properties, "escala", 100)) / 100.0,
+                             sprop(o.properties, "radio"), particle_colour(sprop(o.properties, "color")),
+                             sprop(o.properties, "altura"))
         elif kind == "puerta":
             dest = str(sprop(o.properties, "destino", "") or "")
             if not dest:
@@ -478,7 +487,7 @@ def build(path, root, name=None, out=print):
             yaw = int(round(math.degrees(math.atan2(dy, dx)))) - 90
             m.add_entity("teledest", (fx + dx * 56, fy + dy * 56, z + 4), [yaw % 360, tag])
         elif kind:
-            out("aviso: %s: object %d: no class '%s' (inicio, moneda, luz, antorcha, farol, farola, puerta)"
+            out("aviso: %s: object %d: no class '%s' (inicio, moneda, luz, antorcha, farol, farola, puerta, particulas)"
                 % (b.name, o.id, o.kind or o.name))
     if start is None:
         # on the first floor tile of floor 0, or in front of the building

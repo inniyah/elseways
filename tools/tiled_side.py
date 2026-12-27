@@ -98,7 +98,7 @@ SYNONYMS = {"view": "vista", "high": "alta", "side": "lateral", "back": "fondo",
             "arch": "arco", "beam": "viga", "column": "columna", "model": "modelo", "scale": "escala",
             "thickness": "grosor", "lit": "luz", "torch": "antorcha", "lantern": "farol",
             "streetlamp": "farola", "door": "puerta", "destination": "destino", "name": "nombre",
-            "width": "ancho"}
+            "width": "ancho", "particles": "particulas", "kind": "tipo", "height": "altura", "rays": "rayos"}
 WINDOW_YAW = 0      # the window models face north (+y) as they are
 LAYERS = ("centro", "atras", "delante", "fondo", "frente")
 
@@ -127,6 +127,14 @@ def colour(value, default=(255, 210, 160)):
         return tuple(int(v[i:i + 2], 16) for i in (0, 2, 4))
     parts = v.replace(",", " ").split()
     return tuple(int(float(p)) for p in parts[:3])
+
+
+def particle_colour(c):
+    """A colour property as an 0xRRGGBB, or None."""
+    if c in (None, ""):
+        return None
+    r, g, b = colour(c)
+    return (r << 16) | (g << 8) | b
 
 
 def door_tag(key):
@@ -476,7 +484,7 @@ def build_level(lv, ctx, frame, Y):
                     z = ground_under(x, z)    # standing on the ground under the point
                 c = sprop(o.properties, "color")
                 lm.place_lamp(m, props, kind, x, at, z, float(sprop(o.properties, "escala", 100)) / 100.0,
-                              colour(c) if c else None, sprop(o.properties, "radio"))
+                              colour(c) if c else None, sprop(o.properties, "radio"), sprop(o.properties, "rayos"))
                 lights += 1
                 if L["night"]:
                     glows.add(L["model"])
@@ -514,12 +522,21 @@ def build_level(lv, ctx, frame, Y):
                 coins += 1
             elif kind == "luz":
                 r, g, b = colour(sprop(o.properties, "color"))
-                m.add_entity("light", (x, y, z), [int(sprop(o.properties, "radio", 96)), r, g, b, 0,
+                m.add_entity("light", (x, y, z), [int(sprop(o.properties, "radio", 96)), r, g, b,
+                                                    lm.L_VOLUMETRIC if lm.rays_wanted(sprop(o.properties, "rayos"), False) else 0,
                                                     int(sprop(o.properties, "grupo", 0))])
                 lights += 1
+            elif kind == "particulas":
+                # fire, smoke, steam, a fountain on the ground under the
+                # point; snow or leaves falling round it
+                tipo = es(str(sprop(o.properties, "tipo", "humo") or "humo"))
+                c = sprop(o.properties, "color")
+                lm.add_particles(m, tipo, x, y, ground_under(x, z) if tipo != "humo" else z,
+                                 float(sprop(o.properties, "escala", 100)) / 100.0, sprop(o.properties, "radio"),
+                                 particle_colour(c), sprop(o.properties, "altura"))
             elif kind:
                 out("aviso: %s: object %d: no class '%s' (inicio, moneda, luz, ventana, arco, viga, columna, "
-                    "antorcha, farol, farola, puerta, plaza)" % (lv.name, o.id, o.kind or o.name))
+                    "antorcha, farol, farola, puerta, plaza, particulas)" % (lv.name, o.id, o.kind or o.name))
     if start is None:
         # on the ground of the first column that has some
         for i in range(W):

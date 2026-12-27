@@ -1769,33 +1769,76 @@ def box_model(root, model, size, texture, normalmap=None, spec=20, repeat=64.0):
 # origin; lit always, or at night (light group 1, and the glow of their glass).
 # A lantern's light is inside its glass: it casts no shadows, or the glass's
 # would hide it
+L_NOSHADOW = 1
+L_VOLUMETRIC = 4    # its rays seen in the air (volumetric light)
 L_FLICKER = 32
 LAMPS = {
     "antorcha": dict(model="deadkir/torch", on="wall", depth="fondo", yaw=180, scale=80, lift=-6,
                      # its bracket on the wall, the cup 2.5 out of it
                      light=(0, 10, 3), radius=128, colour=(255, 140, 60), flags=L_FLICKER, group=0,
-                     flame=(0, 2.5, 0), night=False),
+                     flame=(0, 2.5, 0), night=False, rays=True),
     "farol": dict(model="lamiae/farol", on="wall", depth="fondo", yaw=0, scale=100, lift=6,
-                  light=(0, 12, 0), radius=128, colour=(255, 210, 150), flags=1, group=1, night=True),
+                  light=(0, 12, 0), radius=128, colour=(255, 210, 150), flags=1, group=1, night=True, rays=False),
     "farola": dict(model="lamiae/farola", on="ground", depth="atras", yaw=0, scale=100, lift=0,
-                   light=(0, 0, 62), radius=192, colour=(255, 215, 160), flags=1, group=1, night=True),
+                   light=(0, 0, 62), radius=192, colour=(255, 215, 160), flags=1, group=1, night=True, rays=False),
 }
 
 
-def place_lamp(m, props, kind, x, y, z, scale=1.0, colour=None, radius=None):
+def rays_wanted(value, default):
+    """A property rayos (rays), as Tiled gives it, or the default."""
+    if value in (None, ""):
+        return default
+    return value not in (False, "false", "0", 0, "no")
+
+
+def place_lamp(m, props, kind, x, y, z, scale=1.0, colour=None, radius=None, rays=None):
     """A lamp of LAMPS at (x, y, z): for one on a wall, y is the wall's face
     and z where its flame or lantern is; for one on the ground, z is the
-    ground. Its model goes in props, its light (and flame) in the map."""
+    ground. Its model goes in props, its light (and flame) in the map. With
+    rays (by default, a torch's), its light's rays are seen in the air; only
+    a light with shadows has them."""
     L = LAMPS[kind]
+    flags = L["flags"]
+    if rays_wanted(rays, L.get("rays", False)) and not flags & L_NOSHADOW:
+        flags |= L_VOLUMETRIC
     s = scale
     props.place(L["model"], x, y, z + L["lift"] * s, yaw=L["yaw"], scale=L["scale"] * s)
     lx, ly, lz = L["light"]
     r, g, b = colour or L["colour"]
     m.add_entity("light", (x + lx * s, y + ly * s, z + lz * s),
-                 [int(radius or L["radius"]), r, g, b, L["flags"], L["group"]])
+                 [int(radius or L["radius"]), r, g, b, flags, L["group"]])
     if L.get("flame"):
         fx, fy, fz = L["flame"]
         m.add_entity("particles", (x + fx * s, y + fy * s, z + fz * s), [1, int(100 * s), int(70 * s), 0xFF8030, 0])
+
+
+# particles, by kind, for the importers' object particulas: the engine's
+# particles entity (src/engine/renderparticles.cpp), as made by what was
+# asked of it. tipo: fuego (fire and smoke), humo (smoke), vapor (steam),
+# fuente (a fountain), nieve (snow) and hojas (leaves), which fall over an
+# area of radio round the point from altura above it
+PARTICLES = ("fuego", "humo", "vapor", "fuente", "nieve", "hojas")
+
+
+def add_particles(m, kind, x, y, z, scale=1.0, radius=None, colour=None, height=None):
+    """Particles of a kind of PARTICLES at (x, y, z), on the ground there."""
+    s = scale
+    if kind == "fuego":
+        m.add_entity("particles", (x, y, z), [0, int(150 * s), int(50 * s), colour or 0x903020, 0])
+    elif kind == "humo":
+        m.add_entity("particles", (x, y, z), [2, int(200 * s), int(400 * s), colour or 0x9A9A9A, 0])
+    elif kind == "vapor":
+        m.add_entity("particles", (x, y, z), [3, 0, int(radius or 50), int(400 * s), 0])
+    elif kind == "fuente":
+        m.add_entity("particles", (x, y, z), [4, 0, int(radius or 150), 0, 0])
+    elif kind in ("nieve", "hojas"):
+        # a plane of radio, altura above the point, that they fall from
+        h = 160 if height is None else height
+        m.add_entity("particles", (x, y, z + h), [14 if kind == "nieve" else 15, 256 + 12, int(radius or 128),
+                                                   colour or (0xFFFFFF if kind == "nieve" else 0x80A030),
+                                                   int(1000 + 30 * h)])
+    else:
+        raise MapError("no particles %r (%s)" % (kind, ", ".join(PARTICLES)))
 
 
 def mapmodel_cfg(models, first=0):

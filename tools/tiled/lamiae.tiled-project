@@ -188,6 +188,11 @@
                     "name": "altura",
                     "type": "float",
                     "value": 40
+                },
+                {
+                    "name": "rayos",
+                    "type": "bool",
+                    "value": false
                 }
             ]
         },
@@ -333,6 +338,11 @@
                     "name": "altura",
                     "type": "float",
                     "value": 36
+                },
+                {
+                    "name": "rayos",
+                    "type": "bool",
+                    "value": true
                 }
             ]
         },
@@ -375,6 +385,11 @@
                     "name": "altura",
                     "type": "float",
                     "value": 36
+                },
+                {
+                    "name": "rayos",
+                    "type": "bool",
+                    "value": false
                 }
             ]
         },
@@ -412,6 +427,11 @@
                     "name": "planta",
                     "type": "int",
                     "value": 0
+                },
+                {
+                    "name": "rayos",
+                    "type": "bool",
+                    "value": false
                 }
             ]
         },
@@ -444,6 +464,53 @@
                     "name": "profundidad",
                     "type": "string",
                     "value": "fondo"
+                },
+                {
+                    "name": "planta",
+                    "type": "int",
+                    "value": 0
+                }
+            ]
+        },
+        {
+            "type": "class",
+            "useAs": [
+                "object"
+            ],
+            "color": "#ffffdc82",
+            "drawFill": true,
+            "id": 16,
+            "name": "particulas",
+            "members": [
+                {
+                    "name": "tipo",
+                    "type": "string",
+                    "value": "humo"
+                },
+                {
+                    "name": "escala",
+                    "type": "int",
+                    "value": 100
+                },
+                {
+                    "name": "radio",
+                    "type": "int",
+                    "value": 128
+                },
+                {
+                    "name": "color",
+                    "type": "color",
+                    "value": ""
+                },
+                {
+                    "name": "altura",
+                    "type": "int",
+                    "value": 160
+                },
+                {
+                    "name": "profundidad",
+                    "type": "string",
+                    "value": "centro"
                 },
                 {
                     "name": "planta",

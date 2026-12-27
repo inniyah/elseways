@@ -417,6 +417,20 @@ For now the player walks freely in it, with a chase camera on a leash
 triggers bring it nearer, the shoulder buttons or Z and X take it round); paths, squares and free zones, with their
 heights, come next. `make_tileset.py` makes `plano.tsx`.
 
+## Grass, rays of light and particles
+
+The material `hierba` grows blades of grass on its tops, that sway
+(`texgrass`, blades made by `make_textures.py`; how high, `grassheight` in
+the map's art, and how far they are seen, `grassdist`, in
+`games/platformer.cfg`). Torches show their light's rays in the air
+(volumetric light; `rayos` on `antorcha`, `farol`, `farola` and `luz` turns
+them on or off; `volscale` and `volcolour` in a map's art make them
+stronger or weaker). The importers' object `particulas`, with `tipo`, puts
+particles at its point: `fuego` (fire and smoke), `humo` (smoke), `vapor`
+(steam), `fuente` (a fountain), `nieve` (snow) and `hojas` (leaves), these
+two falling over an area of `radio` from `altura` above; `escala` and
+`color` change them. The castle smokes from its keep.
+
 ## Special materials of their own
 
 Besides water1..4, lava1..4 and glass1..4, `config/especiales.cfg` makes

@@ -7,6 +7,9 @@ texture packs don't have: written to media/textures/lamiae/.
   ventana      a window, a wooden frame with four panes: colour (ventana.png),
                normals (ventana_n.png), and where it glows (ventana_g.png:
                the panes, lit from inside, brighter in the middle)
+  briznas      blades of grass, for the grass that grows on a material
+               (texgrass: the strip of the blades, seen from the side, the
+               ground at the bottom; where there is none, transparent)
 """
 
 import math
@@ -69,7 +72,40 @@ def window():
     glow.convert("RGB").save(os.path.join(OUT, "ventana_g.png"))
 
 
+def blades():
+    """A strip of blades of grass, 512 by 128, repeating left to right."""
+    from PIL import ImageDraw
+    rnd = random.Random(11)
+    W, H = 512, 128
+    big = 4                                   # drawn bigger, then made smaller: smooth edges
+    im = Image.new("RGBA", (W * big, H * big), (0, 0, 0, 0))
+    d = ImageDraw.Draw(im)
+    for _ in range(260):
+        x = rnd.uniform(0, W)
+        h = rnd.uniform(0.45, 1.0) * H
+        w = rnd.uniform(2.5, 5.0)
+        lean = rnd.uniform(-0.35, 0.35) * h
+        g = rnd.randint(95, 165)
+        base = (int(g * 0.35), int(g * 0.55), int(g * 0.12))
+        tip = (int(g * 0.75), g, int(g * 0.3))
+        # a blade: tapering to its tip, curving as it leans, in strips
+        steps = 12
+        for k in range(steps):
+            t0, t1 = k / float(steps), (k + 1) / float(steps)
+            def at(t, side):
+                cx = x + lean * t * t
+                half = w * (1 - t) * 0.5
+                return ((cx + side * half) * big, (H - h * t) * big)
+            col = tuple(int(base[i] + (tip[i] - base[i]) * t1) for i in range(3)) + (255,)
+            for dx in (-W, 0, W):            # repeating across the edges
+                pts = [at(t0, -1), at(t0, 1), at(t1, 1), at(t1, -1)]
+                d.polygon([(px + dx * big, py) for px, py in pts], fill=col)
+    im = im.resize((W, H), Image.LANCZOS)
+    im.save(os.path.join(OUT, "briznas.png"))
+
+
 if __name__ == "__main__":
     os.makedirs(OUT, exist_ok=True)
     window()
+    blades()
     print("wrote", OUT)

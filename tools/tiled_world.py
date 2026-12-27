@@ -344,6 +344,14 @@ def build(path, root, name=None, out=print):
         elif kind == "moneda":
             x, y = world(*o.points()[0])
             coins.append((x, y, terrain.height(x, y) + 6))
+        elif kind == "particulas":
+            # smoke over a chimney, a fountain, snow or leaves falling over
+            # an area: on the ground under the point
+            from tiled_side import particle_colour
+            x, y = world(*o.points()[0])
+            lm.add_particles(m, es(str(prop(o.properties, "tipo", "humo") or "humo")), x, y, terrain.height(x, y),
+                             float(prop(o.properties, "escala", 100)) / 100.0, prop(o.properties, "radio", None),
+                             particle_colour(prop(o.properties, "color", None)), prop(o.properties, "altura", None))
         elif kind == "bosque":
             if o.shape not in ("rectangle", "polygon"):
                 out("aviso: a forest at %s is not a rectangle or polygon" % where(o.x, o.y))
