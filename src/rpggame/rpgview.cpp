@@ -180,6 +180,7 @@ namespace view
 	static int freefwd = 0, freeside = 0; // the keys held, last frame: while they stay, the player keeps going the same way // freeblend: 0 the path's camera, 1 the chase camera
 	static bool wasfree = false;
 	static bool storeyset = false;
+	static int freepitchmillis = 0;
 	static float storeyz = -1e6f;
 
 	static void resetstate()
@@ -411,9 +412,9 @@ namespace view
 		{
 			// round the player, and up and down
 			freeturn += dx * cursens * freecamturn;
-			// by storeys, the camera looks down as steeply always: going
-			// up would look over the cut, and the plan would tilt about
-			if(camstorey <= 0) freepitch = clamp(freepitch - dy * cursens * freecamturn, -80.0f, 10.0f);
+			freepitch = clamp(freepitch - dy * cursens * freecamturn, -80.0f, 10.0f);
+			// by storeys, let go of it, it goes back to its slope
+			if(dy) freepitchmillis = lastmillis;
 			return true;
 		}
 
@@ -797,7 +798,10 @@ namespace view
 				freeturn -= step;
 				if(fabs(freeturn) < 0.01f) freeturn = 0;
 			}
-			if(camstorey > 0) freepitch = freecampitch;
+			// by storeys, a moment after the player lets go of it, the
+			// camera goes back slowly to its slope
+			if(camstorey > 0 && lastmillis - freepitchmillis > 700)
+				freepitch += (freecampitch - freepitch) * (1 - expf(-float(curtime) / 900.0f));
 			float tilt = max(freepitch - freeup, -80.0f);
 			float flat = off.magnitude(), want = freecamdist * cosf(tilt * RAD);
 			// by storeys, no slack: the plan stays put round the player,
@@ -831,9 +835,19 @@ namespace view
 			// it, and slides along it as it is pulled
 			vec show = freepos, ray = vec(freepos).sub(focus);
 			float len = ray.magnitude();
-			if(len > 0 && camstorey <= 0)
+			if(len > 0)
 			{
-				float hit = raycube(focus, vec(ray).div(len), len, RAY_CLIPMAT|RAY_POLY);
+				// by storeys, only what the cut leaves stops it: walls
+				// lower than the cut, not the storeys above, the roof
+				vec dir = vec(ray).div(len);
+				float hit = 0, from = 0;
+				loopi(8)
+				{
+					float h = raycube(vec(dir).mul(from).add(focus), dir, len - from, RAY_CLIPMAT|RAY_POLY);
+					hit = from + h;
+					if(hit >= len || camstorey <= 0 || focus.z + dir.z * hit <= storeyz) break;
+					from = hit + 0.5f;
+				}
 				if(hit < len) show = freepos = vec(focus).add(vec(ray).mul(max(hit - camradius, 4.0f) / len));
 			}
 			// looking at the player
@@ -855,7 +869,9 @@ namespace view
 		// the player up and down the stairs, a moment after
 		if(camstorey > 0 && free)
 		{
-			float want = cutfloor(d) + camstorey;
+			// the floor of the storey, or the stairs as the player goes up
+			// and down them: the cut goes up and down with the player
+			float want = max(cutfloor(d), groundat(d->o)) + camstorey;
 			if(storeyz < -1e5f || fabs(want - storeyz) > 512) storeyz = want;
 			else storeyz += (want - storeyz) * (1 - expf(-float(curtime) / camstoreytime));
 			viewcut = 1e5f;
