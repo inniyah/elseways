@@ -427,7 +427,7 @@ flames and smoke of the storeys above aren't made; the camera keeps its
 distance; the mouse and the right stick turn it round and tilt it, and a
 moment after they let go it goes back slowly to its slope; it comes in
 front of the walls the cut leaves, not of those it takes away. On the
-stairs the cut goes up and down with the ground under the player. Doors (`puerta`) lead to other levels: a street
+stairs the cut goes up and down with the player, step by step: the steps are floors too (`mapfloor`), and crates are not. Doors (`puerta`) lead to other levels: a street
 seen from the side, a world map. `make_tileset.py` makes `plano.tsx`.
 
 ## Floors, for the view cut

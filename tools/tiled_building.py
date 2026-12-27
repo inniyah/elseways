@@ -376,6 +376,7 @@ def build(path, root, name=None, out=print):
                 built += 1
                 i += 1
 
+    stairfloors = []
     # the steps of each flight, in slices of 4 along it, each as high as it
     # has come up, to the floor above
     for k, l, i0, j0, i1, j1, up, t in flights:
@@ -400,6 +401,15 @@ def build(path, root, name=None, out=print):
             else:
                 lo, hi = (x0, y1 - e), (x1, y1 - a)
             m.fill((lo[0], lo[1], z0), (hi[0], hi[1], top), tex=t)
+            # a floor too, for the cut by storeys: it goes up the stairs
+            # with the player, step by step (a crate isn't one)
+            cx, cy = (lo[0] + hi[0]) / 2.0, (lo[1] + hi[1]) / 2.0
+            across = (hi[1] - lo[1]) if dx else (hi[0] - lo[0])
+            for w in range(cell // 2, int(across), cell):
+                if dx:
+                    stairfloors.append((cx, lo[1] + w, top))
+                else:
+                    stairfloors.append((lo[0] + w, cy, top))
         built += 1
 
     def facing(dx, dy):
@@ -567,7 +577,7 @@ def build(path, root, name=None, out=print):
             for i in range(0, W, 2):
                 if any(floored(k, i + di, j + dj) for di in (0, 1) for dj in (0, 1)):
                     floors.append((X(i) + cell, Y(j), b.tops[k]))
-    art += lm.floor_cfg(floors)
+    art += lm.floor_cfg(floors + stairfloors)
     from tiled_side import low_fog
     art += lm.fog_cfg(fogs, low_fog(src.properties, BASE))
     if b.hour not in (None, ""):

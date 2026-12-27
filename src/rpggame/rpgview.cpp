@@ -869,9 +869,10 @@ namespace view
 		// the player up and down the stairs, a moment after
 		if(camstorey > 0 && free)
 		{
-			// the floor of the storey, or the stairs as the player goes up
-			// and down them: the cut goes up and down with the player
-			float want = max(cutfloor(d), groundat(d->o)) + camstorey;
+			// the floor of the storey, or of the stairs as the player goes
+			// up and down them (their steps are floors too: the cut goes up
+			// and down with the player; a crate isn't one)
+			float want = cutfloor(d) + camstorey;
 			if(storeyz < -1e5f || fabs(want - storeyz) > 512) storeyz = want;
 			else storeyz += (want - storeyz) * (1 - expf(-float(curtime) / camstoreytime));
 			viewcut = 1e5f;
