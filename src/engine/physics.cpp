@@ -1691,6 +1691,10 @@ FVAR(straferoll, 0, 0.033f, 90);
 FVAR(faderoll, 0, 0.95f, 1);
 VAR(floatspeed, 1, 100, 10000);
 
+// the class of floor one is on (moveplayer, suelos.cpp): how fast one goes
+// and jumps, and how much one's feet grip, as modifyvelocity sees them
+static float suelovel = 1, suelosalto = 1, sueloagarre = 1;
+
 void modifyvelocity(physent *pl, bool local, bool water, bool floating, int curtime)
 {
     bool allowmove = game::allowmove(pl);
@@ -1709,7 +1713,7 @@ void modifyvelocity(physent *pl, bool local, bool water, bool floating, int curt
         {
             pl->jumping = false;
 
-            pl->vel.z = max(pl->vel.z, pl->jumpvel * (jumpvel / 200.0f)); // physics impulse upwards
+            pl->vel.z = max(pl->vel.z, pl->jumpvel * (jumpvel / 200.0f) * suelosalto); // physics impulse upwards
             if(water) { pl->vel.x /= 8.0f; pl->vel.y /= 8.0f; } // dampen velocity change even harder, gives correct water feel
 
             game::physicstrigger(pl, local, 1, 0);
@@ -1751,6 +1755,7 @@ void modifyvelocity(physent *pl, bool local, bool water, bool floating, int curt
         }
         else if(pl->crouching) d.mul(0.4f);
     }
+    if(!floating) { d.x *= suelovel; d.y *= suelovel; }
     // a current: in a kind of water or lava that flows (matkind), even up
     // to the feet, the player goes with it
     if(!floating)
@@ -1764,6 +1769,8 @@ void modifyvelocity(physent *pl, bool local, bool water, bool floating, int curt
         }
     }
     float fric = water && !floating ? 20.0f : (pl->physstate >= PHYS_SLOPE || floating ? 6.0f : 30.0f);
+    // a floor one's feet don't grip (ice): one starts, turns and stops slowly
+    if(!floating && !water && pl->physstate >= PHYS_SLOPE) fric /= clamp(sueloagarre, 0.01f, 10.0f);
     pl->vel.lerp(d, pl->vel, pow(1 - 1/fric, curtime/20.0f));
 // old fps friction
 //    float friction = water && !floating ? 20.0f : (pl->physstate >= PHYS_SLOPE || floating ? 6.0f : 30.0f);
@@ -1811,10 +1818,43 @@ bool moveplayer(physent *pl, int moveres, bool local, int curtime)
     bool floating = pl->type==ENT_PLAYER && (pl->state==CS_EDITING || pl->state==CS_SPECTATOR);
     float secs = curtime/1000.f;
 
+    // The class of floor one's feet are on (suelos.cpp): how fast one goes on
+    // it, how much one's feet grip, how high one jumps, how deep one sinks
+    // in (the model drawn lower, slower the deeper), bounced back up as one
+    // lands; the game told of it, if it has properties of its own
+    const sueloclase *sc = NULL;
+    int suelo = -1;
+    if(!floating && pl->state == CS_ALIVE)
+    {
+        suelo = suelobajo(pl->feetpos());
+        sc = getsueloclase(suelo);
+    }
+    {
+        float height = max(pl->eyeheight + pl->aboveeye, 1.0f);
+        bool onit = sc && pl->physstate >= PHYS_SLOPE;
+        bool moving = vec2(pl->vel.x, pl->vel.y).squaredlen() > 100;
+        if(onit && (sc->hunde > 0 || sc->traga))
+        {
+            // sinking: still, as deep as it lets one; moving, half that; in
+            // what swallows, on and on
+            float want = sc->traga ? 1e9f : sc->hunde * (moving ? 0.5f : 1.0f);
+            float rate = max(sc->hundevel, 0.1f) * (moving && sc->traga ? 0.4f : 1.0f);
+            if(pl->suelohunde < want) pl->suelohunde = min(want, pl->suelohunde + rate*secs);
+            else pl->suelohunde = max(want, pl->suelohunde - 3*rate*secs);
+        }
+        else pl->suelohunde = max(0.0f, pl->suelohunde - (pl->physstate >= PHYS_SLOPE ? 40.0f : 120.0f)*secs);
+        float deep = clamp(pl->suelohunde/height, 0.0f, 1.0f);
+        suelovel = sc ? sc->velocidad * (1 - 0.6f*deep) : 1;
+        suelosalto = sc ? sc->salto * (1 - 0.4f*deep) : 1;
+        sueloagarre = sc && onit ? sc->agarre : 1;
+    }
+    float landing = pl->physstate == PHYS_FALL ? pl->vel.z + pl->falling.z : 0;
+
     // apply gravity
     if(!floating) modifygravity(pl, water, curtime);
     // apply any player generated changes in velocity
     modifyvelocity(pl, local, water, floating, curtime);
+    suelovel = suelosalto = sueloagarre = 1;
 
     vec d(pl->vel);
     if(!floating && water) d.mul(0.5f);
@@ -1848,6 +1888,34 @@ bool moveplayer(physent *pl, int moveres, bool local, int curtime)
     }
 
     if(pl->state==CS_ALIVE) updatedynentcache(pl);
+
+    // landing on a floor that bounces: back up, with what it keeps of the fall
+    if(sc && sc->rebote > 0 && landing < -40 && pl->physstate >= PHYS_SLOPE)
+    {
+        pl->falling = vec(0, 0, 0);
+        pl->vel.z = -landing * min(sc->rebote, 1.0f);
+        pl->physstate = PHYS_FALL;
+    }
+    // all under what swallows
+    if(sc && sc->traga && pl->state == CS_ALIVE && pl->suelohunde >= pl->eyeheight + pl->aboveeye) game::suicide(pl);
+    // the game, of the player going onto a class of its own, being on it
+    // (every quarter of a second) and leaving it
+    if(pl == player && pl->state == CS_ALIVE)
+    {
+        const sueloclase *was = getsueloclase(pl->suelo);
+        if(suelo != pl->suelo)
+        {
+            if(was && was->avisa) execute(tempformatstring("luacall suelo_evento sale %s", was->name));
+            if(sc && sc->avisa) execute(tempformatstring("luacall suelo_evento entra %s", sc->name));
+            pl->sueloaviso = lastmillis;
+        }
+        else if(sc && sc->avisa && lastmillis - pl->sueloaviso >= 250)
+        {
+            execute(tempformatstring("luacall suelo_evento esta %s", sc->name));
+            pl->sueloaviso = lastmillis;
+        }
+    }
+    pl->suelo = suelo;
 
     // automatically apply smooth roll when strafing
 

@@ -527,6 +527,23 @@ extern int newmatkind(const char *name, uint volume);
 static inline const vec2 &getmatflow(uint mat) { return getmatkind(mat).flow; }
 extern void addwaterripple(const vec &o, float strength);
 
+// floors that behave (suelos.cpp): a class of them, its properties by name;
+// those the engine knows, as fields
+struct sueloclase
+{
+    struct prop { string key; float value; };
+    string name;
+    vector<prop> props;
+    float velocidad, agarre, salto, rebote, hunde, hundevel;
+    bool traga, avisa; // avisa: it has properties of the game's, told to it
+    sueloclase() : velocidad(1), agarre(1), salto(1), rebote(0), hunde(0), hundevel(8), traga(false), avisa(false) { name[0] = '\0'; }
+    float get(const char *key, float def = 0) const;
+};
+extern int findsueloclase(const char *name);
+extern sueloclase *getsueloclase(int i);
+extern int suelobajo(const vec &feet);
+extern void clearsuelozonas();
+
 #define GETMATIDXVAR(name, vol, var, type) \
     type get##name##var(int mat) \
     { \

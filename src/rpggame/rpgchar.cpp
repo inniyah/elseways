@@ -577,6 +577,7 @@ void renderclient(dynent *d, const char *mdlname, modelattach *attachments, int 
 		roll = d->roll;
 
 	vec o = d->feetpos();
+	o.z -= d->suelohunde; // sunk into a floor that lets one (suelos: hunde)
 	int basetime = 0;
 	if(animoverride) anim = (animoverride<0 ? ANIM_ALL : animoverride)|ANIM_LOOP;
 	else if(d->state==CS_DEAD)

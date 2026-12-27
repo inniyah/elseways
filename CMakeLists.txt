@@ -168,7 +168,7 @@ set(ENGINE_SOURCES
     engine/pvs.cpp engine/physics.cpp engine/rendergl.cpp engine/renderlights.cpp
     engine/rendermodel.cpp engine/renderparticles.cpp engine/rendersky.cpp
     engine/rendertext.cpp engine/renderva.cpp engine/server.cpp
-    engine/serverbrowser.cpp engine/shader.cpp engine/stain.cpp engine/sound.cpp
+    engine/serverbrowser.cpp engine/shader.cpp engine/stain.cpp engine/sound.cpp engine/suelos.cpp
     engine/texture.cpp engine/ui.cpp engine/water.cpp engine/world.cpp
     engine/worldio.cpp
 )

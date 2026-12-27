@@ -108,6 +108,7 @@ function doors_check()
 	if not list or #list == 0 then return true end
 	local pos = e.r_get_pos("player")
 	local x, y = tonumber(e.at(pos, 0)), tonumber(e.at(pos, 1))
+	if not x or not y then return true end -- dead: nowhere
 	for _, d in ipairs(list) do
 		if x >= d.x1 and x <= d.x2 and y >= d.y1 and y <= d.y2 then
 			if door_away < 500 then door_away = 0; return true end

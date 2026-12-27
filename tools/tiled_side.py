@@ -25,6 +25,12 @@ English):
                      house; when the player is indoors (under a roof) the
                      view is cut open in front of the path, and it goes
 
+Two layers more, not of depth: especial, with the tiles of especiales.tsx
+(water, lava, glass, what kills, invisible walls, kinds by name, in each
+tile's cell), and suelo, with those of suelos.tsx: floors that behave (ice,
+mud, quicksand, sticky, bouncing, embers: config/suelos.cfg), painted on
+the ground they are, as one stands on it.
+
 Where nothing is under a column's ground, the ground (centro's tiles up from
 the bottom row) goes on towards the camera and behind, so that it isn't a
 thin shelf. A tile is of the material of its property material, with the
@@ -313,7 +319,7 @@ def build_level(lv, ctx, frame, Y):
     for l in src.layers:
         if isinstance(l, tiled.TileLayer):
             k = sp(l.name)
-            if k == "especial":
+            if k in ("especial", "suelo"):
                 layers[k] = l
                 continue
             if k not in LAYERS:
@@ -417,6 +423,29 @@ def build_level(lv, ctx, frame, Y):
                 except lm.MapError as e:
                     raise Problem("%s: especial (%d, %d): %s" % (lv.name, i, j, e))
                 m.set_material((xof(i), near, zof(j)), (xof(i) + cell, far, zof(j) + cell), mat)
+
+    # floors that behave (the layer suelo, tiles of suelos.tsx): ice, mud,
+    # quicksand... painted on the ground they are, in runs along each row,
+    # across the whole depth of the path; one is on them standing on top
+    if "suelo" in layers:
+        sl = layers["suelo"]
+        for j in range(H):
+            i = 0
+            while i < W:
+                t = sl.tile(i, j)
+                if t is None:
+                    i += 1
+                    continue
+                name = es(str(sprop(t.properties, "suelo") or t.kind or ""))
+                n = i + 1
+                while n < W and sl.tile(n, j) is not None and \
+                        es(str(sprop(sl.tile(n, j).properties, "suelo") or sl.tile(n, j).kind or "")) == name:
+                    n += 1
+                try:
+                    ctx["suelos"].append(lm.suelo_zone(name, (xof(i), near, zof(j)), (xof(n), far, zof(j) + cell)))
+                except lm.MapError as e:
+                    raise Problem("%s: suelo (%d, %d): %s" % (lv.name, i, j, e))
+                i = n
 
     glows, doors = ctx["glows"], ctx["doors"]
 
@@ -657,7 +686,7 @@ def build(path, root, name=None, out=print):
         low = BASE + min(ground) * cell
     m.fill((0, 0, 0), (size, size, low), tex=material(sprop(main.src.properties, "relleno", "roca"), "relleno"))
     ctx = {"out": out, "root": root, "name": name, "map": m, "props": lm.Props(), "material": material,
-           "glows": set(), "doors": [], "floors": [], "fog": [], "count": 0, "coins": 0, "lights": 0, "built": 0}
+           "glows": set(), "doors": [], "floors": [], "fog": [], "suelos": [], "count": 0, "coins": 0, "lights": 0, "built": 0}
 
     # the levels, and the squares and paths between them
     nodes, edges = [], []
@@ -719,6 +748,7 @@ def build(path, root, name=None, out=print):
     art += "mappathwidth = %d\n" % width
     art += lm.floor_cfg(ctx["floors"])
     art += lm.fog_cfg(ctx["fog"], low_fog(main.src.properties, low))
+    art += lm.suelo_cfg(ctx["suelos"])
     if main.hour not in (None, ""):
         art += "maphour = %s\n" % float(main.hour)
     art += "// doors to other levels: x1 y1 x2 y2 level arrival (mapscripts/pathlevel.lua)\n"

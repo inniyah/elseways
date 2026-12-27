@@ -516,6 +516,28 @@ fills what `vacio` dug into it with water or lava (a pool, a moat), and
 `muerte` and `clip` the whole storey. From Python:
 `lamiaemap.special_material(name)`.
 
+Floors that behave: how one goes on a floor, apart from how it looks.
+`config/suelos.cfg` has classes of them (`suelo NAME`, `sueloset NAME KEY
+VALUE`): ice (`hielo`, that one slides on), mud (`barro`, that one sinks
+into a little and goes slowly in), quicksand (`arenas_movedizas`, that
+swallows whoever stays on it), sticky (`pegajoso`), bouncing (`rebota`) and
+embers (`brasas`, that burn). The engine knows `velocidad`, `agarre`
+(grip: how quickly one starts, turns and stops), `salto`, `rebote` (what
+one keeps of one's fall, bounced back up), `hunde` and `hundevel` (how deep
+and how fast one sinks in: the model is drawn lower, slower the deeper)
+and `traga` (one goes on sinking, and dies all under). Any other property
+is the game's: Lua hears of the player going onto a class with one, being
+on it and leaving it (`config/rpg/utilities/suelos.lua`: a function by the
+property's name in `suelos_props`; `quema` is there, as an example).
+
+Where: zones (boxes) of the map, `suelozona NAME X1 Y1 Z1 X2 Y2 Z2` in its
+`-art.cfg`, cleared as a map starts; one is on a zone with one's feet in it
+or on its top. In Tiled, a tile layer `suelo` with the tiles of
+`tools/tiled/suelos.tsx` (`make_tileset.py` makes it, from
+`config/suelos.cfg`), painted on the ground they are (side levels; the
+street of `calle.tmx` has a stretch of each). From Python:
+`lamiaemap.suelo_zone()` and `suelo_cfg()`.
+
 Water foams where it is shallow, by its shores and round what stands in
 it: `waterfoam` (how much, 0 to 1) and `waterfoamwidth` (down to how deep)
 in a map's art, or a kind's `foam` (rivers more, the swamp hardly). Rings

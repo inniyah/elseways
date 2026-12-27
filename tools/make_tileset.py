@@ -21,6 +21,11 @@ to paint in a layer especial (side levels and world maps) or especial_N
 (buildings): agua, lava, cristal, muerte (what kills), clip (an invisible
 wall) and the kinds of config/especiales.cfg (rivers, a lake, a swamp,
 flowing lava, ice), each a tile of property especial.
+
+And tools/tiled/suelos.tsx and suelos.png: the classes of floor that
+behave of config/suelos.cfg (ice, mud, quicksand, sticky, bouncing,
+embers...), each a tile of property suelo, to paint in a layer suelo on
+the ground they are.
 """
 
 import os
@@ -171,6 +176,51 @@ def specials(out):
     print("wrote %d special materials to %s" % (len(names), os.path.join(out, "especiales.tsx")))
 
 
+def suelo_tile(name):
+    """The tile of a class of floor: a colour of its own, and its first
+    letters."""
+    from PIL import ImageDraw
+    S = SIZE
+    colour = {"hielo": (170, 220, 245), "barro": (100, 68, 40), "arenas_movedizas": (190, 160, 100),
+              "pegajoso": (120, 160, 60), "rebota": (230, 120, 200), "brasas": (230, 90, 30)}.get(
+        name, tuple(64 + (hash(name) >> k) % 160 for k in (0, 8, 16)))
+    im = Image.new("RGBA", (S, S), (0, 0, 0, 0))
+    d = ImageDraw.Draw(im)
+    d.rectangle((0, 0, S - 1, S - 1), fill=colour + (150,), outline=colour + (255,), width=2)
+    for k in range(-S, S, 6):
+        d.line((k, S, k + S, 0), fill=(255, 255, 255, 50), width=1)
+    d.text((4, S // 2 - 6), name[:3].upper(), fill=(0, 0, 0, 255))
+    return im
+
+
+def suelos(out):
+    """tools/tiled/suelos.tsx and suelos.png: a tile for each class of
+    config/suelos.cfg, of property suelo, to paint in a layer suelo; the
+    tiles keep their ids as classes are added."""
+    import lamiaemap as lm
+    import re
+    names = lm.suelo_names()
+    try:
+        with open(os.path.join(out, "suelos.tsx")) as f:
+            old = re.findall(r'<property name="suelo" value="([^"]+)"', f.read())
+    except IOError:
+        old = []
+    names = [n for n in old if n in names] + [n for n in names if n not in old]
+    sheet = Image.new("RGBA", (COLUMNS * SIZE, max(1, (len(names) + COLUMNS - 1) // COLUMNS) * SIZE), (0, 0, 0, 0))
+    xml = []
+    for i, name in enumerate(names):
+        sheet.paste(suelo_tile(name), ((i % COLUMNS) * SIZE, (i // COLUMNS) * SIZE))
+        xml.append(' <tile id="%d" type="%s">\n  <properties>\n   <property name="suelo" value="%s"/>\n'
+                   '  </properties>\n </tile>' % (i, name, name))
+    sheet.save(os.path.join(out, "suelos.png"))
+    with open(os.path.join(out, "suelos.tsx"), "w") as f:
+        f.write('<?xml version="1.0" encoding="UTF-8"?>\n'
+                '<tileset version="1.10" tiledversion="1.10.2" name="suelos" tilewidth="%d" tileheight="%d" '
+                'tilecount="%d" columns="%d">\n <image source="suelos.png" width="%d" height="%d"/>\n%s\n</tileset>\n'
+                % (SIZE, SIZE, len(names), COLUMNS, sheet.size[0], sheet.size[1], "\n".join(xml)))
+    print("wrote %d classes of floor to %s" % (len(names), os.path.join(out, "suelos.tsx")))
+
+
 def main():
     tiles = [(n, n, None) for n in materials.names()] + LAYERED
     # the tiles there were keep their numbers, which the levels drawn with
@@ -208,6 +258,7 @@ def main():
     print("wrote %d tiles to %s" % (len(tiles), os.path.join(out, "materiales.tsx")))
     pieces(out)
     specials(out)
+    suelos(out)
 
 
 if __name__ == "__main__":

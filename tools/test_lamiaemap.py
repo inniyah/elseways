@@ -409,6 +409,9 @@ def tiled_maps():
     assert m.cube_at(MARGIN_SIDE + 21 * 16 + 8, 384, 88)[4].material & lm.MATF_VOLUME == lm.MAT_WATER
     assert m.cube_at(MARGIN_SIDE + 18 * 16 + 8, 384, 104)[4].material & lm.MATF_VOLUME == 0
     assert lm.special_material("rio_este") == lm.kind("rio_este") and lm.special_material("muerte") == lm.MAT_DEATH
+    # its floors that behave, of the layer suelo: ice, mud, quicksand...
+    assert "suelozona hielo 432 " in art and "suelozona brasas " in art and art.count("suelozona ") == 6, art[-800:]
+    assert "hielo" in lm.suelo_names() and "arenas_movedizas" in lm.suelo_names()
     assert 'mmodel "lamiae/ventana_arco"' in art and 'mmodel "deadkir/torch"' in art and 'mapdoors = "208 320 240 358 casa ' in art and "lamiae/farola" in art, art[:2000]
     # a square, with a street behind and one in front, in one map
     said = []

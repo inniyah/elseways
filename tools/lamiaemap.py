@@ -1931,6 +1931,39 @@ def fog_cfg(volumes=(), low=None):
     return "// fog: on the ground, and banks of it (src/engine/rendergl.cpp)\n" + "\n".join(lines) + "\n"
 
 
+def suelo_names():
+    """The classes of floor that behave of config/suelos.cfg (suelo NAME),
+    in their order there."""
+    import os, re
+    path = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "config", "suelos.cfg")
+    names = []
+    try:
+        with open(path) as f:
+            for line in f:
+                m = re.match(r"\s*suelo\s+(\S+)\s*(//.*)?$", line)
+                if m and m.group(1) not in names:
+                    names.append(m.group(1))
+    except OSError:
+        pass
+    return names
+
+
+def suelo_zone(name, lo, hi):
+    """A zone of a class of floor (suelo_names()): a box from lo to hi
+    (x, y, z), whose class one is on with one's feet in it or on its top."""
+    if name not in suelo_names():
+        raise MapError("no class of floor %r (config/suelos.cfg has: %s)" % (name, ", ".join(suelo_names())))
+    return (name,) + tuple(float(v) for v in lo) + tuple(float(v) for v in hi)
+
+
+def suelo_cfg(zones=()):
+    """The zones of floors that behave for the -art.cfg: from suelo_zone()."""
+    if not zones:
+        return ""
+    return ("// floors that behave: ice, mud... (config/suelos.cfg, src/engine/suelos.cpp)\n"
+            + "\n".join("suelozona %s %g %g %g %g %g %g" % z for z in zones) + "\n")
+
+
 def place_lamp(m, props, kind, x, y, z, scale=1.0, colour=None, radius=None, rays=None):
     """A lamp of LAMPS at (x, y, z): for one on a wall, y is the wall's face
     and z where its flame or lantern is; for one on the ground, z is the
