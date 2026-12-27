@@ -1022,6 +1022,34 @@ struct animmodel : model
             render(anim, basetime, basetime2, pitch, axis, forward, d, as);
         }
 
+        // the model swaying in the wind (mdlwind): its vertices go with the
+        // wind, by the square of how high they are over its foot, up to
+        // model->wind at its top, in model space (modelwind, modelwindup)
+        void setwind(const matrix4 &m, float resize)
+        {
+            if(model->wind <= 0)
+            {
+                GLOBALPARAMF(modelwind, 0, 0, 0, 0);
+                GLOBALPARAMF(modelwindup, 0, 0, 0, 0);
+                return;
+            }
+            extern float windspeed, windyaw;
+            float wind = clamp(windspeed/24.0f, 0.0f, 4.0f), s2 = vec(m.a).squaredlen(), s = sqrtf(s2);
+            vec o = vec(m.d);
+            float t = lastmillis/1000.0f, phase = o.x*0.013f + o.y*0.017f,
+                  sway = model->wind*sqrtf(wind)*(0.55f + 0.3f*sinf(t*(0.6f + 0.5f*wind) + phase) + 0.15f*sinf(t*(2.3f + wind) + 2*phase));
+            vec dir(-sinf(windyaw*RAD)*sway, cosf(windyaw*RAD)*sway, 0), mdir, up;
+            m.transposedtransformnormal(dir, mdir);
+            mdir.div(s2*resize);
+            m.transposedtransformnormal(vec(0, 0, 1), up);
+            up.mul(resize);
+            vec center, radius;
+            model->boundbox(center, radius);
+            float top = max((center.z + radius.z)*s, 1.0f);
+            GLOBALPARAM(modelwind, mdir);
+            GLOBALPARAMF(modelwindup, up.x, up.y, up.z, 1.0f/(top*top));
+        }
+
         void render(int anim, int basetime, int basetime2, float pitch, const vec &axis, const vec &forward, dynent *d, animstate *as)
         {
             if((anim&ANIM_REUSE) != ANIM_REUSE) loopi(numanimparts)
@@ -1075,6 +1103,7 @@ struct animmodel : model
                 modelmatrix.mul(shadowmapping ? shadowmatrix : camprojmatrix, matrixstack[matrixpos]);
                 if(resize!=1) modelmatrix.scale(resize);
                 GLOBALPARAM(modelmatrix, modelmatrix);
+                setwind(matrixstack[matrixpos], resize);
 
                 if(!(anim&ANIM_NOSKIN))
                 {

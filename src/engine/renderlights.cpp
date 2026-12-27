@@ -1,5 +1,7 @@
 #include "engine.h"
 
+void setcloudshadowparams();
+
 int gw = -1, gh = -1, bloomw = -1, bloomh = -1, lasthdraccum = 0;
 GLuint gfbo = 0, gdepthtex = 0, gcolortex = 0, gnormaltex = 0, gglowtex = 0, gdepthrb = 0, gstencilrb = 0;
 bool gdepthinit = false;
@@ -2998,11 +3000,14 @@ static inline void setlightglobals(bool transparent = false)
         {
             GLOBALPARAMF(sunlightdir, 0, 0, 0);
             GLOBALPARAMF(sunlightcolor, 0, 0, 0);
+            GLOBALPARAMF(cloudshadowparams, 0, 1, 0, 0);
+            GLOBALPARAMF(cloudshadowcover, 0, 1);
             GLOBALPARAMF(giscale, 0);
             GLOBALPARAMF(skylightcolor, 0, 0, 0);
         }
         else
         {
+            setcloudshadowparams();
             GLOBALPARAM(sunlightdir, sunlightdir);
             GLOBALPARAMF(sunlightcolor, sunlight.x*lightscale*sunlightscale, sunlight.y*lightscale*sunlightscale, sunlight.z*lightscale*sunlightscale);
             GLOBALPARAMF(giscale, 2*giscale);
@@ -4533,6 +4538,37 @@ void rendercsmshadowmaps()
 
         glFlush();
     }
+}
+
+// The wind: which way it blows (windyaw, as the sun's yaw: where it blows
+// to) and how fast (windspeed, units a second). The clouds' shadows go
+// with it, and the grass sways more or less in it
+FVARR(windyaw, 0, 45, 360);
+FVARR(windspeed, 0, 24, 1000);
+// The shadows of clouds that go over, in the sunlight: how dark they are
+// (cloudshadow, 0 none), how big (cloudshadowsize, units across a cloud),
+// how much of the sky they cover (cloudshadowcover) and how soft their
+// edges are (cloudshadowsoft)
+FVARR(cloudshadow, 0, 0, 1);
+FVARR(cloudshadowsize, 16, 1024, 16384);
+FVARR(cloudshadowcover, 0, 0.5f, 1);
+FVARR(cloudshadowsoft, 0.01f, 0.15f, 0.5f);
+
+static vec2 cloudoffset(0, 0);
+static int cloudmillis = -1;
+
+void setcloudshadowparams()
+{
+    // the clouds go on from where they were, whatever the wind does
+    int elapsed = cloudmillis >= 0 && lastmillis > cloudmillis ? min(lastmillis - cloudmillis, 1000) : 0;
+    cloudmillis = lastmillis;
+    cloudoffset.add(vec2(sinf(windyaw*RAD), -cosf(windyaw*RAD)).mul(-windspeed*elapsed/1000.0f));
+    float wrap = cloudshadowsize*64;
+    cloudoffset.x = fmodf(cloudoffset.x, wrap);
+    cloudoffset.y = fmodf(cloudoffset.y, wrap);
+    GLOBALPARAMF(cloudshadowparams, cloudshadow, 1.0f/cloudshadowsize, cloudoffset.x/cloudshadowsize, cloudoffset.y/cloudshadowsize);
+    float edge = 1 - cloudshadowcover;
+    GLOBALPARAMF(cloudshadowcover, edge - cloudshadowsoft, 0.5f/cloudshadowsoft);
 }
 
 int calcshadowinfo(const extentity &e, vec &origin, float &radius, vec &spotloc, int &spotangle, float &bias)

@@ -143,6 +143,15 @@ void mdlnocut(int *on)
 }
 COMMAND(mdlnocut, "i");
 
+// mdlwind N: the model sways in the wind (windspeed, windyaw), its top N
+// units in a wind of 24, more in more wind, and its foot not at all
+void mdlwind(float *amount)
+{
+    checkmdl;
+    loadingmodel->wind = max(*amount, 0.0f);
+}
+COMMAND(mdlwind, "f");
+
 void mdlenvmap(float *envmapmax, float *envmapmin, char *envmap)
 {
     checkmdl;

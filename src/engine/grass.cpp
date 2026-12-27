@@ -63,9 +63,19 @@ static int lastgrassanim = -1;
 VARR(grassanimmillis, 0, 3000, 60000);
 FVARR(grassanimscale, 0, 0.03f, 1);
 
+// the grass sways with the wind (windspeed, renderlights.cpp): as much as
+// grassanimscale and as fast as grassanimmillis in a wind of 24, more and
+// faster in more wind, still with none
+extern float windspeed;
+static float grassphase = 0;
+
 static void animategrass()
 {
-    loopi(NUMGRASSOFFSETS) grassanimoffsets[i] = grassanimscale*sinf(2*M_PI*(grassoffsets[i] + lastmillis/float(grassanimmillis)));
+    float wind = clamp(windspeed/24.0f, 0.0f, 4.0f);
+    int elapsed = lastgrassanim >= 0 && lastmillis > lastgrassanim ? min(lastmillis - lastgrassanim, 1000) : 0;
+    if(grassanimmillis) grassphase = fmodf(grassphase + elapsed*(0.5f + 0.5f*wind)/float(grassanimmillis), 1.0f);
+    float scale = grassanimscale*sqrtf(wind);
+    loopi(NUMGRASSOFFSETS) grassanimoffsets[i] = scale*sinf(2*M_PI*(grassoffsets[i] + grassphase));
     lastgrassanim = lastmillis;
 }
 

@@ -451,6 +451,16 @@ particles at its point: `fuego` (fire and smoke), `humo` (smoke), `vapor`
 two falling over an area of `radio` from `altura` above; `escala` and
 `color` change them. The castle smokes from its keep.
 
+The wind blows where `windyaw` says (as the sun's yaw) and as fast as
+`windspeed` (units a second, 24 a breeze): the grass sways with it, more in
+more wind, and so do the models with `mdlwind N` in their configuration
+(trees, bushes, plants: their top N units in a breeze, their foot not at
+all). The shadows of clouds go over the sunlit ground with it:
+`cloudshadow` (how dark, 0 none), `cloudshadowsize` (how big),
+`cloudshadowcover` (how much of the sky) and `cloudshadowsoft` (their
+edges). `side-art.cfg`, under every level made by the importers, sets a
+breeze and some clouds; a level's art can change them.
+
 ## Special materials of their own
 
 Besides water1..4, lava1..4 and glass1..4, `config/especiales.cfg` makes
