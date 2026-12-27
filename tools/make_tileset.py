@@ -146,7 +146,16 @@ def special(name):
 
 def specials(out):
     import lamiaemap as lm
+    import re
     names = lm.special_names()
+    # the tiles keep their ids, as the maps painted with them have them:
+    # those already in especiales.tsx where they were, new ones after
+    try:
+        with open(os.path.join(out, "especiales.tsx")) as f:
+            old = re.findall(r'<property name="especial" value="([^"]+)"', f.read())
+    except IOError:
+        old = []
+    names = [n for n in old if n in names] + [n for n in names if n not in old]
     sheet = Image.new("RGBA", (COLUMNS * SIZE, ((len(names) + COLUMNS - 1) // COLUMNS) * SIZE), (0, 0, 0, 0))
     xml = []
     for i, name in enumerate(names):
