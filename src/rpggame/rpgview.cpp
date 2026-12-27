@@ -411,7 +411,9 @@ namespace view
 		{
 			// round the player, and up and down
 			freeturn += dx * cursens * freecamturn;
-			freepitch = clamp(freepitch - dy * cursens * freecamturn, -80.0f, 10.0f);
+			// by storeys, the camera looks down as steeply always: going
+			// up would look over the cut, and the plan would tilt about
+			if(camstorey <= 0) freepitch = clamp(freepitch - dy * cursens * freecamturn, -80.0f, 10.0f);
 			return true;
 		}
 
@@ -562,6 +564,7 @@ namespace view
 		rpgent *d = game::player1;
 		viewcut = modelcut = 0;
 		viewcutfloor = -1e6f;
+		viewcutsection = 0;
 		modelcutover = false;
 		viewfov = 0;
 		shadowfocus = 0;
@@ -794,9 +797,13 @@ namespace view
 				freeturn -= step;
 				if(fabs(freeturn) < 0.01f) freeturn = 0;
 			}
+			if(camstorey > 0) freepitch = freecampitch;
 			float tilt = max(freepitch - freeup, -80.0f);
 			float flat = off.magnitude(), want = freecamdist * cosf(tilt * RAD);
-			float lo = want * (1 - freecamslack), hi = want * (1 + freecamslack);
+			// by storeys, no slack: the plan stays put round the player,
+			// rather than the camera coming nearer and going further
+			float slack = camstorey > 0 ? 0.0f : freecamslack;
+			float lo = want * (1 - slack), hi = want * (1 + slack);
 			float to = flat < lo ? lo : (flat > hi ? hi : flat);
 			float pull = 1 - expf(-float(curtime) / freecampull);
 			flat += (to - flat) * pull;
@@ -853,6 +860,7 @@ namespace view
 			else storeyz += (want - storeyz) * (1 - expf(-float(curtime) / camstoreytime));
 			viewcut = 1e5f;
 			viewcutfloor = storeyz;
+			viewcutsection = 1;
 		}
 		else storeyz = -1e6f;
 

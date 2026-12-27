@@ -1736,6 +1736,9 @@ void updateparticles()
             particleemitter &pe = emitters[i];
             extentity &e = *pe.ent;
             if(e.o.dist(camera1->o) > maxparticledistance) { pe.lastemit = lastmillis; continue; }
+            // by storeys, nothing from the storeys cut away: the flames of
+            // their torches would hang in the air
+            if(viewcutsection && e.o.z > viewcutfloor) { pe.lastemit = lastmillis; continue; }
             if(cullparticles && pe.maxfade >= 0)
             {
                 if(isfoggedsphere(pe.radius, pe.center)) { pe.lastcull = lastmillis; continue; }

@@ -1553,6 +1553,7 @@ float viewcut = 0, viewcutnear = 0, modelcut = 0, viewcutfloor = -1e6f;
 bool modelcutover = false;
 vec modelcutpos(0, 0, 0);
 bool cutcaps = false; // drawing the g-buffer with back faces, for the sections of a cut
+int viewcutsection = 0; // 1: what the cut opens is all flat black, as a plan's walls (by storeys), not the ground's top below the floor
 FVAR(cutwhole, 0, 64, 1024); // how far in front of a view cut what it leaves whole (small models) can stand out
 FVAR(cutdissolve, 0, 0, 1024); // how far behind a view cut walls dissolve into it, in a pattern of holes (0: they don't)
 
@@ -2560,7 +2561,7 @@ void gl_drawview()
     if(viewcut > 0 && viewcutfloor < -1e5f) viewcutnear = max(viewcut / max(cuta + fabs(cutb), 1e-3f) - cutwhole, 0.0f);
     projmatrix.perspective(fovy, aspect, max(nearplane, viewcutnear), farplane);
     setcamprojmatrix();
-    GLOBALPARAMF(viewcutparams, viewcut, viewcut > 0 ? cutdissolve : 0);
+    GLOBALPARAMF(viewcutparams, viewcut, viewcut > 0 ? cutdissolve : 0, viewcut > 0 ? viewcutsection : 0);
     GLOBALPARAMF(viewcutplane, cuta, cutb, 2.0f/max(viewh, 1));
     // and how high a point is, the same way: camera z, sin pitch,
     // cos pitch * tan(fovy/2), and the floor

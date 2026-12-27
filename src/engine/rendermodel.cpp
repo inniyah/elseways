@@ -590,9 +590,10 @@ static inline void renderbatchedmodel(model *m, const batchedmodel &b)
     // whole, rendermodel()): not sliced by it either, as a beam across it
     extern float viewcut, cutdissolve;
     bool whole = viewcut > 0 && (b.radius <= 160 || m->nocut) && shadowmapping <= SM_REFLECT;
-    if(whole) GLOBALPARAMF(viewcutparams, 0, 0);
+    if(whole) GLOBALPARAMF(viewcutparams, 0, 0, 0);
     m->render(anim, b.basetime, b.basetime2, b.pos, b.yaw, b.pitch, b.roll, b.d, a, b.sizescale, b.colorscale);
-    if(whole) GLOBALPARAMF(viewcutparams, viewcut, cutdissolve);
+    extern int viewcutsection;
+    if(whole) GLOBALPARAMF(viewcutparams, viewcut, cutdissolve, float(viewcutsection));
 }
 
 VAR(maxmodelradiusdistance, 10, 200, 1000);

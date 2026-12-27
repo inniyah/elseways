@@ -27,7 +27,7 @@ void loadshaders()
     // Uniforms count as global params only if those exist when a shader is
     // linked; the view cut's are first set when drawing, after the world's
     // shaders are made, which would take them as their own, always 0.
-    GLOBALPARAMF(viewcutparams, 0, 0);
+    GLOBALPARAMF(viewcutparams, 0, 0, 0);
     GLOBALPARAMF(viewcutplane, 1, 0, 0);
     GLOBALPARAMF(viewcutfloor, 0, 0, 0, -1e6f);
 

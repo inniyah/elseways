@@ -422,7 +422,9 @@ is on is cut away, the storeys above, the roof, the tops of the walls, and
 the camera looks down on the storey as on a plan, from the same side as it
 goes (`camstorey`; the shoulder buttons, or Z and X, take it round; the
 wheel or the triggers bring it nearer). Up or down the stairs, the cut goes
-up or down with the player. Doors (`puerta`) lead to other levels: a street
+up or down with the player. What the cut opens is flat black, as the walls of a plan; the
+flames and smoke of the storeys above aren't made; the camera keeps its
+distance and its slope (the mouse and the right stick only turn it). Doors (`puerta`) lead to other levels: a street
 seen from the side, a world map. `make_tileset.py` makes `plano.tsx`.
 
 ## Floors, for the view cut
