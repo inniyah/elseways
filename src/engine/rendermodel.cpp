@@ -134,6 +134,15 @@ void mdlbrightglow(int *on)
 }
 COMMAND(mdlbrightglow, "i");
 
+// the view cut leaves it whole, however big: the ground's tiles of terrain,
+// that are the ground in front, and would only show their inside cut open
+void mdlnocut(int *on)
+{
+    checkmdl;
+    loadingmodel->nocut = *on != 0;
+}
+COMMAND(mdlnocut, "i");
+
 void mdlenvmap(float *envmapmax, float *envmapmin, char *envmap)
 {
     checkmdl;
@@ -571,7 +580,7 @@ static inline void renderbatchedmodel(model *m, const batchedmodel &b)
     // small things the view cut leaves whole (in front of it they go
     // whole, rendermodel()): not sliced by it either, as a beam across it
     extern float viewcut, cutdissolve;
-    bool whole = viewcut > 0 && b.radius <= 160 && shadowmapping <= SM_REFLECT;
+    bool whole = viewcut > 0 && (b.radius <= 160 || m->nocut) && shadowmapping <= SM_REFLECT;
     if(whole) GLOBALPARAMF(viewcutparams, 0, 0);
     m->render(anim, b.basetime, b.basetime2, b.pos, b.yaw, b.pitch, b.roll, b.d, a, b.sizescale, b.colorscale);
     if(whole) GLOBALPARAMF(viewcutparams, viewcut, cutdissolve);

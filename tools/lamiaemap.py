@@ -1521,6 +1521,9 @@ class TerrainMesh:
             cfg.append('objlayer terrain %d "%s%s" "%s" %d' % (i, up, texture, nm, spec))
         cfg.append('objlayermap terrain weights.png %.8g %.8g %.8g %.8g' % layermap)
         cfg.append("objtricollide collide")
+        # the ground: the view cut leaves it whole (it is in front, and cut,
+        # it would show its inside)
+        cfg.append("mdlnocut 1")
 
         with open(os.path.join(d, "tris.obj"), "w") as f:
             f.write("\n".join(lines) + "\n")
