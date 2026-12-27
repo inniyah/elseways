@@ -461,6 +461,23 @@ all). The shadows of clouds go over the sunlit ground with it:
 edges). `side-art.cfg`, under every level made by the importers, sets a
 breeze and some clouds; a level's art can change them.
 
+## Fog
+
+Fog can lie low on the ground: `heightfog` (how thick: at 1, 100 units of
+it let a third of the light through), `heightfogbase` (the height it is
+thickest at, and below), `heightfogfalloff` (how high it rises, thinning
+out) and `heightfogcolour` (0: as the fog's, `fogcolour`), in a map's art;
+the importers write them from the map's properties `niebla`,
+`niebla_altura` and `niebla_color`, at the level's lowest ground (by the
+water, in a world map). Banks of fog of their own, round and soft and
+thickest in the middle, are `fogvolume X Y Z RX RY RZ DENSITY [COLOUR]`
+(the four nearest the camera are drawn); in Tiled, the object `niebla`,
+with `radio`, `alto`, `densidad` and `color`, puts one over the ground under
+its point, and from Python `lamiaemap.fog_volume()` and `fog_cfg()`. Fog is
+no brighter than what it lies over, give or take: in a dark cave it doesn't
+glow. The world map has a mist by its lake, and the cave of
+`cave_castle.py` a blue one over its pool.
+
 ## Special materials of their own
 
 Besides water1..4, lava1..4 and glass1..4, `config/especiales.cfg` makes

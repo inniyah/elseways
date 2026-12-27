@@ -98,7 +98,8 @@ SYNONYMS = {"view": "vista", "high": "alta", "side": "lateral", "back": "fondo",
             "arch": "arco", "beam": "viga", "column": "columna", "model": "modelo", "scale": "escala",
             "thickness": "grosor", "lit": "luz", "torch": "antorcha", "lantern": "farol",
             "streetlamp": "farola", "door": "puerta", "destination": "destino", "name": "nombre",
-            "width": "ancho", "particles": "particulas", "kind": "tipo", "height": "altura", "rays": "rayos"}
+            "width": "ancho", "particles": "particulas", "kind": "tipo", "height": "altura", "rays": "rayos",
+            "fog": "niebla", "density": "densidad", "tall": "alto"}
 WINDOW_YAW = 0      # the window models face north (+y) as they are
 LAYERS = ("centro", "atras", "delante", "fondo", "frente")
 
@@ -135,6 +136,17 @@ def particle_colour(c):
         return None
     r, g, b = colour(c)
     return (r << 16) | (g << 8) | b
+
+
+def low_fog(props, base):
+    """The fog on the ground of the map's properties niebla (how thick, 1:
+    100 units of it let a third of the light through), niebla_altura (how
+    high it rises, thinning out, 24) and niebla_color; base, the ground's
+    height. None if there is none."""
+    d = sprop(props, "niebla")
+    if d in (None, "", 0, "0"):
+        return None
+    return (float(d), float(base), float(sprop(props, "niebla_altura") or 24), particle_colour(sprop(props, "niebla_color")))
 
 
 def door_tag(key):
@@ -534,9 +546,15 @@ def build_level(lv, ctx, frame, Y):
                 lm.add_particles(m, tipo, x, y, ground_under(x, z) if tipo != "humo" else z,
                                  float(sprop(o.properties, "escala", 100)) / 100.0, sprop(o.properties, "radio"),
                                  particle_colour(c), sprop(o.properties, "altura"))
+            elif kind == "niebla":
+                # a bank of fog over the ground under the point
+                h = float(sprop(o.properties, "alto", 32))
+                ctx["fog"].append(lm.fog_volume(x, y, ground_under(x, z) + h * 0.3, sprop(o.properties, "radio", 96), h,
+                                                float(sprop(o.properties, "densidad", 2)),
+                                                particle_colour(sprop(o.properties, "color"))))
             elif kind:
                 out("aviso: %s: object %d: no class '%s' (inicio, moneda, luz, ventana, arco, viga, columna, "
-                    "antorcha, farol, farola, puerta, plaza, particulas)" % (lv.name, o.id, o.kind or o.name))
+                    "antorcha, farol, farola, puerta, plaza, particulas, niebla)" % (lv.name, o.id, o.kind or o.name))
     if start is None:
         # on the ground of the first column that has some
         for i in range(W):
@@ -615,7 +633,7 @@ def build(path, root, name=None, out=print):
         low = BASE + min(ground) * cell
     m.fill((0, 0, 0), (size, size, low), tex=material(sprop(main.src.properties, "relleno", "roca"), "relleno"))
     ctx = {"out": out, "root": root, "name": name, "map": m, "props": lm.Props(), "material": material,
-           "glows": set(), "doors": [], "floors": [], "count": 0, "coins": 0, "lights": 0, "built": 0}
+           "glows": set(), "doors": [], "floors": [], "fog": [], "count": 0, "coins": 0, "lights": 0, "built": 0}
 
     # the levels, and the squares and paths between them
     nodes, edges = [], []
@@ -676,6 +694,7 @@ def build(path, root, name=None, out=print):
         art += 'mappath = "%d %d %d %d"\n' % (got["from"][0], Y, got["to"][0], Y)
     art += "mappathwidth = %d\n" % width
     art += lm.floor_cfg(ctx["floors"])
+    art += lm.fog_cfg(ctx["fog"], low_fog(main.src.properties, low))
     if main.hour not in (None, ""):
         art += "maphour = %s\n" % float(main.hour)
     art += "// doors to other levels: x1 y1 x2 y2 level arrival (mapscripts/pathlevel.lua)\n"

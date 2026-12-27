@@ -518,6 +518,48 @@
                     "value": 0
                 }
             ]
+        },
+        {
+            "type": "class",
+            "useAs": [
+                "object"
+            ],
+            "color": "#ffc8d0d8",
+            "drawFill": true,
+            "id": 17,
+            "name": "niebla",
+            "members": [
+                {
+                    "name": "radio",
+                    "type": "int",
+                    "value": 96
+                },
+                {
+                    "name": "alto",
+                    "type": "int",
+                    "value": 32
+                },
+                {
+                    "name": "densidad",
+                    "type": "float",
+                    "value": 2
+                },
+                {
+                    "name": "color",
+                    "type": "color",
+                    "value": ""
+                },
+                {
+                    "name": "profundidad",
+                    "type": "string",
+                    "value": "centro"
+                },
+                {
+                    "name": "planta",
+                    "type": "int",
+                    "value": 0
+                }
+            ]
         }
     ]
 }

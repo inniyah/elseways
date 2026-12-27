@@ -2030,6 +2030,66 @@ float calcfogcull()
 // fog starts this much further away then.
 FVAR(cutfog, 0, 2048, 1e5f);
 
+// Fog that lies low, on the ground: as thick as heightfog (0: none; 1:
+// 100 units of it let through a third of the light) at heightfogbase and
+// below, thinning out over heightfogfalloff units above it, of
+// heightfogcolour (0: as the fog's, fogcolour)
+FVARR(heightfog, 0, 0, 100);
+FVARR(heightfogbase, -1e4f, 0, 1e5f);
+FVARR(heightfogfalloff, 1, 32, 1e4f);
+CVAR0R(heightfogcolour, 0);
+
+// Banks of fog of their own, in the map's art: fogvolume X Y Z RX RY RZ
+// DENSITY [COLOUR], round and soft, thickest in the middle (DENSITY, as
+// heightfog's), for a valley, a swamp, a cellar; the four nearest the
+// camera are drawn
+struct fogvolume { vec o, radius; float density; int colour; };
+static vector<fogvolume> fogvolumes;
+
+void clearfogvolumes() { fogvolumes.setsize(0); }
+ICOMMAND(fogvolumeclear, "", (), clearfogvolumes());
+ICOMMAND(fogvolume, "fffffffi", (float *x, float *y, float *z, float *rx, float *ry, float *rz, float *density, int *colour),
+{
+    fogvolume &f = fogvolumes.add();
+    f.o = vec(*x, *y, *z);
+    f.radius = vec(max(*rx, 1.0f), max(*ry, 1.0f), max(*rz, 1.0f));
+    f.density = max(*density, 0.0f);
+    f.colour = *colour;
+});
+
+static void setextrafog(const vec &colour)
+{
+    float falloff = 1.0f/heightfogfalloff;
+    GLOBALPARAMF(heightfogparams, heightfog/100.0f, heightfogbase, falloff, 0);
+    vec hcol = heightfogcolour.iszero() ? colour : heightfogcolour.tocolor().mul(ldrscale);
+    GLOBALPARAM(heightfogcolor, hcol);
+    GLOBALPARAMF(fogvolumescale, ldrscale/255.0f);
+    // the nearest four
+    vec4 data[8];
+    loopi(8) data[i] = vec4(0, 0, 0, 0);
+    int used[4] = { -1, -1, -1, -1 };
+    float dists[4] = { 1e16f, 1e16f, 1e16f, 1e16f };
+    loopv(fogvolumes)
+    {
+        const fogvolume &f = fogvolumes[i];
+        float d = max(camera1->o.dist(f.o) - max(f.radius.x, max(f.radius.y, f.radius.z)), 0.0f);
+        loopj(4) if(d < dists[j])
+        {
+            for(int k = 3; k > j; k--) { dists[k] = dists[k-1]; used[k] = used[k-1]; }
+            dists[j] = d; used[j] = i;
+            break;
+        }
+    }
+    loopj(4) if(used[j] >= 0)
+    {
+        const fogvolume &f = fogvolumes[used[j]];
+        int c = f.colour ? f.colour : (int(fogcolour.r)<<16) | (int(fogcolour.g)<<8) | int(fogcolour.b);
+        data[2*j] = vec4(f.o.x, f.o.y, f.o.z, f.density/100.0f);
+        data[2*j+1] = vec4(1.0f/f.radius.x, 1.0f/f.radius.y, 1.0f/f.radius.z, float(c&0xFFFFFF));
+    }
+    GLOBALPARAMV(fogvolumes, data, 8);
+}
+
 static void setfog(int fogmat, float below = 0, float blend = 1, int abovemat = MAT_AIR)
 {
     float start = 0, end = 0;
@@ -2042,6 +2102,7 @@ static void setfog(int fogmat, float below = 0, float blend = 1, int abovemat = 
     curfogcolor.mul(ldrscale);
 
     GLOBALPARAM(fogcolor, curfogcolor);
+    setextrafog(curfogcolor);
 
     float fogdensity = calcfogdensity(end-start);
     GLOBALPARAMF(fogdensity, fogdensity, 1/exp(M_LN2*start*fogdensity));

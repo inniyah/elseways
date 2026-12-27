@@ -1836,6 +1836,33 @@ def floor_cfg(points):
     return "// the floors, for the view cut (mapscripts/pathlevel.lua)\nmapfloor = \"%s\"\n" % text
 
 
+# --- fog ---------------------------------------------------------------------
+# Fog that lies low on the ground (heightfog: thickest at its base, thinning
+# out above it) and banks of fog of their own (fogvolume: round and soft,
+# thickest in the middle), in a map's -art.cfg (src/engine/rendergl.cpp)
+
+def fog_volume(x, y, z, radius=96, height=32, density=2.0, colour=None):
+    """A bank of fog round (x, y, z): radius across, height up and down;
+    density: 1, 100 units of it let a third of the light through. colour:
+    0xRRGGBB, or the fog's."""
+    return (float(x), float(y), float(z), float(radius), float(height), float(density), int(colour or 0))
+
+
+def fog_cfg(volumes=(), low=None):
+    """The fog for the -art.cfg: volumes from fog_volume(); low, the fog on
+    the ground: (density, base, falloff, colour or None)."""
+    lines = []
+    if low and low[0]:
+        density, base, falloff, colour = low
+        lines.append("heightfog %g\nheightfogbase %g\nheightfogfalloff %g\nheightfogcolour 0x%06X"
+                     % (density, base, falloff, colour or 0))
+    for x, y, z, r, h, d, c in volumes:
+        lines.append("fogvolume %g %g %g %g %g %g %g 0x%06X" % (x, y, z, r, r, h, d, c))
+    if not lines:
+        return ""
+    return "// fog: on the ground, and banks of it (src/engine/rendergl.cpp)\n" + "\n".join(lines) + "\n"
+
+
 def place_lamp(m, props, kind, x, y, z, scale=1.0, colour=None, radius=None, rays=None):
     """A lamp of LAMPS at (x, y, z): for one on a wall, y is the wall's face
     and z where its flame or lantern is; for one on the ground, z is the

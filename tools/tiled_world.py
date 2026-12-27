@@ -332,6 +332,7 @@ def build(path, root, name=None, out=print):
     props = lm.Props(seed=7)
     start = None
     forests = []
+    fogs = []
     ol = src.layer("objetos") or src.layer("objects")
     for o in (ol.objects if isinstance(ol, tiled.ObjectLayer) else []):
         kind = es(o.kind or o.name)
@@ -352,6 +353,14 @@ def build(path, root, name=None, out=print):
             lm.add_particles(m, es(str(prop(o.properties, "tipo", "humo") or "humo")), x, y, terrain.height(x, y),
                              float(prop(o.properties, "escala", 100)) / 100.0, prop(o.properties, "radio", None),
                              particle_colour(prop(o.properties, "color", None)), prop(o.properties, "altura", None))
+        elif kind == "niebla":
+            # a bank of fog over the ground under the point (a valley, a swamp)
+            from tiled_side import particle_colour
+            x, y = world(*o.points()[0])
+            h = float(prop(o.properties, "alto", 32))
+            fogs.append(lm.fog_volume(x, y, max(terrain.height(x, y), water) + h * 0.3, prop(o.properties, "radio", 128), h,
+                                      float(prop(o.properties, "densidad", 2)),
+                                      particle_colour(prop(o.properties, "color", None))))
         elif kind == "bosque":
             if o.shape not in ("rectangle", "polygon"):
                 out("aviso: a forest at %s is not a rectangle or polygon" % where(o.x, o.y))
@@ -443,6 +452,9 @@ def build(path, root, name=None, out=print):
             for dy in range(-int(r), int(r) + 1, 32):
                 floors.append((x + dx, y + dy, max(terrain.height(x + dx, y + dy), water)))
     art += lm.floor_cfg(floors)
+    # fog on the ground, by the water, if the map's property niebla says so
+    from tiled_side import low_fog
+    art += lm.fog_cfg(fogs, low_fog(src.properties, water))
     with open(os.path.join(mapdir, name + "-art.cfg.new"), "w") as f:
         f.write(art)
     os.replace(os.path.join(mapdir, name + "-art.cfg.new"), os.path.join(mapdir, name + "-art.cfg"))

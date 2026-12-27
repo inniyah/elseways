@@ -3,6 +3,8 @@
  <properties>
   <property name="agua" type="int" value="144"/>
   <property name="ancho" type="int" value="32"/>
+  <property name="niebla" type="float" value="2"/>
+  <property name="niebla_altura" type="int" value="20"/>
   <property name="nombre" value="mundo"/>
  </properties>
  <tileset firstgid="1" source="terreno.tsx"/>

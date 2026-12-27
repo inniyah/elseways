@@ -155,6 +155,8 @@ art += "mappathwidth = %d\n" % WIDTH
 # hall's floors in them (the pool, the steps and the upper floor aren't)
 art += lm.floor_cfg([(x, Y, GROUND if 224 <= x < 480 or CX0 <= x < CX1 else GROUND - 2)
                      for x in range(48, 977, 16)])
+# a mist in the cave, dark and blue, thickest over the pool
+art += lm.fog_cfg([lm.fog_volume(352, Y, GROUND + 16, 120, 36, 1.2, 0x8090A0)])
 with open(os.path.join(mapdir, NAME + "-art.cfg"), "w") as f:
     f.write(art)
 print("wrote %d coins and %s" % (len(coins), os.path.join(mapdir, NAME + ".ogz")))

@@ -310,6 +310,7 @@ def build(path, root, name=None, out=print):
 
     # what stands on each floor
     lights, built, glows = 0, 0, set()
+    fogs = []
     windows = []
     for k, l in sorted(b.storeys.items()):
         z0, z1 = b.tops[k], b.tops[k + 1]
@@ -468,6 +469,11 @@ def build(path, root, name=None, out=print):
             lm.add_particles(m, tipo, x, y, z, float(sprop(o.properties, "escala", 100)) / 100.0,
                              sprop(o.properties, "radio"), particle_colour(sprop(o.properties, "color")),
                              sprop(o.properties, "altura"))
+        elif kind == "niebla":
+            h = float(sprop(o.properties, "alto", 32))
+            fogs.append(lm.fog_volume(x, y, b.tops[k] + h * 0.3, sprop(o.properties, "radio", 96), h,
+                                      float(sprop(o.properties, "densidad", 2)),
+                                      particle_colour(sprop(o.properties, "color"))))
         elif kind == "puerta":
             dest = str(sprop(o.properties, "destino", "") or "")
             if not dest:
@@ -487,7 +493,7 @@ def build(path, root, name=None, out=print):
             yaw = int(round(math.degrees(math.atan2(dy, dx)))) - 90
             m.add_entity("teledest", (fx + dx * 56, fy + dy * 56, z + 4), [yaw % 360, tag])
         elif kind:
-            out("aviso: %s: object %d: no class '%s' (inicio, moneda, luz, antorcha, farol, farola, puerta, particulas)"
+            out("aviso: %s: object %d: no class '%s' (inicio, moneda, luz, antorcha, farol, farola, puerta, particulas, niebla)"
                 % (b.name, o.id, o.kind or o.name))
     if start is None:
         # on the first floor tile of floor 0, or in front of the building
@@ -535,6 +541,8 @@ def build(path, root, name=None, out=print):
                 if any(floored(k, i + di, j + dj) for di in (0, 1) for dj in (0, 1)):
                     floors.append((X(i) + cell, Y(j), b.tops[k]))
     art += lm.floor_cfg(floors)
+    from tiled_side import low_fog
+    art += lm.fog_cfg(fogs, low_fog(src.properties, BASE))
     if b.hour not in (None, ""):
         art += "maphour = %s\n" % float(b.hour)
     art += "// doors to other levels: x1 y1 x2 y2 level arrival (mapscripts/pathlevel.lua)\n"
