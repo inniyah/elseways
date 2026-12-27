@@ -45,7 +45,24 @@ static vector<grassvert> grassverts;
 static GLuint grassvbo = 0;
 static int grassvbosize = 0;
 
-VAR(maxgrass, 10, 10000, 10000);
+VARP(maxgrass, 10, 60000, 200000);
+FVARP(grasssegment, 0, 6, 64);   // grass strips cut in pieces this long (0: whole)
+FVARP(grassjitter, 0, 0.7f, 2);  // each piece moved to or fro by up to this much of grassstep
+FVARP(grassvary, 0, 0.25f, 0.9f); // and as much higher or lower than grassheight
+
+static inline uint grasshash(int k, int sg)
+{
+    uint h = uint(k)*0x9E3779B1U ^ uint(sg)*0x85EBCA77U;
+    h ^= h >> 15; h *= 0x2C1B3C6DU; h ^= h >> 12; h *= 0x297A2D39U; h ^= h >> 15;
+    return h;
+}
+
+static inline float grassrand(uint h, int n)
+{
+    h ^= uint(n+1)*0x68E31DA4U;
+    h ^= h >> 16; h *= 0x7FEB352DU; h ^= h >> 15;
+    return (h & 0xFFFFFF)/float(0x1000000);
+}
 
 struct grassgroup
 {
@@ -171,40 +188,65 @@ static void gengrassquads(grassgroup *&group, const grasswedge &w, const grasstr
             p2.sub(vec(across).mul(rightb - grassmargin));
         }
 
-        if(grassverts.length() >= 4*maxgrass) break;
-
-        if(!group)
+        // The strip is cut in pieces of grasssegment, each moved a little
+        // to or fro (grassjitter of the step between strips, at each end on
+        // its own) and of its own height (grassvary): rows of grass all
+        // alike, in rings round the camera, show as a pattern from above.
+        // Where the pieces fall goes by the world, not the camera, so they
+        // stay put as it moves.
+        vec u(-w.dir.y, w.dir.x, 0), d = vec(p2).sub(p1),
+            jdir(w.dir.x, w.dir.y, g.surface.zdelta(w.dir));
+        float s1 = u.dot(p1), s2 = u.dot(p2), lo = min(s1, s2), hi = max(s1, s2);
+        if(hi - lo < 0.25f) continue;
+        bool cut = grasssegment > 0;
+        int k = tstep + i, sa = cut ? int(floor(lo/grasssegment)) : 0, sb = cut ? int(floor(hi/grasssegment)) : 0;
+        for(int sg = sa; sg <= sb; sg++)
         {
-            group = &grassgroups.add();
-            group->tri = &g;
-            group->tex = tex->id;
-            group->offset = grassverts.length()/4;
-            group->numquads = 0;
-            if(lastgrassanim!=lastmillis) animategrass();
+            float a = cut ? max(lo, sg*grasssegment) : lo, b = cut ? min(hi, (sg+1)*grasssegment) : hi;
+            if(b - a < 0.25f) continue;
+
+            if(grassverts.length() >= 4*maxgrass) return;
+
+            if(!group)
+            {
+                group = &grassgroups.add();
+                group->tri = &g;
+                group->tex = tex->id;
+                group->offset = grassverts.length()/4;
+                group->numquads = 0;
+                if(lastgrassanim!=lastmillis) animategrass();
+            }
+
+            group->numquads++;
+
+            uint h = grasshash(k, sg);
+            float ja = (grassrand(h, 0) - 0.5f)*grassstep*grassjitter,
+                  jb = (grassrand(h, 1) - 0.5f)*grassstep*grassjitter;
+            vec pa = vec(d).mul((a - s1)/(s2 - s1)).add(p1).add(vec(jdir).mul(ja)),
+                pb = vec(d).mul((b - s1)/(s2 - s1)).add(p1).add(vec(jdir).mul(jb));
+            int toff = (offset + int(h>>8))%NUMGRASSOFFSETS;
+            float tcoffset = grassoffsets[toff],
+                  animoffset = animscale*grassanimoffsets[toff],
+                  tca = tc.dot(pa) + tcoffset, tcb = tc.dot(pb) + tcoffset,
+                  fade = dist - t > taperdist ? (grassdist - (dist - t))*taperscale : 1,
+                  height = grassheight * fade * (1 + (grassrand(h, 2) - 0.5f)*2*grassvary);
+            bvec4 color(grasscolour, 255);
+
+            #define GRASSVERT(pos_, tc_, tcv, modify) { \
+                grassvert &gv = grassverts.add(); \
+                gv.pos = pos_; \
+                gv.color = color; \
+                gv.tc = vec2(tc_, tcv); \
+                gv.bounds = w.vertbounds; \
+                modify; \
+            }
+
+            GRASSVERT(pb, tcb, 0, { gv.pos.z += height; gv.tc.x += animoffset; });
+            GRASSVERT(pa, tca, 0, { gv.pos.z += height; gv.tc.x += animoffset; });
+            GRASSVERT(pa, tca, 1, );
+            GRASSVERT(pb, tcb, 1, );
+            #undef GRASSVERT
         }
-
-        group->numquads++;
-
-        float tcoffset = grassoffsets[offset%NUMGRASSOFFSETS],
-              animoffset = animscale*grassanimoffsets[offset%NUMGRASSOFFSETS],
-              tc1 = tc.dot(p1) + tcoffset, tc2 = tc.dot(p2) + tcoffset,
-              fade = dist - t > taperdist ? (grassdist - (dist - t))*taperscale : 1,
-              height = grassheight * fade;
-        bvec4 color(grasscolour, 255);
-
-        #define GRASSVERT(n, tcv, modify) { \
-            grassvert &gv = grassverts.add(); \
-            gv.pos = p##n; \
-            gv.color = color; \
-            gv.tc = vec2(tc##n, tcv); \
-            gv.bounds = w.vertbounds; \
-            modify; \
-        }
-
-        GRASSVERT(2, 0, { gv.pos.z += height; gv.tc.x += animoffset; });
-        GRASSVERT(1, 0, { gv.pos.z += height; gv.tc.x += animoffset; });
-        GRASSVERT(1, 1, );
-        GRASSVERT(2, 1, );
     }
 }
 
