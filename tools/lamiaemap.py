@@ -868,7 +868,9 @@ class Map:
         self._edit(pos, hi, apply)
 
     def optimize(self):
-        """Merge groups of 8 identical empty or solid cubes back into one."""
+        """Merge groups of 8 identical empty or solid cubes back into one;
+        then split solid cubes that something covers only part of a face of
+        (conform)."""
         def merge(cubes):
             for c in cubes:
                 if c.children is not None:
@@ -881,6 +883,52 @@ class Map:
                         c.merged = c.surfaces = None
                         self.geometry_changed = True
         merge(self.root)
+        self.conform()
+
+    def _region(self, x, y, z, size):
+        """What the cube of size at (x, y, z) holds: "solid", "empty" or
+        "mixed" (deformed cubes count as solid); None outside the world."""
+        if not (0 <= x < self.worldsize and 0 <= y < self.worldsize and 0 <= z < self.worldsize):
+            return None
+        cubes, ox, oy, oz, half = self.root, 0, 0, 0, self.worldsize >> 1
+        while True:
+            i = (int(x >= ox + half)) | (int(y >= oy + half) << 1) | (int(z >= oz + half) << 2)
+            ox, oy, oz = ox + (i & 1) * half, oy + ((i >> 1) & 1) * half, oz + ((i >> 2) & 1) * half
+            c = cubes[i]
+            if c.children is None or half <= size:
+                break
+            cubes, half = c.children, half >> 1
+        seen = set()
+        stack = [c]
+        while stack and len(seen) < 2:
+            k = stack.pop()
+            if k.children is not None:
+                stack.extend(k.children)
+            else:
+                seen.add("empty" if k.kind == _EMPTY else "solid")
+        return seen.pop() if len(seen) == 1 else "mixed"
+
+    def conform(self):
+        """Split solid cubes where what is next to a face of theirs is partly
+        solid, partly empty (a slab against a wall, thinner than the wall's
+        cubes), until it is all one or the other. The engine draws a face
+        unless something covers it whole: the wall's face went on behind the
+        slab, and seen through the view cut, the slab was hollow, the wall in
+        it; now that face goes, and the inside of what the cut opens is the
+        inside of the solid."""
+        work = [(x, y, z, size, c) for x, y, z, size, c in self.leaves() if c.kind == _SOLID and size > 1]
+        sides = ((1, 0, 0), (-1, 0, 0), (0, 1, 0), (0, -1, 0), (0, 0, 1), (0, 0, -1))
+        while work:
+            x, y, z, size, c = work.pop()
+            if not any(self._region(x + dx * size, y + dy * size, z + dz * size, size) == "mixed" for dx, dy, dz in sides):
+                continue
+            c.children = [c.copy_leaf() for _ in range(8)]
+            c.merged = c.surfaces = None
+            self.geometry_changed = True
+            half = size >> 1
+            if half > 1:
+                for i, k in enumerate(c.children):
+                    work.append((x + (i & 1) * half, y + ((i >> 1) & 1) * half, z + ((i >> 2) & 1) * half, half, k))
 
     def _edit(self, lo, hi, apply, keep_shape=False, partial=None, sets_material=False):
         lo = [int(v) for v in lo]
