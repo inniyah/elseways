@@ -37,6 +37,7 @@ void conline(int type, const char *sf)        // add a line to the console buffe
     cl.type = type;
     cl.outtime = totalmillis;                // for how long to keep line on screen
     copystring(cl.line, sf, CONSTRLEN);
+    control::console(type, sf);
 }
 
 void conoutfv(int type, const char *fmt, va_list args)

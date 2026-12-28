@@ -76,6 +76,7 @@ do
 			echo "  -v<num>		sets vsync to <num> -- -1 turns vsync on but allows tearing."
 			echo "  -l<string>		loads map <string> after initialisation"
 			echo "  -x<string>		executes script <string> after initialisation"
+			echo "  --control[=<port>]	listens for tools on 127.0.0.1 (port 28790; docs/control-protocol.md)"
 			echo ""
 			echo "Script by Kevin \"Hirato Kirata\" Meyer"
 			echo "(c) 2012-2017 - zlib/libpng licensed"
@@ -118,6 +119,9 @@ do
 				HARMOS_SUFFIX=".dbg"
 				HARMOS_EXEC="gdb --args"
 				HARMOS_MAKEFILE="Makefile.debug"
+			;;
+			*)
+				HARMOS_OPTIONS+=" \"$tag$argument\""
 			;;
 			esac
 		;;

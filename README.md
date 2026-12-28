@@ -18,6 +18,12 @@ Lamiae builds upon cube 2 technologies, providing a highly flexible framework fo
 Check the "Inspiration" and the "Features" sections for a general idea.
 
 
+## Tools outside the game
+
+Started with `--control`, the game listens for tools on 127.0.0.1 (a TCP
+connection, lines of JSON: `docs/control-protocol.md`).
+`tools/control/console.py` is a console for it, outside the game window.
+
 # List of Features
 
 If you want a list of Sauerbraten's or Tesseract's respective features, visit their webpages.

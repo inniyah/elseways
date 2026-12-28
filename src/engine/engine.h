@@ -527,6 +527,16 @@ extern int newmatkind(const char *name, uint volume);
 static inline const vec2 &getmatflow(uint mat) { return getmatkind(mat).flow; }
 extern void addwaterripple(const vec &o, float strength);
 
+// control.cpp: the control channel, for tools outside the game
+namespace control
+{
+    extern void console(int type, const char *text);
+    extern void slice();
+    extern bool option(const char *arg);
+    extern bool listen(int port);
+    extern void shutdown();
+}
+
 // floors that behave (surfaces.cpp): a class of them, its properties by name;
 // those the engine knows, as fields
 struct surfaceclass

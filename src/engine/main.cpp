@@ -10,6 +10,7 @@ void cleanup()
 {
     recorder::stop();
     cleanupserver();
+    control::shutdown();
     SDL_ShowCursor();
     if(screen)
     {
@@ -1003,6 +1004,7 @@ int main(int argc, char **argv)
     execfile("init.cfg", false);
     for(int i = 1; i<argc; i++)
     {
+        if(control::option(argv[i])) continue;
         if(argv[i][0]=='-') switch(argv[i][1])
         {
             case 'u': if(homedir[0]) logoutf("Using home directory: %s", homedir); break;
@@ -1182,6 +1184,7 @@ int main(int argc, char **argv)
         checkmapwatch();
         checksleep(lastmillis);
         serverslice(false, 0);
+        control::slice();
 
         if(frames) updatefpshistory(elapsedtime);
         frames++;
