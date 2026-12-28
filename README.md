@@ -1,3 +1,13 @@
+# What is Harmos
+
+Harmos is a game engine for exploring worlds that change how they are seen: side-view paths with a cut through what hides the player, world maps, and buildings seen storey by storey, all inside a single map. Levels are drawn in Tiled and built into maps by the tools in `tools/`.
+
+Harmos is a fork of [Lamiae](https://github.com/Hirato/lamiae), by Kevin "Hirato Kirata" Meyer, which is itself a fork of Platinum Arts Sandbox, built on cube 2 and Tesseract. Its RPG module, its scripting and its renderer come from there, and so does the rest of this README, which still describes them.
+
+## The name
+
+*Harmós* is Greek for a joint, where two pieces fit together. It is the root of *harmonía*, which meant the joinery of a carpenter (Odysseus fits the logs of his raft together with *harmoníai*) before it meant the joining of notes in music. An engine joins pieces together, and in many myths music is what makes the world.
+
 # What is Lamiae
 
 Lamiae is a fork of Platinum Arts Sandbox meant to showcase my work on the RPG module since 2009.
@@ -26,19 +36,19 @@ Suffice to say cube 2 features a very easy to use WYSIWYG-style map-editor.
 # Community
 Lamiae's community is in its infancy, but you're most welcome to come and interact with the regulars.
 
-Discord: https://discord.gg/bMwxX77
+Discord (Lamiae): https://discord.gg/bMwxX77
 
 # License
 Further detail can be inspected in the Licence.txt file.
-The short of it is that Lamiae's code is licensed under a zlib/libpng license, and aims to only include content under licenses similar to the Creative Commons family.
-The primary aim is to have no restrictions on field of endeavour, so both free software game projects and proprietary game projects can immediately make use of lamiae and all its content without having to worry about any legal headaches first.
+The short of it is that the code of Harmos, like Lamiae's, is licensed under a zlib/libpng license, and aims to only include content under licenses similar to the Creative Commons family.
+The primary aim is to have no restrictions on field of endeavour, so both free software game projects and proprietary game projects can immediately make use of Harmos and all its content without having to worry about any legal headaches first.
 
 # Build Instructions
 
 ## Windows
 1. Install Codeblocks ( http://www.codeblocks.org/ )
 2. Install mingw64 with SJLJ bindings - while old, we recommend ( http://tdm-gcc.tdragon.net/download ) for convenience - grab the tdm64-gcc bundle available at the top
-3. Open up the codeblocks project file in src/windows/lamiae.cbp
+3. Open up the codeblocks project file in src/windows/harmos.cbp
 4. Click build
 
 * You may need to manually specify the paths for mingw.
@@ -60,16 +70,16 @@ the replace the compiler executables with their generic selves i.e if the execut
 1. Install CMake (3.16 or newer), pkg-config, and the dependencies above (plus zlib and OpenGL development files)
 2. `cmake -S . -B build`
 3. `cmake --build build -j`
-4. `cmake --install build --strip` (places the binary in bin/unix/, where lamiae.sh expects it)
+4. `cmake --install build --strip` (places the binary in bin/unix/, where harmos.sh expects it)
 
-* Use `-DCMAKE_BUILD_TYPE=Debug` for a debug binary (lamiae64.dbg)
-* Other options: `-DLAMIAE_SYSTEM_ENET=ON` (link the system libenet instead of the bundled copy), `-DLAMIAE_PCH=OFF`, `-DLAMIAE_LTO=OFF`, `-DLAMIAE_BUILD_TESSFONT=ON`
+* Use `-DCMAKE_BUILD_TYPE=Debug` for a debug binary (harmos64.dbg)
+* Other options: `-DHARMOS_SYSTEM_ENET=ON` (link the system libenet instead of the bundled copy), `-DHARMOS_PCH=OFF`, `-DHARMOS_LTO=OFF`, `-DHARMOS_BUILD_TESSFONT=ON`
 
 
 ## Macintosh (OS X) UNSUPPORTED
 1. Install Xcode
 2. Manually install SDL3, SDL3_image, and SDL3_mixer Frameworks.
-3. Create, setup, and otherwise configure an xcode project for Lamiae.
+3. Create, setup, and otherwise configure an xcode project for Harmos.
 4. ???
 5. Profit.
 
@@ -85,13 +95,13 @@ You'll find additional readmes and instructions inside, as well as a [Tutorial o
 Good Luck!
 
 ## Windows
-There is a lamiae.bat in the main directory, this is your sole means of launching lamiae.
+There is a harmos.bat in the main directory, this is your sole means of launching Harmos.
 
 If you're having issues running the game, make sure that your drivers are properly installed and that your GPU can at least match Intel's Sandy Bridge in all aspects.
 
 
 ## Linux/FreeBSD
-There is a script named lamiae.sh in the main directory, running this will launch the proper binary for your platform.
+There is a script named harmos.sh in the main directory, running this will launch the proper binary for your platform.
 
 A multitude of command line options are available, you can run it with --help, -h or -? to get a description of everything.
 
@@ -131,7 +141,7 @@ Oblivion
 * Served as the inspiration for weapons with an effect for an area for an extended period of time.
 * AI's Directives system; giving an NPC instructions and having them execute to the best of their ability, simultaneously if possible, and with prioritisation.
 
-# Origin of the name, "Lamiae"
+# Origin of the name "Lamiae", by Hirato
 
 The name "Lamiae" serves both as a joke and as a descriptor of what an RPG can do.
 "Lamiae" itself is the plural form of "Lamia" - a creature with its origins in Greek Mythology.

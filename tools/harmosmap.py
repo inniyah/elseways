@@ -1,6 +1,6 @@
-"""Read, edit and write Lamiae maps (.ogz) from Python.
+"""Read, edit and write Harmos maps (.ogz) from Python.
 
-    import lamiaemap as lm
+    import harmosmap as lm
 
     m = lm.Map.load("games/default/maps/village.ogz")
     print(m.worldsize, len(m.entities), m.vars.get("sunlight"))
@@ -16,11 +16,11 @@ Two layers:
 * A faithful one. Loading and saving a map gives back the same bytes:
   header, world variables, entities, texture slot settings, the octree with
   its precomputed surfaces, and the precalculated visibility (PVS) and
-  texture blending kept as they were. Lamiae maps (MLAM versions 4 to 6,
+  texture blending kept as they were. Harmos maps (MLAM versions 4 to 6,
   saved as 6: materials of 32 bits, in a palette with the names of the kinds
   of water, lava and glass of their own, kind())
   and Tesseract maps (TMAP version 1) are supported, each saved in its own
-  format; to turn a Tesseract map into a Lamiae one, load it in the engine
+  format; to turn a Tesseract map into a Harmos one, load it in the engine
   and run /savemap.
 
 * An editing one: fill, carve, set_material and set_texture work on boxes,
@@ -175,7 +175,7 @@ ENTITY_NAMES = {v: k for k, v in ENTITY_TYPES.items()}
 # faces of a cube, in the engine's order
 FACE_NAMES = ("-x", "+x", "-y", "+y", "-z", "+z")
 
-LAMIAE_VERSION = 6   # 5: materials of 32 bits, in a palette; 6: with the names of their kinds
+HARMOS_VERSION = 6   # 5: materials of 32 bits, in a palette; 6: with the names of their kinds
 TESSERACT_VERSION = 1
 
 _EMPTY, _SOLID, _NORMAL = 1, 2, 3
@@ -307,7 +307,7 @@ class Map:
 
     def __init__(self):
         self.magic = b"MLAM"
-        self.version = LAMIAE_VERSION
+        self.version = HARMOS_VERSION
         self.palette = None     # as loaded: the map's palette of materials (version 5 on)
         self.worldsize = 1024
         self.vars = {}          # world variables: int, float or str values
@@ -353,9 +353,9 @@ class Map:
         m.magic = r.take(4)
         if m.magic == b"MLAM":
             m.version = r.unpack("<i")
-            if m.version not in (4, 5, LAMIAE_VERSION):
-                raise MapError("Lamiae map version %d is not supported (only 4 to %d); "
-                               "load and save it in the engine first" % (m.version, LAMIAE_VERSION))
+            if m.version not in (4, 5, HARMOS_VERSION):
+                raise MapError("Harmos map version %d is not supported (only 4 to %d); "
+                               "load and save it in the engine first" % (m.version, HARMOS_VERSION))
         elif m.magic == b"TMAP":
             m.version = r.unpack("<i")
             if m.version != TESSERACT_VERSION:
@@ -421,7 +421,7 @@ class Map:
                 m.palette.append(v)
         m.root = m._read_children(r, m.worldsize >> 1)
         if m.magic == b"MLAM":
-            m.version = LAMIAE_VERSION    # saved as it is now
+            m.version = HARMOS_VERSION    # saved as it is now
 
         if m.numpvs > 0:
             start = r.pos
@@ -579,7 +579,7 @@ class Map:
         for kind, value in self.vslots:
             put(struct.pack("<i", -value) if kind == "skip" else value)
 
-        # the palette of materials (Lamiae, version 5); each cube's material
+        # the palette of materials (Harmos, version 5); each cube's material
         # is its number in it. Tesseract's maps keep them as they were
         if tess:
             self._matindex = None
@@ -1196,7 +1196,7 @@ class TerrainMesh:
         t.material("textures/pk02/pk02_sand01_C.png", lambda x, y, z, slope: z < 150)
         t.material("textures/blindabuser/ba_rock_new.png", lambda x, y, z, slope: slope > 25)
         t.material("textures/blindabuser/ba_grass_new.png")       # everything else
-        models = t.write("/path/to/lamiae", "generated/mymap")
+        models = t.write("/path/to/harmos", "generated/mymap")
         m.add_models(models)            # and mapmodel_cfg(models) in the -art.cfg
 
     height takes world x and y and returns world z. The area is cut in tiles
@@ -1542,7 +1542,7 @@ class TerrainMesh:
 
         nx, ny = w // self.grid, h // self.grid
         s = self.texscale
-        lines = ["# terrain tile at (%d, %d), written by lamiaemap.TerrainMesh" % (ox, oy)]
+        lines = ["# terrain tile at (%d, %d), written by harmosmap.TerrainMesh" % (ox, oy)]
         for j in range(ny + 1):
             for i in range(nx + 1):
                 x, y = ox + i * self.grid, oy + j * self.grid
@@ -1850,10 +1850,10 @@ LAMPS = {
                      flame=(0, 2.5, 0), night=False, rays=True),
     # lanterns: their light in the glass, which casts no shadows (a model of
     # its own, lit, tools/make_models.py); the iron of them casts theirs
-    "farol": dict(model="lamiae/farol", lit="lamiae/farol_luz", on="wall", depth="fondo", yaw=0, scale=100,
+    "farol": dict(model="harmos/farol", lit="harmos/farol_luz", on="wall", depth="fondo", yaw=0, scale=100,
                   lift=6, light=(0, 12, 0), radius=128, colour=(255, 210, 150), flags=0, group=1, night=True,
                   rays=False),
-    "farola": dict(model="lamiae/farola", lit="lamiae/farola_luz", on="ground", depth="atras", yaw=0, scale=100,
+    "farola": dict(model="harmos/farola", lit="harmos/farola_luz", on="ground", depth="atras", yaw=0, scale=100,
                    lift=0, light=(0, 0, 62), radius=192, colour=(255, 215, 160), flags=0, group=1, night=True,
                    rays=False),
 }

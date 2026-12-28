@@ -14,7 +14,7 @@
 *.kate-swp
 
 # and generated files
-src/windows/lamiae.depend
+src/windows/harmos.depend
 
 # and some misc text formats
 *.diff

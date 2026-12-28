@@ -150,7 +150,7 @@ def special(name):
 
 
 def specials(out):
-    import lamiaemap as lm
+    import harmosmap as lm
     import re
     names = lm.special_names()
     # the tiles keep their ids, as the maps painted with them have them:
@@ -199,7 +199,7 @@ def suelos(out):
     """tools/tiled/suelos.tsx and suelos.png: a tile for each class of
     config/suelos.cfg, of property suelo, to paint in a layer suelo; the
     tiles keep their ids as classes are added."""
-    import lamiaemap as lm
+    import harmosmap as lm
     import re
     names = lm.suelo_names()
     try:

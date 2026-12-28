@@ -2,7 +2,7 @@
 #include "engine.h"
 
 SVARO(version, "0.2.0");
-SVAR(logo, "<premul>media/interface/lamiae");
+SVAR(logo, "<premul>media/interface/harmos");
 
 extern void cleargamma();
 
@@ -69,7 +69,7 @@ void fatal(const char *s, ...)    // failure exit
                 #endif
             }
             SDL_Quit();
-            SDL_ShowSimpleMessageBox(SDL_MESSAGEBOX_ERROR, "Lamiae fatal error", msg, NULL);
+            SDL_ShowSimpleMessageBox(SDL_MESSAGEBOX_ERROR, "Harmos fatal error", msg, NULL);
         }
     }
     exit(EXIT_FAILURE);
@@ -463,7 +463,7 @@ void setupscreen()
 #endif
     SDL_GL_SetAttribute(SDL_GL_STENCIL_SIZE, 0);
     SDL_GL_SetAttribute(SDL_GL_DEPTH_SIZE, 0);
-    screen = SDL_CreateWindow("Lamiae", winw, winh, flags);
+    screen = SDL_CreateWindow("Harmos", winw, winh, flags);
     if(!screen) fatal("failed to create OpenGL window: %s", SDL_GetError());
 
     SDL_SetWindowMinimumSize(screen, SCR_MINW, SCR_MINH);
@@ -843,7 +843,7 @@ void stackdumper(unsigned int type, EXCEPTION_POINTERS *ep)
     EXCEPTION_RECORD *er = ep->ExceptionRecord;
     CONTEXT *context = ep->ContextRecord;
     char out[512];
-    formatstring(out, "Lamiae Win32 Exception: 0x%x [0x%x]\n\n", er->ExceptionCode, er->ExceptionCode==EXCEPTION_ACCESS_VIOLATION ? er->ExceptionInformation[1] : -1);
+    formatstring(out, "Harmos Win32 Exception: 0x%x [0x%x]\n\n", er->ExceptionCode, er->ExceptionCode==EXCEPTION_ACCESS_VIOLATION ? er->ExceptionInformation[1] : -1);
 #ifdef _AMD64_
     STACKFRAME64 sf = {{context->Rip, 0, AddrModeFlat}, {}, {context->Rbp, 0, AddrModeFlat}, {context->Rsp, 0, AddrModeFlat}, 0};
     while(::StackWalk64(IMAGE_FILE_MACHINE_AMD64, GetCurrentProcess(), GetCurrentThread(), &sf, context, NULL, ::SymFunctionTableAccess, ::SymGetModuleBase, NULL))
@@ -972,7 +972,7 @@ int getclockmillis()
 VAR(numcpus, 1, 1, 16);
 
 #ifdef WIN32
-#define main lamiaemain // called by WinMain in server.cpp
+#define main harmosmain // called by WinMain in server.cpp
 #endif
 int main(int argc, char **argv)
 {
@@ -1037,7 +1037,7 @@ int main(int argc, char **argv)
     {
         logoutf("init: sdl");
 
-        SDL_SetAppMetadata("Lamiae", version, "org.lamiae.Lamiae");
+        SDL_SetAppMetadata("Harmos", version, "org.harmos.Harmos");
         if(!SDL_Init(SDL_INIT_VIDEO|SDL_INIT_AUDIO)) fatal("Unable to initialize SDL: %s", SDL_GetError());
         if(!SDL_InitSubSystem(SDL_INIT_GAMEPAD)) conoutf(CON_WARN, "no gamepads: %s", SDL_GetError());
     }

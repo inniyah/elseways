@@ -99,7 +99,7 @@ import zlib
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
-import lamiaemap as lm
+import harmosmap as lm
 import materials
 import tiled
 import tiled_world as tw
@@ -585,7 +585,7 @@ def build_level(lv, ctx, frame, Y):
                 d = depth(o, "fondo")
                 model = sprop(o.properties, "modelo", "ventana") or "ventana"
                 if "/" not in model:
-                    model = "lamiae/" + model
+                    model = "harmos/" + model
                 if not os.path.exists(os.path.join(root, "media", "models", model)) and \
                         not os.path.exists(os.path.join(HERE, "..", "media", "models", model)):
                     out("aviso: %s: object %d: no model %s (python3 tools/make_models.py makes the windows)" % (lv.name, o.id, model))
@@ -597,7 +597,7 @@ def build_level(lv, ctx, frame, Y):
                     any(layers["frente"].tile(col, j) is not None for j in range(max(row, 0), H))
                 when = sp(str(sprop(o.properties, "encendida", "") or ""))
                 always = when in ("siempre", "always") or (indoors and when not in ("noche", "night"))
-                if always and model.startswith("lamiae/ventana"):
+                if always and model.startswith("harmos/ventana"):
                     model += "_siempre"
                 props.place(model, x, face, z, yaw=WINDOW_YAW, scale=float(sprop(o.properties, "escala", 100)))
                 if not always:
@@ -697,7 +697,7 @@ def build_level(lv, ctx, frame, Y):
     ctx["lights"] += lights
     ctx["built"] += built
     # the floor along the path: each column's ground (centro's tiles up from
-    # the bottom row) without crates and dips (lamiaemap.floor_profile)
+    # the bottom row) without crates and dips (harmosmap.floor_profile)
     heights = []
     for i in range(W):
         j = H - 1

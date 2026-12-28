@@ -1,29 +1,29 @@
-# CMake build for Lamiae (Linux / *BSD).
+# CMake build for Harmos (Linux / *BSD).
 #
 # Quick start:
 #   cmake -S . -B build
 #   cmake --build build -j
-#   cmake --install build --strip     # installs to bin/<platform>/ for lamiae.sh
+#   cmake --install build --strip     # installs to bin/<platform>/ for harmos.sh
 #
 # The traditional src/Makefile keeps working; both build systems can coexist.
 
 cmake_minimum_required(VERSION 3.16)
-project(Lamiae LANGUAGES C CXX)
+project(Harmos LANGUAGES C CXX)
 
 # ---------------------------------------------------------------------------
 # Options
 # ---------------------------------------------------------------------------
-option(LAMIAE_SYSTEM_ENET "Link against the system ENet library instead of the bundled copy" OFF)
-option(LAMIAE_PCH "Use precompiled headers" ON)
-option(LAMIAE_LTO "Enable link-time optimisation in non-debug builds" ON)
-option(LAMIAE_BUILD_TESSFONT "Build the tessfont font conversion tool (needs FreeType)" OFF)
+option(HARMOS_SYSTEM_ENET "Link against the system ENet library instead of the bundled copy" OFF)
+option(HARMOS_PCH "Use precompiled headers" ON)
+option(HARMOS_LTO "Enable link-time optimisation in non-debug builds" ON)
+option(HARMOS_BUILD_TESSFONT "Build the tessfont font conversion tool (needs FreeType)" OFF)
 
 if(NOT CMAKE_BUILD_TYPE AND NOT CMAKE_CONFIGURATION_TYPES)
     set(CMAKE_BUILD_TYPE Release CACHE STRING "Build type" FORCE)
     set_property(CACHE CMAKE_BUILD_TYPE PROPERTY STRINGS Debug Release RelWithDebInfo MinSizeRel)
 endif()
 
-# Install next to lamiae.sh by default, so `cmake --install` behaves like `make install`.
+# Install next to harmos.sh by default, so `cmake --install` behaves like `make install`.
 if(CMAKE_INSTALL_PREFIX_INITIALIZED_TO_DEFAULT)
     set(CMAKE_INSTALL_PREFIX "${CMAKE_CURRENT_SOURCE_DIR}" CACHE PATH "Install prefix" FORCE)
 endif()
@@ -43,20 +43,20 @@ set(SRC "${CMAKE_CURRENT_SOURCE_DIR}/src")
 # Platform
 # ---------------------------------------------------------------------------
 if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
-    set(LAMIAE_PLATFORM unix)
+    set(HARMOS_PLATFORM unix)
 elseif(CMAKE_SYSTEM_NAME MATCHES "BSD|DragonFly")
-    set(LAMIAE_PLATFORM bsd)
+    set(HARMOS_PLATFORM bsd)
 elseif(CMAKE_SYSTEM_NAME STREQUAL "SunOS")
-    set(LAMIAE_PLATFORM sun)
+    set(HARMOS_PLATFORM sun)
 else()
-    message(WARNING "Untested platform '${CMAKE_SYSTEM_NAME}'; on Windows use src/windows/lamiae.cbp")
-    set(LAMIAE_PLATFORM unk)
+    message(WARNING "Untested platform '${CMAKE_SYSTEM_NAME}'; on Windows use src/windows/harmos.cbp")
+    set(HARMOS_PLATFORM unk)
 endif()
 
 if(CMAKE_SIZEOF_VOID_P EQUAL 8)
-    set(LAMIAE_BITS 64)
+    set(HARMOS_BITS 64)
 else()
-    set(LAMIAE_BITS 32)
+    set(HARMOS_BITS 32)
 endif()
 
 # ---------------------------------------------------------------------------
@@ -73,23 +73,23 @@ find_package(ZLIB REQUIRED)
 set(OpenGL_GL_PREFERENCE GLVND)
 find_package(OpenGL REQUIRED)
 
-set(LAMIAE_PLATFORM_LIBS "")
-if(LAMIAE_PLATFORM STREQUAL "unix")
+set(HARMOS_PLATFORM_LIBS "")
+if(HARMOS_PLATFORM STREQUAL "unix")
     find_library(RT_LIBRARY rt)
     if(RT_LIBRARY)
-        list(APPEND LAMIAE_PLATFORM_LIBS ${RT_LIBRARY})
+        list(APPEND HARMOS_PLATFORM_LIBS ${RT_LIBRARY})
     endif()
-elseif(LAMIAE_PLATFORM STREQUAL "sun")
-    list(APPEND LAMIAE_PLATFORM_LIBS socket nsl)
+elseif(HARMOS_PLATFORM STREQUAL "sun")
+    list(APPEND HARMOS_PLATFORM_LIBS socket nsl)
 endif()
 
 # ---------------------------------------------------------------------------
 # ENet (bundled or system)
 # ---------------------------------------------------------------------------
-if(LAMIAE_SYSTEM_ENET)
+if(HARMOS_SYSTEM_ENET)
     pkg_check_modules(ENET REQUIRED IMPORTED_TARGET libenet)
-    add_library(lamiae_enet INTERFACE)
-    target_link_libraries(lamiae_enet INTERFACE PkgConfig::ENET)
+    add_library(harmos_enet INTERFACE)
+    target_link_libraries(harmos_enet INTERFACE PkgConfig::ENET)
 else()
     # Feature detection equivalent to src/check_enet.sh
     include(CheckFunctionExists)
@@ -107,7 +107,7 @@ else()
     check_type_size(socklen_t HAS_SOCKLEN_T LANGUAGE C)
     unset(CMAKE_EXTRA_INCLUDE_FILES)
 
-    add_library(lamiae_enet STATIC
+    add_library(harmos_enet STATIC
         ${SRC}/enet/callbacks.c
         ${SRC}/enet/compress.c
         ${SRC}/enet/host.c
@@ -118,15 +118,15 @@ else()
         ${SRC}/enet/unix.c
         ${SRC}/enet/win32.c
     )
-    target_include_directories(lamiae_enet PUBLIC ${SRC}/enet/include)
+    target_include_directories(harmos_enet PUBLIC ${SRC}/enet/include)
     foreach(def HAS_GETHOSTBYADDR_R HAS_GETHOSTBYNAME_R HAS_POLL HAS_FCNTL
                 HAS_INET_PTON HAS_INET_NTOP HAS_MSGHDR_FLAGS)
         if(${def})
-            target_compile_definitions(lamiae_enet PRIVATE ${def})
+            target_compile_definitions(harmos_enet PRIVATE ${def})
         endif()
     endforeach()
     if(HAVE_HAS_SOCKLEN_T)
-        target_compile_definitions(lamiae_enet PRIVATE HAS_SOCKLEN_T)
+        target_compile_definitions(harmos_enet PRIVATE HAS_SOCKLEN_T)
     endif()
 endif()
 
@@ -135,9 +135,9 @@ endif()
 # ---------------------------------------------------------------------------
 include(CheckCXXCompilerFlag)
 
-add_library(lamiae_common INTERFACE)
-target_include_directories(lamiae_common INTERFACE ${SRC}/shared ${SRC}/engine)
-target_compile_options(lamiae_common INTERFACE
+add_library(harmos_common INTERFACE)
+target_include_directories(harmos_common INTERFACE ${SRC}/shared ${SRC}/engine)
+target_compile_options(harmos_common INTERFACE
     $<$<COMPILE_LANGUAGE:CXX>:-fsigned-char -ffast-math -fno-exceptions -fno-rtti>
     $<$<COMPILE_LANGUAGE:CXX>:-Wall -Wextra -Wimplicit-fallthrough -Wno-unused-parameter>
 )
@@ -145,11 +145,11 @@ foreach(flag -Wlogical-op -Wduplicated-cond -Wduplicated-branches -Wno-cast-func
     string(MAKE_C_IDENTIFIER "HAVE_FLAG${flag}" var)
     check_cxx_compiler_flag(${flag} ${var})
     if(${var})
-        target_compile_options(lamiae_common INTERFACE $<$<COMPILE_LANGUAGE:CXX>:${flag}>)
+        target_compile_options(harmos_common INTERFACE $<$<COMPILE_LANGUAGE:CXX>:${flag}>)
     endif()
 endforeach()
-target_link_libraries(lamiae_common INTERFACE
-    lamiae_enet
+target_link_libraries(harmos_common INTERFACE
+    harmos_enet
     PkgConfig::SDL3 PkgConfig::SDL3_IMAGE PkgConfig::SDL3_MIXER PkgConfig::LUA
 )
 
@@ -188,61 +188,61 @@ list(TRANSFORM RPG_SOURCES PREPEND "${SRC}/")
 
 # One object library per precompiled header, mirroring the Makefile:
 # shared/*.cpp -> cube.h, engine/*.cpp -> engine.h, rpggame/*.cpp -> rpggame.h
-add_library(lamiae_shared OBJECT ${SHARED_SOURCES})
-add_library(lamiae_engine OBJECT ${ENGINE_SOURCES})
-add_library(lamiae_rpg OBJECT ${RPG_SOURCES})
-target_include_directories(lamiae_rpg PRIVATE ${SRC}/rpggame)
-foreach(t lamiae_shared lamiae_engine lamiae_rpg)
-    target_link_libraries(${t} PRIVATE lamiae_common)
+add_library(harmos_shared OBJECT ${SHARED_SOURCES})
+add_library(harmos_engine OBJECT ${ENGINE_SOURCES})
+add_library(harmos_rpg OBJECT ${RPG_SOURCES})
+target_include_directories(harmos_rpg PRIVATE ${SRC}/rpggame)
+foreach(t harmos_shared harmos_engine harmos_rpg)
+    target_link_libraries(${t} PRIVATE harmos_common)
 endforeach()
 
-if(LAMIAE_PCH)
-    target_precompile_headers(lamiae_shared PRIVATE ${SRC}/shared/cube.h)
-    target_precompile_headers(lamiae_engine PRIVATE ${SRC}/engine/engine.h)
-    target_precompile_headers(lamiae_rpg PRIVATE ${SRC}/rpggame/rpggame.h)
+if(HARMOS_PCH)
+    target_precompile_headers(harmos_shared PRIVATE ${SRC}/shared/cube.h)
+    target_precompile_headers(harmos_engine PRIVATE ${SRC}/engine/engine.h)
+    target_precompile_headers(harmos_rpg PRIVATE ${SRC}/rpggame/rpggame.h)
 endif()
 
-add_executable(lamiae
-    $<TARGET_OBJECTS:lamiae_shared>
-    $<TARGET_OBJECTS:lamiae_engine>
-    $<TARGET_OBJECTS:lamiae_rpg>
+add_executable(harmos
+    $<TARGET_OBJECTS:harmos_shared>
+    $<TARGET_OBJECTS:harmos_engine>
+    $<TARGET_OBJECTS:harmos_rpg>
 )
-target_link_libraries(lamiae PRIVATE
-    lamiae_common
+target_link_libraries(harmos PRIVATE
+    harmos_common
     ZLIB::ZLIB OpenGL::GL
-    ${LAMIAE_PLATFORM_LIBS}
+    ${HARMOS_PLATFORM_LIBS}
 )
 
-# Name the binary the way lamiae.sh expects: lamiae64.bin (release) / lamiae64.dbg (debug)
+# Name the binary the way harmos.sh expects: harmos64.bin (release) / harmos64.dbg (debug)
 if(CMAKE_BUILD_TYPE STREQUAL "Debug")
-    set(LAMIAE_SUFFIX ".dbg")
+    set(HARMOS_SUFFIX ".dbg")
 else()
-    set(LAMIAE_SUFFIX ".bin")
+    set(HARMOS_SUFFIX ".bin")
 endif()
-set_target_properties(lamiae PROPERTIES
-    OUTPUT_NAME "lamiae${LAMIAE_BITS}"
-    SUFFIX "${LAMIAE_SUFFIX}"
+set_target_properties(harmos PROPERTIES
+    OUTPUT_NAME "harmos${HARMOS_BITS}"
+    SUFFIX "${HARMOS_SUFFIX}"
 )
 
 # ---------------------------------------------------------------------------
 # Link-time optimisation
 # ---------------------------------------------------------------------------
-if(LAMIAE_LTO AND NOT CMAKE_BUILD_TYPE STREQUAL "Debug")
+if(HARMOS_LTO AND NOT CMAKE_BUILD_TYPE STREQUAL "Debug")
     include(CheckIPOSupported)
-    check_ipo_supported(RESULT LAMIAE_IPO_OK OUTPUT LAMIAE_IPO_MSG LANGUAGES CXX)
-    if(LAMIAE_IPO_OK)
-        foreach(t lamiae_shared lamiae_engine lamiae_rpg lamiae)
+    check_ipo_supported(RESULT HARMOS_IPO_OK OUTPUT HARMOS_IPO_MSG LANGUAGES CXX)
+    if(HARMOS_IPO_OK)
+        foreach(t harmos_shared harmos_engine harmos_rpg harmos)
             set_property(TARGET ${t} PROPERTY INTERPROCEDURAL_OPTIMIZATION ON)
         endforeach()
     else()
-        message(STATUS "LTO not supported: ${LAMIAE_IPO_MSG}")
+        message(STATUS "LTO not supported: ${HARMOS_IPO_MSG}")
     endif()
 endif()
 
 # ---------------------------------------------------------------------------
 # Optional: tessfont
 # ---------------------------------------------------------------------------
-if(LAMIAE_BUILD_TESSFONT)
+if(HARMOS_BUILD_TESSFONT)
     find_package(Freetype REQUIRED)
     add_executable(tessfont ${SRC}/shared/tessfont.c)
     set_source_files_properties(${SRC}/shared/tessfont.c PROPERTIES LANGUAGE CXX)
@@ -250,14 +250,14 @@ if(LAMIAE_BUILD_TESSFONT)
 endif()
 
 # ---------------------------------------------------------------------------
-# Install: bin/<platform>/lamiae<bits>.<suffix>, where lamiae.sh looks for it
+# Install: bin/<platform>/harmos<bits>.<suffix>, where harmos.sh looks for it
 # ---------------------------------------------------------------------------
-install(TARGETS lamiae RUNTIME DESTINATION "bin/${LAMIAE_PLATFORM}")
+install(TARGETS harmos RUNTIME DESTINATION "bin/${HARMOS_PLATFORM}")
 
-message(STATUS "Lamiae: ${CMAKE_BUILD_TYPE} build, binary lamiae${LAMIAE_BITS}${LAMIAE_SUFFIX} -> ${CMAKE_INSTALL_PREFIX}/bin/${LAMIAE_PLATFORM}")
-if(LAMIAE_SYSTEM_ENET)
+message(STATUS "Harmos: ${CMAKE_BUILD_TYPE} build, binary harmos${HARMOS_BITS}${HARMOS_SUFFIX} -> ${CMAKE_INSTALL_PREFIX}/bin/${HARMOS_PLATFORM}")
+if(HARMOS_SYSTEM_ENET)
     set(_enet system)
 else()
     set(_enet bundled)
 endif()
-message(STATUS "Lamiae: ENet=${_enet} PCH=${LAMIAE_PCH} LTO=${LAMIAE_LTO}")
+message(STATUS "Harmos: ENet=${_enet} PCH=${HARMOS_PCH} LTO=${HARMOS_LTO}")

@@ -1,14 +1,14 @@
 # Tools
 
-## lamiaemap.py: maps from Python
+## harmosmap.py: maps from Python
 
-Read, edit and write Lamiae maps (`.ogz`) from Python 3, with no other
+Read, edit and write Harmos maps (`.ogz`) from Python 3, with no other
 dependencies. Useful for generating levels, editing many maps at once, or
 converting from other formats.
 
 ```python
 import math, sys; sys.path.insert(0, "tools")
-import lamiaemap as lm
+import harmosmap as lm
 
 m = lm.Map.new(1024)                                     # or lm.Map.load("x.ogz")
 m.fill((0, 0, 0), (1024, 1024, 128), tex=2)              # solid box, slot 2 everywhere
@@ -38,7 +38,7 @@ m.save("games/mygame/maps/mymap.ogz")
 
 What to know:
 
-* **Faithful.** Loading and saving gives back the same bytes, for Lamiae
+* **Faithful.** Loading and saving gives back the same bytes, for Harmos
   (MLAM 4) and Tesseract (TMAP 1) maps, each saved in its own format. Old
   Cube 2 maps (OCTA) are refused: load and save them in the engine first.
   A damaged map raises `MapError` rather than anything else.
@@ -234,7 +234,7 @@ Examples:
 * `bench_terrain.sh` builds the three and prints the frame rate of each at
   the same spot.
 
-`test_lamiaemap.py` checks that every map in `games/` (or the ones given)
+`test_harmosmap.py` checks that every map in `games/` (or the ones given)
 comes back byte for byte, and tries the edits.
 
 ## Levels drawn in Tiled
@@ -254,7 +254,7 @@ the old ground under the same names. The map is added to
 `games/platformer.cfg` the first time, so `/map mundo` (its `nombre`)
 plays it.
 
-Open `tools/tiled/lamiae.tiled-project` in Tiled (File > Open Project):
+Open `tools/tiled/harmos.tiled-project` in Tiled (File > Open Project):
 the object classes below then show in the class list of an object, with
 their properties. `tools/tiled/mundo.tmx` is an example to start from.
 
@@ -329,7 +329,7 @@ group 1 and windows group 2 in the example), `relleno` the material
 under everything (`roca`), `nombre`. Objects (points): `inicio`, `moneda`,
 `luz` (`radio`, `color`, `grupo`), each with `profundidad`: `atras`,
 `centro`, `delante`, `fondo`, `frente`, or a number from -1 (back) to 1
-(front). The classes are in `lamiae.tiled-project`.
+(front). The classes are in `harmos.tiled-project`.
 
 Pieces not on the grid of tiles, as objects:
 
@@ -340,7 +340,7 @@ Pieces not on the grid of tiles, as objects:
   in front of it, lit at night too. Indoors (where a `frente` wall is in
   front of it) it is lit always; `encendida` says otherwise: `noche` or
   `siempre`. The models are made by
-  `make_models.py` (in `media/models/lamiae`, textures from the named
+  `make_models.py` (in `media/models/harmos`, textures from the named
   materials); the engine's `modelglow model percent` turns a model's glow,
   and the day and night script's `daynight_modelglow(model, percent, on,
   off)` does it by the hour.
@@ -349,7 +349,7 @@ Pieces not on the grid of tiles, as objects:
   `centro` for a gate to walk through.
 * `viga` (a rectangle): a beam across, from behind the back wall to the
   front, of `material` (`madera_vieja`): a mine's, a ceiling's. It is a
-  model (`lamiaemap.box_model`, under `media/models/generated/vigas`),
+  model (`harmosmap.box_model`, under `media/models/generated/vigas`),
   which the view cut indoors leaves whole rather than cut open: small
   models go whole or stay whole (`cutwhole`, 64, is how far in front of
   the cut they can stand out). The path's own cubes (`centro`) end short
@@ -365,7 +365,7 @@ Pieces not on the grid of tiles, as objects:
   casts shadows: a lantern's roof, arm and post cast theirs, and its glass,
   corners and floor are a model apart (`farol_luz`, `farola_luz`,
   tools/make_models.py) that casts none, as the light is inside. `escala`, `radio`
-  and `color` change them. In Python: `lamiaemap.place_lamp(map, props,
+  and `color` change them. In Python: `harmosmap.place_lamp(map, props,
   kind, x, y, z)`; the castle of `cave_castle.py` has torches.
 
 The engine's lights have a flag more, 32: the light flickers, as a flame's.
@@ -485,7 +485,7 @@ Near the player (48 round), the highest of them that isn't above what the
 player stands on is the floor; if the player is deeper than `camcutpit`
 (12) below it, in a pit, the floor goes down with the player.
 `tiled_side.py` writes the ground along each path, with the crates and
-dips narrower than 5 columns taken off (`lamiaemap.floor_profile`);
+dips narrower than 5 columns taken off (`harmosmap.floor_profile`);
 `tiled_building.py` each storey's floor; `tiled_world.py` the ground along
 the paths and on the squares. With no floors near, the floor is what the
 player stands on.
@@ -526,7 +526,7 @@ water, in a world map). Banks of fog of their own, round and soft and
 thickest in the middle, are `fogvolume X Y Z RX RY RZ DENSITY [COLOUR]`
 (the four nearest the camera are drawn); in Tiled, the object `niebla`,
 with `radio`, `alto`, `densidad` and `color`, puts one over the ground under
-its point, and from Python `lamiaemap.fog_volume()` and `fog_cfg()`. Fog is
+its point, and from Python `harmosmap.fog_volume()` and `fog_cfg()`. Fog is
 no brighter than what it lies over, give or take: in a dark cave it doesn't
 glow. The world map has a mist by its lake, and the cave of
 `cave_castle.py` a blue one over its pool.
@@ -555,7 +555,7 @@ the water of its cells of that kind, or lava, and `muerte` and `clip` go
 from the bottom up over the ground; in a building, `especial_N` on floor N
 fills what `vacio` dug into it with water or lava (a pool, a moat), and
 `muerte` and `clip` the whole storey. From Python:
-`lamiaemap.special_material(name)`.
+`harmosmap.special_material(name)`.
 
 Floors that behave: how one goes on a floor, apart from how it looks.
 `config/suelos.cfg` has classes of them (`suelo NAME`, `sueloset NAME KEY
@@ -586,7 +586,7 @@ or on its top. In Tiled, a tile layer `suelo` with the tiles of
 `tools/tiled/suelos.tsx` (`make_tileset.py` makes it, from
 `config/suelos.cfg`), painted on the ground they are (side levels; the
 street of `calle.tmx` has a stretch of each). From Python:
-`lamiaemap.suelo_zone()` and `suelo_cfg()`.
+`harmosmap.suelo_zone()` and `suelo_cfg()`.
 
 Water foams where it is shallow, by its shores and round what stands in
 it: `waterfoam` (how much, 0 to 1) and `waterfoamwidth` (down to how deep)
@@ -638,4 +638,4 @@ r, g, b, on, off)` lights the windows from hour `on` to hour `off`.
 
 `examples/materials_gallery.py` makes `materiales`, a street with a column
 of each material at dusk. `make_textures.py` draws the window textures in
-`media/textures/lamiae`.
+`media/textures/harmos`.

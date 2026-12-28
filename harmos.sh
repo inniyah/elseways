@@ -1,29 +1,29 @@
 #!/usr/bin/env bash
-# LAMIAE_DIR should refer to the directory in which lamiae is placed, the default should be good enough.
-#LAMIAE_DIR=~/lamiae
-#LAMIAE_DIR=/usr/local/lamiae
-LAMIAE_DIR="$(dirname "$(readlink -f "$0")")"
+# HARMOS_DIR should refer to the directory in which harmos is placed, the default should be good enough.
+#HARMOS_DIR=~/harmos
+#HARMOS_DIR=/usr/local/harmos
+HARMOS_DIR="$(dirname "$(readlink -f "$0")")"
 
-LAMIAE_OPTIONS=""
-LAMIAE_HOME="${HOME}/.lamiae"
-LAMIAE_SUFFIX=".bin"
-LAMIAE_EXEC=""
-LAMIAE_PLATFORM=""
-LAMIAE_MAKEFILE="Makefile"
+HARMOS_OPTIONS=""
+HARMOS_HOME="${HOME}/.harmos"
+HARMOS_SUFFIX=".bin"
+HARMOS_EXEC=""
+HARMOS_PLATFORM=""
+HARMOS_MAKEFILE="Makefile"
 forced=1
 
 case $(uname -s) in
 Linux)
-    LAMIAE_PLATFORM="unix"
+    HARMOS_PLATFORM="unix"
     ;;
 FreeBSD)
-    LAMIAE_PLATFORM="bsd"
+    HARMOS_PLATFORM="bsd"
     ;;
 SunOS)
-	LAMIAE_PLATFORM="sun"
+	HARMOS_PLATFORM="sun"
 	;;
 *)
-    LAMIAE_PLATFORM="unk"
+    HARMOS_PLATFORM="unk"
     ;;
 esac
 
@@ -38,7 +38,7 @@ x86_64|amd64)
 *)
 	MACHINE_BIT=64
 	echo "Your platform ($(uname -m)) is unknown, assuming 64bit."
-	echo "please file a bug report at https://github.com/Hirato/lamiae/issues"
+	echo "please report it to the Harmos developers"
 	echo "\nPress Enter to continue"
 	read -r
 	;;
@@ -49,8 +49,8 @@ do
 	case $1 in
 		"-h"|"-?"|"-help"|"--help")
 			echo ""
-			echo "Lamiae Launching Script"
-			echo "Example: ./lamiae.sh --debug -t1"
+			echo "Harmos Launching Script"
+			echo "Example: ./harmos.sh --debug -t1"
 			echo ""
 			echo "   Script Arguments"
 			echo "  -h|-?|-help|--help	show this help message"
@@ -64,10 +64,10 @@ do
 			echo ""
 			echo "  --debug		starts the debug build(s) inside GDB"
 			echo "			note that all arguments passed to this script will be"
-			echo "			passed to lamiae when 'run' is invokved in gdb."
+			echo "			passed to harmos when 'run' is invokved in gdb."
 			echo ""
 			echo "   Engine Options"
-			echo "  -u<string>		use <string> as the home directory (default: ${LAMIAE_HOME})"
+			echo "  -u<string>		use <string> as the home directory (default: ${HARMOS_HOME})"
 			echo "  -k<string>		mounts <string> as a package directory"
 			echo "  -f<num>		sets fullscreen to <num>"
 			echo "  -d<num>		runs a dedicated server (0), or a listen server (1)"
@@ -90,7 +90,7 @@ do
 
 	case $tag in
 		"-u")
-			LAMIAE_HOME="$argument"
+			HARMOS_HOME="$argument"
 		;;
 		"--")
 			case $argument in
@@ -103,26 +103,26 @@ do
 				forced=0
 			;;
 			"force-unix")
-				LAMIAE_PLATFORM="unix"
+				HARMOS_PLATFORM="unix"
 				forced=0
 			;;
 			"force-bsd")
-				LAMIAE_PLATFORM="bsd"
+				HARMOS_PLATFORM="bsd"
 				forced=0
 			;;
 			"force-sunos")
-				LAMIAE_PLATFORM="sun"
+				HARMOS_PLATFORM="sun"
 				forced=0
 			;;
 			"debug")
-				LAMIAE_SUFFIX=".dbg"
-				LAMIAE_EXEC="gdb --args"
-				LAMIAE_MAKEFILE="Makefile.debug"
+				HARMOS_SUFFIX=".dbg"
+				HARMOS_EXEC="gdb --args"
+				HARMOS_MAKEFILE="Makefile.debug"
 			;;
 			esac
 		;;
 		*)
-			LAMIAE_OPTIONS+=" \"$tag$argument\""
+			HARMOS_OPTIONS+=" \"$tag$argument\""
 		;;
 	esac
 
@@ -130,15 +130,15 @@ do
 done
 
 function build {
-	echo "${LAMIAE_DIR}/bin/${LAMIAE_PLATFORM}/lamiae${MACHINE_BIT}${LAMIAE_SUFFIX} does not exist"
-	echo "Lamiae will attempt to compile one by executing the following command."
-	echo "	make -C src -f ${LAMIAE_MAKEFILE} install"
+	echo "${HARMOS_DIR}/bin/${HARMOS_PLATFORM}/harmos${MACHINE_BIT}${HARMOS_SUFFIX} does not exist"
+	echo "Harmos will attempt to compile one by executing the following command."
+	echo "	make -C src -f ${HARMOS_MAKEFILE} install"
 	echo ""
 	echo "Please make sure the SDL3, SDL3_image, SDL3_mixer, and zlib *Development* libraries are available."
 	echo "Press Enter to proceed or Ctrl-C to abort."
 
 	read -r
-	make -C src -f ${LAMIAE_MAKEFILE} install
+	make -C src -f ${HARMOS_MAKEFILE} install
 	if [ $? -ne 0 ]
 	then
 		echo "compilation failed"
@@ -150,22 +150,22 @@ function build {
 
 function failed {
 	echo ""
-	echo "\"${LAMIAE_DIR}/bin/${LAMIAE_PLATFORM}/lamiae${MACHINE_BIT}${LAMIAE_SUFFIX}\" does not exist and the program is unable to launch as a result."
+	echo "\"${HARMOS_DIR}/bin/${HARMOS_PLATFORM}/harmos${MACHINE_BIT}${HARMOS_SUFFIX}\" does not exist and the program is unable to launch as a result."
 	echo "This is typically due to there not being an available build for your system."
 	echo ""
 	echo "If you believe this is in error, try some combination of the --force flags or if not,"
 	echo "make sure that you have the sdl3, sdl3-image, sdl3-mixer, lua5.4 and zlib DEVELOPMENT libraries installed."
-	echo "Then execute \"make -C ${LAMIAE_DIR}/src install\" before trying this script again."
+	echo "Then execute \"make -C ${HARMOS_DIR}/src install\" before trying this script again."
 	echo ""
 	exit 1
 }
 
 function run {
-	cd "${LAMIAE_DIR}"
+	cd "${HARMOS_DIR}"
 
-	if [ -a "bin/${LAMIAE_PLATFORM}/lamiae${MACHINE_BIT}${LAMIAE_SUFFIX}" ]
+	if [ -a "bin/${HARMOS_PLATFORM}/harmos${MACHINE_BIT}${HARMOS_SUFFIX}" ]
 	then
-		eval ${LAMIAE_EXEC} "./bin/${LAMIAE_PLATFORM}/lamiae${MACHINE_BIT}${LAMIAE_SUFFIX}" "-u${LAMIAE_HOME}" ${LAMIAE_OPTIONS}
+		eval ${HARMOS_EXEC} "./bin/${HARMOS_PLATFORM}/harmos${MACHINE_BIT}${HARMOS_SUFFIX}" "-u${HARMOS_HOME}" ${HARMOS_OPTIONS}
 	else
 		if [ $1 -ne 1 ]
 		then

@@ -72,7 +72,7 @@ import sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
-import lamiaemap as lm
+import harmosmap as lm
 import materials
 import tiled
 import tiled_world as tw
@@ -532,7 +532,7 @@ def build_into(b, m, props, material, ox=0, oy=0, name=None, world=None, out=pri
             continue
         for di, dj in axes[0]:
             inside = indoors(k, i + di, j + dj)
-            model = "lamiae/ventana" + ("_siempre" if inside else "")
+            model = "harmos/ventana" + ("_siempre" if inside else "")
             wx, wy = dx, dy = di, -dj
             cx, cy = X(i) + cell / 2.0 + dx * cell / 2.0, Y(j) + cell / 2.0 + dy * cell / 2.0
             fr = Frame(cx, cy, *facing(dx, dy))

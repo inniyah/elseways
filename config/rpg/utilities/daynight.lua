@@ -30,7 +30,7 @@ daynight.keys = daynight.keys or {
 	{ 24,   0x384458, 0x141A28, 0x0A0C12, 0.25 },
 }
 -- Lights that come on at night: light entities whose sixth attribute is a
--- group number (lamiaemap's house(lightgroup=...) sets it). The engine asks
+-- group number (harmosmap's house(lightgroup=...) sets it). The engine asks
 -- the alias light_<group> for their radius and colour every frame; here it
 -- is the light's own size and colour from on until off, fading over half an
 -- hour, and nothing (radius 0) by day. Add groups with daynight_lights().

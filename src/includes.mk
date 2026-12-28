@@ -167,7 +167,7 @@ all: client
 $(ENET_OBJS): CFLAGS += $(ENET_CFLAGS) $(ENET_XCFLAGS) -Ienet/include -Wno-error
 
 clean:
-	-$(RM) $(CLIENT_PCH) $(CLIENT_OBJS) $(RPGCLIENT_OBJS) $(ENET_OBJS) lamiae*.*
+	-$(RM) $(CLIENT_PCH) $(CLIENT_OBJS) $(RPGCLIENT_OBJS) $(ENET_OBJS) harmos*.*
 
 $(filter-out shared/%,$(CLIENT_PCH)): $(filter shared/%,$(CLIENT_PCH))
 $(CLIENT_PCH): %.h.gch: %.h
@@ -184,15 +184,15 @@ $(RPGCLIENT_OBJS): $(filter rpggame/%,$(CLIENT_PCH))
 
 
 client: $(ENET_OBJS) $(CLIENT_OBJS) $(RPGCLIENT_OBJS)
-	$(CXX) $(CXXFLAGS) -o lamiae$(MACHINE).$(BIN_SUFFIX) $(ENET_OBJS) $(CLIENT_OBJS) $(RPGCLIENT_OBJS) $(CLIENT_LIBS)
+	$(CXX) $(CXXFLAGS) -o harmos$(MACHINE).$(BIN_SUFFIX) $(ENET_OBJS) $(CLIENT_OBJS) $(RPGCLIENT_OBJS) $(CLIENT_LIBS)
 
 install: all
 ifneq (,$(STRIP))
-	strip lamiae$(MACHINE).$(BIN_SUFFIX)
+	strip harmos$(MACHINE).$(BIN_SUFFIX)
 endif
 	mkdir -p ../$(PLATFORM_PATH)
-	cp lamiae$(MACHINE).$(BIN_SUFFIX) ../$(PLATFORM_PATH)/
-	chmod u+x ../$(PLATFORM_PATH)/lamiae$(MACHINE).$(BIN_SUFFIX)
+	cp harmos$(MACHINE).$(BIN_SUFFIX) ../$(PLATFORM_PATH)/
+	chmod u+x ../$(PLATFORM_PATH)/harmos$(MACHINE).$(BIN_SUFFIX)
 
 shared/tessfont.o: shared/tessfont.c
 	$(CXX) $(CXXFLAGS) -c -o $@ $< `freetype-config --cflags`

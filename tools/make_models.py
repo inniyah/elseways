@@ -1,13 +1,13 @@
 #!/usr/bin/env python3
-"""Make the map models of lamiae that are made of simple shapes: windows to
+"""Make the map models of harmos that are made of simple shapes: windows to
 put on walls, with a wooden frame, a stone sill and lintel, and panes that
 glow (lit windows at night: the day and night script turns their glow up
 and down with daynight_modelglow).
 
     python3 tools/make_models.py
 
-writes media/models/lamiae/<name>/ (tris.obj, obj.cfg) for each model, and
-their textures, media/models/lamiae/ventanas_skin.png and _masks.png, made
+writes media/models/harmos/<name>/ (tris.obj, obj.cfg) for each model, and
+their textures, media/models/harmos/ventanas_skin.png and _masks.png, made
 from the textures of the named materials (madera_barnizada, piedra,
 metal). A window's middle is the model's origin and its back is on the
 wall: placed on a wall's face, facing out, it stands out of it.
@@ -34,7 +34,7 @@ sys.path.insert(0, HERE)
 import materials
 
 MEDIA = os.path.join(HERE, "..", "media")
-OUT = os.path.join(MEDIA, "models", "lamiae")
+OUT = os.path.join(MEDIA, "models", "harmos")
 ATLAS = 256
 # where each material is in the textures: u0, v0, u1, v1 (v down)
 REGIONS = {"wood": (0, 0, 0.5, 0.5), "stone": (0.5, 0, 1, 0.5),

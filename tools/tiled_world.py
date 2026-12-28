@@ -63,7 +63,7 @@ import time
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
-import lamiaemap as lm
+import harmosmap as lm
 import materials
 import tiled
 

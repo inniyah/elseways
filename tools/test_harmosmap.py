@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
-"""Checks for lamiaemap.
+"""Checks for harmosmap.
 
-    python3 tools/test_lamiaemap.py [maps...]
+    python3 tools/test_harmosmap.py [maps...]
 
 Every map given (by default the ones in games/) must come back byte for byte
 the same after loading and saving. Then a few edits are checked on a new
@@ -15,7 +15,7 @@ import os
 import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-import lamiaemap as lm
+import harmosmap as lm
 
 
 def roundtrip(path):
@@ -24,7 +24,7 @@ def roundtrip(path):
     m = lm.Map.from_bytes(original)
     again = m.to_bytes()
     if m.magic == b"MLAM" and original[4:8] != again[4:8]:
-        # an older Lamiae map is saved as now (version 5: the palette of
+        # an older Harmos map is saved as now (version 5: the palette of
         # materials): the same cubes and materials, and saved again, the same
         m2 = lm.Map.from_bytes(again)
         assert [(c.kind, c.material, c.tex) for *_, c in m.leaves()] == [(c.kind, c.material, c.tex) for *_, c in m2.leaves()], path
@@ -416,7 +416,7 @@ def tiled_maps():
     assert "suelozona" not in art and all(("mat_" + k) in art for k in
                                           ("hielo", "barro", "arenas_movedizas", "seta", "resina", "brasas")), art[:1500]
     assert "hielo" in lm.suelo_names() and "arenas_movedizas" in lm.suelo_names()
-    assert 'mmodel "lamiae/ventana_arco"' in art and 'mmodel "deadkir/torch"' in art and 'mapdoors = "208 320 240 358 casa ' in art and "lamiae/farola" in art, art[:2000]
+    assert 'mmodel "harmos/ventana_arco"' in art and 'mmodel "deadkir/torch"' in art and 'mapdoors = "208 320 240 358 casa ' in art and "harmos/farola" in art, art[:2000]
     # a square, with a street behind and one in front, in one map
     said = []
     tiled_side.build(os.path.join(os.path.dirname(os.path.abspath(__file__)), "tiled", "plaza.tmx"), root,

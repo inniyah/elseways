@@ -68,5 +68,5 @@ r_action_goto		ent[r] x[f] y[f] z[f] priority[i]
 r_location_near		ent[r]	the tag of the location entity nearest to ent
 
 Characters walk along the map's waypoints (<map>.wpt, made by walking with
-/dropwaypoints 1, or by tools/lamiaemap.py); with none on the way they walk
+/dropwaypoints 1, or by tools/harmosmap.py); with none on the way they walk
 straight to where they are going, and jump when they make no headway.

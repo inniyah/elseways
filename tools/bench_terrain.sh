@@ -4,19 +4,19 @@
 #   levels     cubes by levels, Populous style (tools/examples/levels.py)
 #   hillsmesh  a smooth mesh in 16 tiles (tools/examples/hills_mesh.py)
 #
-#   tools/bench_terrain.sh [path to lamiae64.bin] [seconds]
+#   tools/bench_terrain.sh [path to harmos64.bin] [seconds]
 #
 # Run it from the repository. It generates the three maps in a scratch home
-# folder (it doesn't touch ~/.lamiae), opens the engine once per map at the
+# folder (it doesn't touch ~/.harmos), opens the engine once per map at the
 # given size (BENCH_SIZE, 1280x720 by default) with no frame cap and vsync
 # off, stands at the same spot looking the same way in first person, and
 # prints the average frames per second over the given time (10 by default)
 # after a few seconds to settle.
 
-BIN=${1:-./build/lamiae64.bin}
+BIN=${1:-./build/harmos64.bin}
 SECS=${2:-10}
 SIZE=${BENCH_SIZE:-1280x720}
-HOMEDIR=${TMPDIR:-/tmp}/lamiae-bench
+HOMEDIR=${TMPDIR:-/tmp}/harmos-bench
 rm -rf "$HOMEDIR"
 mkdir -p "$HOMEDIR/games/platformer/maps"
 
