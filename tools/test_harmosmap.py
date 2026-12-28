@@ -55,23 +55,23 @@ def floors():
 def kinds():
     """Kinds of water, lava and glass by name: kept by name in the map's
     palette, their indexes found again by it."""
-    rio, lava = lm.kind("rio_este"), lm.kind("colada_este")
+    rio, lava = lm.kind("river_east"), lm.kind("lavaflow_east")
     assert rio & lm.MATF_VOLUME == lm.MAT_WATER and rio & lm.MATF_INDEX >= 4
-    assert lava & lm.MATF_VOLUME == lm.MAT_LAVA and lm.kind_name(lava) == "colada_este"
+    assert lava & lm.MATF_VOLUME == lm.MAT_LAVA and lm.kind_name(lava) == "lavaflow_east"
     m = lm.Map.new(1024)
     m.fill((0, 0, 0), (1024, 1024, 64), tex=(2, 2))
     m.set_material((0, 0, 64), (512, 1024, 80), rio)
     m.set_material((512, 0, 64), (1024, 1024, 80), lava | lm.MAT_DEATH)
     data = m.to_bytes()
-    assert b"rio_este" in data and b"colada_este" in data
+    assert b"river_east" in data and b"lavaflow_east" in data
     # another time, other indexes: found by name
     lm._KINDS.clear()
     lm._KIND_NAMES.clear()
-    lm.kind("pantano")
+    lm.kind("swamp")
     m2 = lm.Map.from_bytes(data)
-    assert lm.kind_name(m2.cube_at(100, 100, 70)[4].material) == "rio_este"
+    assert lm.kind_name(m2.cube_at(100, 100, 70)[4].material) == "river_east"
     c = m2.cube_at(600, 100, 70)[4].material
-    assert lm.kind_name(c) == "colada_este" and c & lm.MAT_DEATH
+    assert lm.kind_name(c) == "lavaflow_east" and c & lm.MAT_DEATH
     # older materials, of 16 bits, as they are now
     assert lm.legacy_material(4 | 1 | (2 << 5) | (1 << 8)) == (lm.MAT_WATER + 1) | lm.MAT_CLIP | lm.MAT_DEATH
     assert lm.to_legacy_material((lm.MAT_WATER + 1) | lm.MAT_CLIP | lm.MAT_DEATH) == 4 | 1 | (2 << 5) | (1 << 8)
@@ -345,52 +345,52 @@ def tiled_maps():
     d = tempfile.mkdtemp()
     with open(os.path.join(d, "t.tsx"), "w") as f:
         f.write('<tileset name="t" tilewidth="32" tileheight="32" tilecount="2" columns="2">'
-                '<tile id="1" type="loma"><properties><property name="altura" type="int" value="192"/>'
+                '<tile id="1" type="hillock"><properties><property name="height" type="int" value="192"/>'
                 '</properties></tile></tileset>')
     gids = [1, 2, 0, 2 | 0x80000000]  # one flipped
     data = base64.b64encode(zlib.compress(struct.pack("<4I", *gids))).decode()
     with open(os.path.join(d, "m.tmx"), "w") as f:
         f.write('<map orientation="orthogonal" width="2" height="2" tilewidth="32" tileheight="32">'
-                '<properties><property name="agua" type="int" value="140"/>'
-                '<property name="nivel" type="file" value="lado.tmx"/></properties>'
+                '<properties><property name="water" type="int" value="140"/>'
+                '<property name="level" type="file" value="side_level.tmx"/></properties>'
                 '<tileset firstgid="1" source="t.tsx"/>'
-                '<layer name="terreno" width="2" height="2"><data encoding="base64" compression="zlib">%s</data></layer>'
-                '<objectgroup name="caminos"><object id="3" type="camino" x="10" y="20">'
-                '<properties><property name="monedas" type="bool" value="false"/></properties>'
+                '<layer name="terrain" width="2" height="2"><data encoding="base64" compression="zlib">%s</data></layer>'
+                '<objectgroup name="paths"><object id="3" type="path" x="10" y="20">'
+                '<properties><property name="coins" type="bool" value="false"/></properties>'
                 '<polyline points="0,0 30,5"/></object>'
                 '<object id="4" x="40" y="40" width="20" height="10"><ellipse/></object>'
                 '<object id="5" x="1" y="2"><point/></object></objectgroup></map>' % data)
     with open(os.path.join(d, "m.tmj"), "w") as f:
         json.dump({"type": "map", "orientation": "orthogonal", "width": 2, "height": 2,
                    "tilewidth": 32, "tileheight": 32,
-                   "properties": [{"name": "agua", "type": "int", "value": 140},
-                                  {"name": "nivel", "type": "file", "value": "lado.tmx"}],
+                   "properties": [{"name": "water", "type": "int", "value": 140},
+                                  {"name": "level", "type": "file", "value": "side_level.tmx"}],
                    "tilesets": [{"firstgid": 1, "source": "t.tsx"}],
-                   "layers": [{"type": "tilelayer", "name": "terreno", "width": 2, "height": 2, "data": gids},
-                              {"type": "objectgroup", "name": "caminos", "objects": [
-                                  {"id": 3, "type": "camino", "x": 10, "y": 20, "polyline": [{"x": 0, "y": 0}, {"x": 30, "y": 5}],
-                                   "properties": [{"name": "monedas", "type": "bool", "value": False}]},
+                   "layers": [{"type": "tilelayer", "name": "terrain", "width": 2, "height": 2, "data": gids},
+                              {"type": "objectgroup", "name": "paths", "objects": [
+                                  {"id": 3, "type": "path", "x": 10, "y": 20, "polyline": [{"x": 0, "y": 0}, {"x": 30, "y": 5}],
+                                   "properties": [{"name": "coins", "type": "bool", "value": False}]},
                                   {"id": 4, "x": 40, "y": 40, "width": 20, "height": 10, "ellipse": True},
                                   {"id": 5, "x": 1, "y": 2, "point": True}]}]}, f)
     for name in ("m.tmx", "m.tmj"):
         m = tiled.load(os.path.join(d, name))
-        assert (m.width, m.height, m.get("agua")) == (2, 2, 140)
-        assert m.get("nivel") == os.path.join(d, "lado.tmx")        # files relative to the map
-        t = m.layer("terreno")
-        assert t.tile(0, 0).properties == {} and t.tile(1, 0).kind == "loma"
-        assert t.tile(0, 1) is None and t.tile(1, 1).get("altura") == 192
-        path, ell, pt = m.layer("caminos").objects
-        assert path.shape == "polyline" and path.points() == [(10, 20), (40, 25)] and path.get("monedas") is False
-        assert path.kind == "camino" and ell.shape == "ellipse" and ell.middle() == (50, 45)
+        assert (m.width, m.height, m.get("water")) == (2, 2, 140)
+        assert m.get("level") == os.path.join(d, "side_level.tmx")        # files relative to the map
+        t = m.layer("terrain")
+        assert t.tile(0, 0).properties == {} and t.tile(1, 0).kind == "hillock"
+        assert t.tile(0, 1) is None and t.tile(1, 1).get("height") == 192
+        path, ell, pt = m.layer("paths").objects
+        assert path.shape == "polyline" and path.points() == [(10, 20), (40, 25)] and path.get("coins") is False
+        assert path.kind == "path" and ell.shape == "ellipse" and ell.middle() == (50, 45)
         assert pt.shape == "point" and pt.points() == [(1, 2)]
     # the ground's materials by name: roles, tiles, the rest last, 4 at most
     import tiled_world as tw
-    got = tw.ground_materials({"suelo_camino": "adoquin", "suelo": "nieve"}, [["nieve", "nieve"], ["arena", "adoquin"]])
-    assert got == [("arena", ({"orilla"}, {"arena"})), ("adoquin", ({"camino"}, {"adoquin"})),
-                   ("roca", ({"ladera"}, set())), ("nieve", None)], got
-    for bad in ({"suelo": "lava"}, {"suelo_camino": "tela", "suelo_ladera": "metal", "suelo": "nieve"}):  # unknown; 5
+    got = tw.ground_materials({"ground_path": "cobbles", "ground": "snow"}, [["snow", "snow"], ["sand", "cobbles"]])
+    assert got == [("sand", ({"shore"}, {"sand"})), ("cobbles", ({"path"}, {"cobbles"})),
+                   ("rock", ({"slope"}, set())), ("snow", None)], got
+    for bad in ({"ground": "lava"}, {"ground_path": "cloth", "ground_slope": "metal", "ground": "snow"}):  # unknown; 5
         try:
-            tw.ground_materials(bad, [["hierba"]])
+            tw.ground_materials(bad, [["grass"]])
             raise AssertionError(bad)
         except tw.Problem:
             pass
@@ -399,38 +399,38 @@ def tiled_maps():
     MARGIN_SIDE = tiled_side.MARGIN
     root = tempfile.mkdtemp()
     said = []
-    tiled_side.build(os.path.join(os.path.dirname(os.path.abspath(__file__)), "tiled", "calle.tmx"), root,
+    tiled_side.build(os.path.join(os.path.dirname(os.path.abspath(__file__)), "tiled", "lane.tmx"), root,
                      out=said.append)
-    art = open(os.path.join(root, "games", "platformer", "maps", "calle-art.cfg")).read()
-    assert "mat_ladrillo" in art and "maphour = 20.0" in art and 'mappath = "40 384 984 384"' in art, art[-400:]
+    art = open(os.path.join(root, "games", "platformer", "maps", "lane-art.cfg")).read()
+    assert "mat_brick" in art and "maphour = 20.0" in art and 'mappath = "40 384 984 384"' in art, art[-400:]
     assert said[-1].endswith("674 tiles, 16 coins, 12 lights, 19 windows, arches, beams and columns"), said
-    # its puddle, of the layer especial, in the hole in the street
-    m = lm.Map.load(os.path.join(root, "games", "platformer", "maps", "calle.ogz"))
+    # its puddle, of the layer special, in the hole in the street
+    m = lm.Map.load(os.path.join(root, "games", "platformer", "maps", "lane.ogz"))
     assert m.cube_at(MARGIN_SIDE + 21 * 16 + 8, 384, 88)[4].material & lm.MATF_VOLUME == lm.MAT_WATER
     assert m.cube_at(MARGIN_SIDE + 18 * 16 + 8, 384, 104)[4].material & lm.MATF_VOLUME == 0
-    assert lm.special_material("rio_este") == lm.kind("rio_este") and lm.special_material("muerte") == lm.MAT_DEATH
+    assert lm.special_material("river_east") == lm.kind("river_east") and lm.special_material("death") == lm.MAT_DEATH
     # its floors that behave: stretches of ice, mud, quicksand, a mushroom,
     # resin and embers, of their materials, whose textures are of their
-    # classes of floor (texsuelo); its layer suelo, for what doesn't look
+    # surfaces (texsurface); its layer surface, for what doesn't look
     # like what it is, empty
-    assert "suelozona" not in art and all(("mat_" + k) in art for k in
-                                          ("hielo", "barro", "arenas_movedizas", "seta", "resina", "brasas")), art[:1500]
-    assert "hielo" in lm.suelo_names() and "arenas_movedizas" in lm.suelo_names()
-    assert 'mmodel "harmos/ventana_arco"' in art and 'mmodel "deadkir/torch"' in art and 'mapdoors = "208 320 240 358 casa ' in art and "harmos/farola" in art, art[:2000]
+    assert "surfacezone" not in art and all(("mat_" + k) in art for k in
+                                          ("ice", "mud", "quicksand", "mushroom", "resin", "embers")), art[:1500]
+    assert "ice" in lm.surface_names() and "quicksand" in lm.surface_names()
+    assert 'mmodel "harmos/window_arch"' in art and 'mmodel "deadkir/torch"' in art and 'mapdoors = "208 320 240 358 house ' in art and "harmos/streetlamp" in art, art[:2000]
     # a square, with a street behind and one in front, in one map
     said = []
-    tiled_side.build(os.path.join(os.path.dirname(os.path.abspath(__file__)), "tiled", "plaza.tmx"), root,
+    tiled_side.build(os.path.join(os.path.dirname(os.path.abspath(__file__)), "tiled", "square.tmx"), root,
                      out=said.append)
-    art = open(os.path.join(root, "games", "platformer", "maps", "plaza-art.cfg")).read()
+    art = open(os.path.join(root, "games", "platformer", "maps", "square-art.cfg")).read()
     assert said[-1].endswith(", 1 squares"), said
     assert art.count("moveedge") == 4 and "movecamleft 1" in art and art.count('"always"') == 5, art[-800:]
     # a building drawn by floors: the example castle
     import tiled_building
     said = []
-    tiled_building.build(os.path.join(os.path.dirname(os.path.abspath(__file__)), "tiled", "castillo.tmx"), root,
+    tiled_building.build(os.path.join(os.path.dirname(os.path.abspath(__file__)), "tiled", "castle.tmx"), root,
                          out=said.append)
     assert said[-1].endswith("3 floors, 2331 tiles, 186 pieces, 28 lights, 4 coins"), said
-    m = lm.Map.load(os.path.join(root, "games", "platformer", "maps", "castillo.ogz"))
+    m = lm.Map.load(os.path.join(root, "games", "platformer", "maps", "castle.ogz"))
     X = lambda i: 704 + i * 16 + 8
     Y = lambda j: 768 + (31 - j) * 16 + 8
     # the stairs in the keep go up north, steps of 4, the floor above open

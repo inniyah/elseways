@@ -79,8 +79,8 @@ MAT_NOGI = 2 << 16
 MAT_ALPHA = 4 << 16
 
 
-# kinds of water, lava and glass of their own, by name (config/especiales.cfg,
-# matkind in the engine): kind("rio_este") is the material, MAT_WATER with an
+# kinds of water, lava and glass of their own, by name (config/specials.cfg,
+# matkind in the engine): kind("river_east") is the material, MAT_WATER with an
 # index of its own from 4 on. Maps keep the names, and the engine finds its
 # own indexes by them
 _KINDS = {}
@@ -90,7 +90,7 @@ _VOLUMES = {"water": MAT_WATER, "lava": MAT_LAVA, "glass": MAT_GLASS}
 
 def _kinds_cfg():
     import os, re
-    path = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "config", "especiales.cfg")
+    path = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "config", "specials.cfg")
     found = {}
     try:
         with open(path) as f:
@@ -105,13 +105,13 @@ def _kinds_cfg():
 
 def kind(name, volume=None):
     """The material of a kind of water, lava or glass by name: one of
-    config/especiales.cfg, or a new one of the volume given."""
+    config/specials.cfg, or a new one of the volume given."""
     if name in _KINDS:
         return _KINDS[name]
     if volume is None:
         volume = _kinds_cfg().get(name)
         if volume is None:
-            raise MapError("no kind of material %r (config/especiales.cfg has: %s)"
+            raise MapError("no kind of material %r (config/specials.cfg has: %s)"
                            % (name, ", ".join(sorted(_kinds_cfg()))))
     used = {m & MATF_INDEX for m in _KIND_NAMES if m & MATF_VOLUME == volume}
     idx = next(i for i in range(4, 256) if i not in used)
@@ -129,19 +129,19 @@ def kind_name(m):
     return _KIND_NAMES.get(m & (MATF_VOLUME | MATF_INDEX))
 
 
-# materials to paint in Tiled (a layer especial, the tiles of especiales.tsx):
+# materials to paint in Tiled (a layer special, the tiles of specials.tsx):
 # by their name there, the material they set
-SPECIALS = {"agua": MAT_WATER, "lava": MAT_LAVA, "cristal": MAT_GLASS, "muerte": MAT_DEATH, "clip": MAT_CLIP}
+SPECIALS = {"water": MAT_WATER, "lava": MAT_LAVA, "glass": MAT_GLASS, "death": MAT_DEATH, "clip": MAT_CLIP}
 
 
 def special_names():
-    """The names of SPECIALS and of the kinds of config/especiales.cfg."""
+    """The names of SPECIALS and of the kinds of config/specials.cfg."""
     return list(SPECIALS) + sorted(_kinds_cfg())
 
 
 def special_material(name):
-    """The material of a name of special_names(): agua, lava, cristal (glass),
-    muerte (what kills), clip (an invisible wall), or a kind by name."""
+    """The material of a name of special_names(): water, lava, glass,
+    death (what kills), clip (an invisible wall), or a kind by name."""
     if name in SPECIALS:
         return SPECIALS[name]
     return kind(name)
@@ -1020,7 +1020,7 @@ class Map:
         the script alias light_N for the light's radius and colour every
         frame, so scripts can switch it on and off (daynight.lua does so at
         dusk and dawn). With a window slot, the windows have a pane of it,
-        as a lit window (materials' ventana_luz), and aren't open."""
+        as a lit window (materials' lit_window), and aren't open."""
         x0, y0, z = (int(v) for v in lo)
         w, d = (int(v) for v in size)
         x1, y1, top, t, o = x0 + w, y0 + d, z + int(height), int(thickness), int(overhang)
@@ -1844,16 +1844,16 @@ L_NOSHADOW = 1
 L_VOLUMETRIC = 4    # its rays seen in the air (volumetric light)
 L_FLICKER = 32
 LAMPS = {
-    "antorcha": dict(model="deadkir/torch", on="wall", depth="fondo", yaw=180, scale=80, lift=-6,
+    "torch": dict(model="deadkir/torch", on="wall", depth="back", yaw=180, scale=80, lift=-6,
                      # its bracket on the wall, the cup 2.5 out of it
                      light=(0, 10, 3), radius=128, colour=(255, 140, 60), flags=L_FLICKER, group=0,
                      flame=(0, 2.5, 0), night=False, rays=True),
     # lanterns: their light in the glass, which casts no shadows (a model of
     # its own, lit, tools/make_models.py); the iron of them casts theirs
-    "farol": dict(model="harmos/farol", lit="harmos/farol_luz", on="wall", depth="fondo", yaw=0, scale=100,
+    "lantern": dict(model="harmos/lantern", lit="harmos/lantern_lit", on="wall", depth="back", yaw=0, scale=100,
                   lift=6, light=(0, 12, 0), radius=128, colour=(255, 210, 150), flags=0, group=1, night=True,
                   rays=False),
-    "farola": dict(model="harmos/farola", lit="harmos/farola_luz", on="ground", depth="atras", yaw=0, scale=100,
+    "streetlamp": dict(model="harmos/streetlamp", lit="harmos/streetlamp_lit", on="ground", depth="behind", yaw=0, scale=100,
                    lift=0, light=(0, 0, 62), radius=192, colour=(255, 215, 160), flags=0, group=1, night=True,
                    rays=False),
 }
@@ -1866,7 +1866,7 @@ def lamp_models(kind):
 
 
 def rays_wanted(value, default):
-    """A property rayos (rays), as Tiled gives it, or the default."""
+    """A property rays, as Tiled gives it, or the default."""
     if value in (None, ""):
         return default
     return value not in (False, "false", "0", 0, "no")
@@ -1931,16 +1931,16 @@ def fog_cfg(volumes=(), low=None):
     return "// fog: on the ground, and banks of it (src/engine/rendergl.cpp)\n" + "\n".join(lines) + "\n"
 
 
-def suelo_names():
-    """The classes of floor that behave of config/suelos.cfg (suelo NAME),
+def surface_names():
+    """The surfaces of config/surfaces.cfg (surface NAME),
     in their order there."""
     import os, re
-    path = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "config", "suelos.cfg")
+    path = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "config", "surfaces.cfg")
     names = []
     try:
         with open(path) as f:
             for line in f:
-                m = re.match(r"\s*suelo\s+(\S+)\s*(//.*)?$", line)
+                m = re.match(r"\s*surface\s+(\S+)\s*(//.*)?$", line)
                 if m and m.group(1) not in names:
                     names.append(m.group(1))
     except OSError:
@@ -1948,20 +1948,20 @@ def suelo_names():
     return names
 
 
-def suelo_zone(name, lo, hi):
-    """A zone of a class of floor (suelo_names()): a box from lo to hi
+def surface_zone(name, lo, hi):
+    """A zone of a class of floor (surface_names()): a box from lo to hi
     (x, y, z), whose class one is on with one's feet in it or on its top."""
-    if name not in suelo_names():
-        raise MapError("no class of floor %r (config/suelos.cfg has: %s)" % (name, ", ".join(suelo_names())))
+    if name not in surface_names():
+        raise MapError("no surface %r (config/surfaces.cfg has: %s)" % (name, ", ".join(surface_names())))
     return (name,) + tuple(float(v) for v in lo) + tuple(float(v) for v in hi)
 
 
-def suelo_cfg(zones=()):
-    """The zones of floors that behave for the -art.cfg: from suelo_zone()."""
+def surface_cfg(zones=()):
+    """The zones of floors that behave for the -art.cfg: from surface_zone()."""
     if not zones:
         return ""
-    return ("// floors that behave: ice, mud... (config/suelos.cfg, src/engine/suelos.cpp)\n"
-            + "\n".join("suelozona %s %g %g %g %g %g %g" % z for z in zones) + "\n")
+    return ("// floors that behave: ice, mud... (config/surfaces.cfg, src/engine/surfaces.cpp)\n"
+            + "\n".join("surfacezone %s %g %g %g %g %g %g" % z for z in zones) + "\n")
 
 
 def place_lamp(m, props, kind, x, y, z, scale=1.0, colour=None, radius=None, rays=None):
@@ -1986,30 +1986,30 @@ def place_lamp(m, props, kind, x, y, z, scale=1.0, colour=None, radius=None, ray
         m.add_entity("particles", (x + fx * s, y + fy * s, z + fz * s), [1, int(100 * s), int(70 * s), 0xFF8030, 0])
 
 
-# particles, by kind, for the importers' object particulas: the engine's
+# particles, by kind, for the importers' object particles: the engine's
 # particles entity (src/engine/renderparticles.cpp), as made by what was
-# asked of it. tipo: fuego (fire and smoke), humo (smoke), vapor (steam),
-# fuente (a fountain), nieve (snow) and hojas (leaves), which fall over an
-# area of radio round the point from altura above it
-PARTICLES = ("fuego", "humo", "vapor", "fuente", "nieve", "hojas")
+# asked of it. kind: fire (fire and smoke), smoke, steam,
+# fuente (a fountain), snow and leaves, which fall over an
+# area of radio round the point from height above it
+PARTICLES = ("fire", "smoke", "steam", "fountain", "snow", "leaves")
 
 
 def add_particles(m, kind, x, y, z, scale=1.0, radius=None, colour=None, height=None):
     """Particles of a kind of PARTICLES at (x, y, z), on the ground there."""
     s = scale
-    if kind == "fuego":
+    if kind == "fire":
         m.add_entity("particles", (x, y, z), [0, int(150 * s), int(50 * s), colour or 0x903020, 0])
-    elif kind == "humo":
+    elif kind == "smoke":
         m.add_entity("particles", (x, y, z), [2, int(200 * s), int(400 * s), colour or 0x9A9A9A, 0])
-    elif kind == "vapor":
+    elif kind == "steam":
         m.add_entity("particles", (x, y, z), [3, 0, int(radius or 50), int(400 * s), 0])
-    elif kind == "fuente":
+    elif kind == "fountain":
         m.add_entity("particles", (x, y, z), [4, 0, int(radius or 150), 0, 0])
-    elif kind in ("nieve", "hojas"):
-        # a plane of radio, altura above the point, that they fall from
+    elif kind in ("snow", "leaves"):
+        # a plane of radio, height above the point, that they fall from
         h = 160 if height is None else height
-        m.add_entity("particles", (x, y, z + h), [14 if kind == "nieve" else 15, 256 + 12, int(radius or 128),
-                                                   colour or (0xFFFFFF if kind == "nieve" else 0x80A030),
+        m.add_entity("particles", (x, y, z + h), [14 if kind == "snow" else 15, 256 + 12, int(radius or 128),
+                                                   colour or (0xFFFFFF if kind == "snow" else 0x80A030),
                                                    int(1000 + 30 * h)])
     else:
         raise MapError("no particles %r (%s)" % (kind, ", ".join(PARTICLES)))

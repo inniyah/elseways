@@ -73,9 +73,9 @@ struct physent                                  // base entity type, can be affe
     ushort inwater;          // the volume of the material (MATF_VOLUME) the player is in, or MAT_AIR
     bool wading;             // the water's surface goes across the player: ripples (physics.cpp)
     int lastripple;
-    int suelo;               // the class of floor (suelos.cpp) the feet are on, or -1
-    float suelohunde;        // how deep one has sunk into it: the model is drawn that much lower
-    int sueloaviso;          // when the game was last told one is on it
+    int surface;               // the class of floor (surfaces.cpp) the feet are on, or -1
+    float surfacesink;        // how deep one has sunk into it: the model is drawn that much lower
+    int surfacenotified;          // when the game was last told one is on it
     bool jumping, flying;
 
     schar move, strafe, altitude, crouching;
@@ -105,9 +105,9 @@ struct physent                                  // base entity type, can be affe
         inwater = 0;
         wading = false;
         lastripple = 0;
-        suelo = -1;
-        suelohunde = 0;
-        sueloaviso = 0;
+        surface = -1;
+        surfacesink = 0;
+        surfacenotified = 0;
         timeinair = 0;
         eyeheight = maxheight;
         jumping = false;

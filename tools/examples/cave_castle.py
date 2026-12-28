@@ -36,16 +36,16 @@ with open(os.path.join(HERE, "..", "..", "games", "platformer", "maps", "side-ar
 # named materials (config/materials.cfg): the cave of wet rock that shines
 # and reflects, the castle of stone blocks, flagstones, wood and iron
 pal = materials.Palette(BASE_ART)
-STONE = pal("piedra")               # under everything, and the castle's steps
-ROCK = pal("roca")                  # the hill, dry outside
-CAVE = pal("roca_mojada")           # and wet inside
-WALL = pal("muro")
-FLAGS = pal("marmol")
-PLANKS = pal("madera_barnizada")
-BEAMS = pal("madera_vieja")
+STONE = pal("stone")               # under everything, and the castle's steps
+ROCK = pal("rock")                  # the hill, dry outside
+CAVE = pal("wet_rock")           # and wet inside
+WALL = pal("wall")
+FLAGS = pal("marble")
+PLANKS = pal("varnished_wood")
+BEAMS = pal("old_wood")
 IRON = pal("metal")
-STEEL = pal("metal_pulido")
-WINDOW = pal("ventana_luz")
+STEEL = pal("polished_metal")
+WINDOW = pal("lit_window")
 
 
 def height(x, y):
@@ -110,7 +110,7 @@ for x in (592, 784):
     m.fill((x, CY0, GROUND + 96), (x + 16, CY0 + 16, GROUND + 112), tex=WINDOW)
 torches = lm.Props()
 for x in (640, 760):
-    lm.place_lamp(m, torches, "antorcha", x, CY0 + 16, GROUND + 104)
+    lm.place_lamp(m, torches, "torch", x, CY0 + 16, GROUND + 104)
 # battlements along the top
 for x in range(CX0, CX1, 32):
     for y0 in (CY0, CY1 - 16):

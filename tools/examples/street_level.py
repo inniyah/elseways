@@ -34,14 +34,14 @@ with open(os.path.join(HERE, "..", "..", "games", "platformer", "maps", "side-ar
     BASE_ART = f.read()
 # named materials (config/materials.cfg)
 pal = materials.Palette(BASE_ART)
-STONE = pal("hormigon")             # under the street, and what is built of it
-COBBLES = pal("adoquin")
-BRICK = pal("ladrillo")
-WOOD = pal("madera_vieja")          # crates, the sides of the dock
-DECK = pal("madera")
+STONE = pal("concrete")             # under the street, and what is built of it
+COBBLES = pal("cobbles")
+BRICK = pal("brick")
+WOOD = pal("old_wood")          # crates, the sides of the dock
+DECK = pal("wood")
 IRON = pal("metal")
-WINDOW = pal("ventana_luz")         # lit at night (maphour, below)
-LAMP = pal("lampara")
+WINDOW = pal("lit_window")         # lit at night (maphour, below)
+LAMP = pal("lamp")
 NIGHT = 21                          # the hour the street starts at
 
 m = lm.Map.new(1024)

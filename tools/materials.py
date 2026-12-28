@@ -2,8 +2,8 @@
 
     import materials
     pal = materials.Palette(art)          # art: the map's art config so far
-    STONE = pal("piedra")                 # the texture slot it gets
-    m.fill(lo, hi, tex=(pal("ladrillo"), pal("adoquin")))
+    STONE = pal("stone")                 # the texture slot it gets
+    m.fill(lo, hi, tex=(pal("brick"), pal("cobbles")))
     art += pal.cfg()                      # the lines that make those slots
 
 The slots come after the art config's own (one per "texture 0" line), in the

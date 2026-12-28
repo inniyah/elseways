@@ -7,7 +7,7 @@ the shiny ones something to reflect; a pool shows wet rock by water.
     python3 tools/examples/materials_gallery.py ROOT [mapname]
 
 writes games/platformer/maps/<mapname>.ogz and -art.cfg under ROOT, and
-prints which material is where. Then: /map <mapname> (materiales by default).
+prints which material is where. Then: /map <mapname> (materials by default).
 """
 
 import os
@@ -19,7 +19,7 @@ import harmosmap as lm
 import materials
 
 ROOT = sys.argv[1] if len(sys.argv) > 1 else "."
-NAME = sys.argv[2] if len(sys.argv) > 2 else "materiales"
+NAME = sys.argv[2] if len(sys.argv) > 2 else "materials"
 GROUND = 128
 Y = 384
 WIDTH = 64
@@ -33,10 +33,10 @@ pal = materials.Palette(art)
 names = list(materials.names())
 
 m = lm.Map.new(SIZE)
-m.fill((0, 0, 0), (SIZE, SIZE, GROUND - 16), tex=pal("roca"))
-m.fill((0, 0, GROUND - 16), (SIZE, SIZE, GROUND), tex=(pal("roca"), pal("adoquin")))
+m.fill((0, 0, 0), (SIZE, SIZE, GROUND - 16), tex=pal("rock"))
+m.fill((0, 0, GROUND - 16), (SIZE, SIZE, GROUND), tex=(pal("rock"), pal("cobbles")))
 # a wall all along behind the columns
-m.fill((0, BACK - 64, GROUND), (SIZE, BACK - 48, GROUND + 112), tex=pal("muro"))
+m.fill((0, BACK - 64, GROUND), (SIZE, BACK - 48, GROUND + 112), tex=pal("wall"))
 
 legend = []
 x = 96
@@ -56,10 +56,10 @@ for name in names:
 
 # wet rock by a pool, after the columns
 px = x + 32
-m.fill((px, BACK - 48, GROUND - 16), (px + 192, FRONT + 64, GROUND), tex=pal("roca_mojada"))
+m.fill((px, BACK - 48, GROUND - 16), (px + 192, FRONT + 64, GROUND), tex=pal("wet_rock"))
 m.carve((px + 32, BACK, GROUND - 12), (px + 160, FRONT + 32, GROUND))
 m.set_material((px + 32, BACK, GROUND - 12), (px + 160, FRONT + 32, GROUND - 2), lm.MAT_WATER)
-m.fill((px, BACK - 48, GROUND), (px + 192, BACK - 8, GROUND + 48), tex=pal("roca_mojada"))
+m.fill((px, BACK - 48, GROUND), (px + 192, BACK - 8, GROUND + 48), tex=pal("wet_rock"))
 
 # something for the shiny ones to reflect, every few columns
 for ex in range(160, x, 384):

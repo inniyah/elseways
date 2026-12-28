@@ -2478,19 +2478,19 @@ void texgrass(char *name)
 }
 COMMAND(texgrass, "s");
 
-// texsuelo NAME: the slot's tops are a floor of that class (suelos.cpp):
+// texsurface NAME: the slot's tops are a floor of that class (surfaces.cpp):
 // one goes on them as on it, wherever the slot is, unless a zone says
 // otherwise. A class the game doesn't have is left out, with a warning
 // (none if it has none at all).
-void texsuelo(char *name)
+void texsurface(char *name)
 {
     if(!defslot) return;
-    int i = name[0] ? findsueloclase(name) : -1;
+    int i = name[0] ? findsurfaceclass(name) : -1;
     // (a game with no classes of floor at all: quietly none)
-    if(name[0] && i < 0 && getsueloclase(0)) conoutf(CON_WARN, "texsuelo: no class of floor %s (suelo %s)", name, name);
-    defslot->suelo = i;
+    if(name[0] && i < 0 && getsurfaceclass(0)) conoutf(CON_WARN, "texsurface: no surface %s (surface %s)", name, name);
+    defslot->surface = i;
 }
-COMMAND(texsuelo, "s");
+COMMAND(texsurface, "s");
 
 void texscroll(float *scrollS, float *scrollT)
 {

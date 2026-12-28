@@ -33,7 +33,7 @@ local function onpath()
 		e.movefloor(floors)
 		e.mapfloor = ""
 	end
-	-- how the level is seen off its paths (mapview): "planta", a building
+	-- how the level is seen off its paths (mapview): "storey", a building
 	-- by storeys, from above, cut at the top of the player's storey; or as
 	-- the chase camera sees it. Kept by level, as the floors
 	view_by_map = view_by_map or {}
@@ -42,7 +42,7 @@ local function onpath()
 		view_by_map[e.r_mapname()] = view
 		e.mapview = ""
 	end
-	if view_by_map[e.r_mapname()] == "planta" then
+	if view_by_map[e.r_mapname()] == "storey" then
 		e.camstorey = tonumber(e.getalias("mapstorey")) or 44
 		e.freecampitch = -60
 		e.freecamdist = 190
@@ -68,8 +68,8 @@ local function onpath()
 	if hour then
 		daynight_lights(1, 160, 0xFFDCAA, 18.5, 6.5)
 		daynight_lights(2, 64, 0xFFC882, 18.5, 6.5)
-		daynight_glow("ventana_luz", 1.6, 1.15, 0.6, 18.5, 6.5)
-		daynight_glow("lampara", 1.5, 1.5, 1.4, 18.5, 6.5)
+		daynight_glow("lit_window", 1.6, 1.15, 0.6, 18.5, 6.5)
+		daynight_glow("lamp", 1.5, 1.5, 1.4, 18.5, 6.5)
 		-- the window and lamp models of tools/tiled_side.py, lit at night
 		for model in string.gmatch((e.getalias("mapglows") or "") .. " " .. (e.getalias("mapwindows") or ""), "%S+") do
 			daynight_modelglow(model, 450, 18.5, 6.5)
@@ -80,7 +80,7 @@ local function onpath()
 		if not doors_arrived then daynight_set(hour) end
 	end
 	doors_arrived = false
-	-- the doors to other levels (tools/tiled_side.py: puerta): mapdoors is
+	-- the doors to other levels (tools/tiled_side.py: door): mapdoors is
 	-- "x1 y1 x2 y2 map dest; ..." for each, where the player is against it.
 	-- Kept by level, and the alias emptied, as aliases outlive the level and
 	-- another may have none

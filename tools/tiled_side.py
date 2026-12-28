@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """A level seen from the side, drawn in Tiled, made into a map for the
 platformer: a path from west to east, drawn as the player sees it, left to
-right and bottom to top, in tiles of the named materials (materiales.tsx).
+right and bottom to top, in tiles of the named materials (materials.tsx).
 
     python3 tools/tiled_side.py LEVEL.tmx [ROOT] [mapname] [--watch]
 
@@ -10,86 +10,83 @@ writes, under ROOT (the repository, or your home folder for the engine):
   games/platformer/maps/<mapname>-art.cfg      its materials and its path
 
 and adds the map to games/platformer.cfg if it isn't there; mapname is the
-map's nombre, or the file's name. In the game: /map <mapname>, and F8 loads
+map's name, or the file's name. In the game: /map <mapname>, and F8 loads
 it again. With --watch, it makes the level again whenever it is saved.
 
-Depth is in the layers, from the back to the front (names in Spanish or
-English):
+Depth is in the layers, from the back to the front:
 
-  fondo (back)       behind the path: walls, façades, the rock of a cave
-  atras (behind)     the back half of the path
-  centro (middle)    the whole path, from the back wall to a little in front:
-                     the ground, floors, platforms
-  delante (ahead)    the front half of the path
-  frente (front)     in front of the path: columns, the front wall of a
-                     house; when the player is indoors (under a roof) the
-                     view is cut open in front of the path, and it goes
+  back      behind the path: walls, façades, the rock of a cave
+  behind    the back half of the path
+  middle    the whole path, from the back wall to a little in front: the
+            ground, floors, platforms
+  ahead     the front half of the path
+  front     in front of the path: columns, the front wall of a house; when
+            the player is indoors (under a roof) the view is cut open in
+            front of the path, and it goes
 
-Two layers more, not of depth: especial, with the tiles of especiales.tsx
+Two layers more, not of depth: special, with the tiles of specials.tsx
 (water, lava, glass, what kills, invisible walls, kinds by name, in each
-tile's cell), and suelo, with those of suelos.tsx: floors that behave (ice,
-mud, quicksand, sticky, bouncing, embers: config/suelos.cfg), painted on
-the ground they are, as one stands on it.
+tile's cell), and surface, with those of surfaces.tsx: floors that behave
+(ice, mud, quicksand, sticky, bouncy, embers: config/surfaces.cfg),
+painted on the ground they are, as one stands on it.
 
-Where nothing is under a column's ground, the ground (centro's tiles up from
+Where nothing is under a column's ground, the ground (middle's tiles up from
 the bottom row) goes on towards the camera and behind, so that it isn't a
 thin shelf. A tile is of the material of its property material, with the
-one of arriba (on top) on its top face, if it has one.
+one of top on its top face, if it has one.
 
-  map properties  celda (cell): units of the game a tile is, 16; ancho
-                  (width): how far the player can move across the path, 64;
-                  hora (hour): the hour the level starts at, for day and
-                  night (lamps and lit windows, see tools/README.md); nombre
-                  (name); relleno (fill): the material under everything, roca
-  objetos         points by their class: inicio (start), moneda (coin), luz
-  (objects)       (light: radio, color, grupo); and for all of them,
-                  profundidad (depth): atras, centro (by default), delante,
-                  fondo, frente, or a number from -1 (back) to 1 (front).
-                  ventana (window), a point: a window's model (modelo:
-                  ventana, ventana_arco, ventana_postigos, or any model;
-                  escala) on the face of the wall at its profundidad (fondo),
-                  its middle at the point, with a small light (luz, true)
-                  lit at night, as its glass glows (tools/make_models.py).
-                  Rectangles: arco (arch: of material, piedra, grosor
-                  (thickness) 8, with an opening of a round top, at
-                  profundidad fondo; at centro, a gate across the path to
-                  walk through, twice grosor thick, in the middle of the
-                  rectangle and as high as it), viga
-                  (beam: across, from behind the back wall to the front, of
-                  material, madera_vieja), columna (column: of material,
-                  piedra, with a base and a capital, at profundidad frente).
-                  Lamps, points: antorcha (a torch on the wall: a flame and
-                  a light that flickers, lit always), farol (a lantern on the
-                  wall), farola (a street lamp on the ground under the
-                  point, at profundidad atras); lanterns light at night, as
-                  windows. With escala, radio and color.
-                  puerta (door), a point on the ground at the door: to the
-                  level destino (its name, or its .tmx); against it at the
-                  back of the path (profundidad fondo, or frente for the
-                  front), the player goes through to the door there of the
-                  same name: nombre, by default both levels' names, so that
-                  two doors that lead to each other find each other. ancho,
-                  how wide it is, 32.
-                  plaza (square), a point on the path: a square there, as
-                  wide as radio (the path's ancho by default), the camera
-                  in it level, from the side, as on the streets (vista
-                  lateral), or up, looking down on it (alta), from which
-                  other streets leave, in the same map: atras, the .tmx of
-                  the one behind (away from the camera), delante, the one in
-                  front. Each is a side level as this one, built turned a
-                  quarter round, its start at the square, its front (where
-                  its camera is) to its left as it goes; leave its first
+  map properties  cell: units of the game a tile is, 16; width: how far the
+                  player can move across the path, 64; hour: the hour the
+                  level starts at, for day and night (lamps and lit
+                  windows, see tools/README.md); name; fill: the material
+                  under everything, rock
+  objects         points by their class: start, coin, light (radius,
+                  colour, group); and for all of them, depth: behind,
+                  middle (by default), ahead, back, front, or a number from
+                  -1 (back) to 1 (front).
+                  window, a point: a window's model (model: window,
+                  window_arch, window_shutters, or any model; scale) on the
+                  face of the wall at its depth (back), its middle at the
+                  point, with a small light (light, true) lit at night, as
+                  its glass glows (tools/make_models.py).
+                  Rectangles: arch (of material, stone, thickness 8, with
+                  an opening of a round top, at depth back; at middle, a
+                  gate across the path to walk through, twice thickness
+                  thick, in the middle of the rectangle and as high as it),
+                  beam (across, from behind the back wall to the front, of
+                  material, old_wood), column (of material, stone, with a
+                  base and a capital, at depth front).
+                  Lamps, points: torch (a torch on the wall: a flame and a
+                  light that flickers, lit always), lantern (a lantern on
+                  the wall), streetlamp (a street lamp on the ground under
+                  the point, at depth behind); lanterns light at night, as
+                  windows. With scale, radius and colour.
+                  door, a point on the ground at the door: to the level
+                  destination (its name, or its .tmx); against it at the
+                  back of the path (depth back, or front for the front),
+                  the player goes through to the door there of the same
+                  name: name, by default both levels' names, so that two
+                  doors that lead to each other find each other. width, how
+                  wide it is, 32.
+                  square, a point on the path: a square there, as wide as
+                  radius (the path's width by default), the camera in it
+                  level, from the side, as on the streets (view side), or
+                  up, looking down on it (high), from which other streets
+                  leave, in the same map: behind, the .tmx of the one
+                  behind (away from the camera), ahead, the one in front.
+                  Each is a side level as this one, built turned a quarter
+                  round, its start at the square, its front (where its
+                  camera is) to its left as it goes; leave its first
                   columns and the square's free of walls. The levels are
                   joined as squares and paths (mapgraph), and the view is
                   cut always above the ground, as the streets stand between
                   the camera and each other
-                  edificio (building), a point: a building of
-                  tools/tiled_building.py, plano (plan) its .tmx, built
-                  behind the path, its door puerta (which of its doors to
-                  the outside on floor 0; 0, the one nearest the middle of
-                  its bottom edge) on the back of the path at the point;
-                  up into the door the player walks in it freely, by
-                  storeys, and out of it, back on the path
+                  building, a point: a building of tools/tiled_building.py,
+                  plan its .tmx, built behind the path, its door door
+                  (which of its doors to the outside on floor 0; 0, the one
+                  nearest the middle of its bottom edge) on the back of the
+                  path at the point; up into the door the player walks in
+                  it freely, by storeys, and out of it, back on the path
 """
 
 import math
@@ -103,30 +100,17 @@ import harmosmap as lm
 import materials
 import tiled
 import tiled_world as tw
-from tiled_world import Problem, es, prop
+from tiled_world import Problem, norm, prop
 
 BASE = 64           # the bottom row stands on this (a level in a world map: its own, ctx["base"])
 MARGIN = 32         # world before the first column
-SYNONYMS = {"view": "vista", "high": "alta", "side": "lateral", "back": "fondo", "behind": "atras", "middle": "centro", "ahead": "delante", "front": "frente",
-            "cell": "celda", "hour": "hora", "fill": "relleno", "depth": "profundidad", "light": "luz",
-            "radius": "radio", "colour": "color", "group": "grupo", "top": "arriba", "window": "ventana",
-            "arch": "arco", "beam": "viga", "column": "columna", "model": "modelo", "scale": "escala",
-            "thickness": "grosor", "lit": "luz", "torch": "antorcha", "lantern": "farol",
-            "streetlamp": "farola", "door": "puerta", "destination": "destino", "name": "nombre",
-            "width": "ancho", "particles": "particulas", "kind": "tipo", "height": "altura", "rays": "rayos",
-            "fog": "niebla", "density": "densidad", "tall": "alto"}
 WINDOW_YAW = 0      # the window models face north (+y) as they are
-LAYERS = ("centro", "atras", "delante", "fondo", "frente")
+LAYERS = ("middle", "behind", "ahead", "back", "front")
 
 
-def sp(word):
-    w = es(word)
-    return SYNONYMS.get(w, w)
-
-
-def sprop(props, name, default=None):
+def nprop(props, name, default=None):
     for k, v in props.items():
-        if sp(k) == name:
+        if norm(k) == name:
             return v
     return default
 
@@ -154,14 +138,14 @@ def particle_colour(c):
 
 
 def low_fog(props, base):
-    """The fog on the ground of the map's properties niebla (how thick, 1:
-    100 units of it let a third of the light through), niebla_altura (how
-    high it rises, thinning out, 24) and niebla_color; base, the ground's
+    """The fog on the ground of the map's properties fog (how thick, 1:
+    100 units of it let a third of the light through), fog_height (how
+    high it rises, thinning out, 24) and fog_colour; base, the ground's
     height. None if there is none."""
-    d = sprop(props, "niebla")
+    d = nprop(props, "fog")
     if d in (None, "", 0, "0"):
         return None
-    return (float(d), float(base), float(sprop(props, "niebla_altura") or 24), particle_colour(sprop(props, "niebla_color")))
+    return (float(d), float(base), float(nprop(props, "fog_height") or 24), particle_colour(nprop(props, "fog_colour")))
 
 
 def door_tag(key):
@@ -232,21 +216,21 @@ class Level:
         self.path = path
         self.src = src = tiled.load(path)
         props = src.properties
-        self.name = sprop(props, "nombre") or os.path.splitext(os.path.basename(path))[0]
-        self.cell = int(sprop(props, "celda", 16))
-        self.width = int(sprop(props, "ancho", 64))
-        self.hour = sprop(props, "hora")
+        self.name = nprop(props, "name") or os.path.splitext(os.path.basename(path))[0]
+        self.cell = int(nprop(props, "cell", 16))
+        self.width = int(nprop(props, "width", 64))
+        self.hour = nprop(props, "hour")
         if self.cell % 8 or self.cell < 8:
-            raise Problem("%s: celda is a multiple of 8 (16, 32 ...)" % path)
+            raise Problem("%s: cell is a multiple of 8 (16, 32 ...)" % path)
         if self.width % 16 or self.width < 16:
-            raise Problem("%s: ancho is a multiple of 16" % path)
+            raise Problem("%s: width is a multiple of 16" % path)
         if src.tilewidth != src.tileheight:
             raise Problem("%s: the tiles must be square" % path)
         self.unit = self.cell / float(src.tilewidth)
         self.length = MARGIN * 2 + src.width * self.cell
         # its squares, and the levels that leave them: [x, radius, cut,
-        # {"atras": Level, "delante": Level}]
-        self.plazas = []
+        # {"behind": Level, "ahead": Level}]
+        self.squares = []
         # its buildings, behind the path, walked into through their doors:
         # [x, Building, which door]
         self.buildings = []
@@ -255,40 +239,40 @@ class Level:
             if not isinstance(l, tiled.ObjectLayer):
                 continue
             for o in l.objects:
-                if sp(o.kind or o.name) == "edificio":
+                if norm(o.kind or o.name) == "building":
                     import tiled_building
-                    f = str(sprop(o.properties, "plano", "") or "")
+                    f = str(nprop(o.properties, "plan", "") or "")
                     if not f:
-                        raise Problem("%s: edificio %d needs its plano: the building's .tmx" % (path, o.id))
+                        raise Problem("%s: building %d needs its plan: the building's .tmx" % (path, o.id))
                     if not f.endswith(".tmx"):
                         f += ".tmx"
                     b = tiled_building.Building(os.path.join(here, f))
-                    which = int(sprop(o.properties, "puerta", 0) or 0)
+                    which = int(nprop(o.properties, "door", 0) or 0)
                     if which >= len(b.outer_doors()):
-                        raise Problem("%s: edificio %d: %s has %d doors to the outside on floor 0 (puerta tiles in its "
+                        raise Problem("%s: building %d: %s has %d doors to the outside on floor 0 (door tiles in its "
                                       "outer wall), not a door %d" % (path, o.id, f, len(b.outer_doors()), which))
                     self.buildings.append([MARGIN + o.points()[0][0] * self.unit, b, which])
                     continue
-                if sp(o.kind or o.name) != "plaza":
+                if norm(o.kind or o.name) != "square":
                     continue
                 px = MARGIN + o.points()[0][0] * self.unit
                 px = int(round(px / 8.0)) * 8
                 exits = {}
-                for side in ("atras", "delante"):
-                    f = sprop(o.properties, side)
+                for side in ("behind", "ahead"):
+                    f = nprop(o.properties, side)
                     if f:
                         f = str(f)
                         if not f.endswith(".tmx"):
                             f += ".tmx"
                         exits[side] = Level(os.path.join(here, f))
-                radius = int(sprop(o.properties, "radio", 0) or 0) or self.width
+                radius = int(nprop(o.properties, "radius", 0) or 0) or self.width
                 # the camera in it: level, from the side, as on the streets
-                # (lateral), or up, looking down on it (alta)
-                view = sp(str(sprop(o.properties, "vista", "lateral") or "lateral"))
-                if view not in ("lateral", "alta"):
-                    raise Problem("%s: plaza %d: vista is lateral or alta" % (path, o.id))
-                self.plazas.append([px, radius, str(sprop(o.properties, "corte", "") or ""), exits, view == "lateral"])
-        self.plazas.sort(key=lambda p: p[0])
+                # (lateral), or up, looking down on it (high)
+                view = norm(str(nprop(o.properties, "view", "side") or "side"))
+                if view not in ("side", "high"):
+                    raise Problem("%s: square %d: view is side or high" % (path, o.id))
+                self.squares.append([px, radius, str(nprop(o.properties, "cut", "") or ""), exits, view == "side"])
+        self.squares.sort(key=lambda p: p[0])
 
     def depth(self):
         """How far its buildings go back from the back of its path, at most."""
@@ -302,7 +286,7 @@ class Level:
     def reach(self):
         """How far its branches go from its path, at most."""
         far = 0
-        for px, radius, cut, exits, level in self.plazas:
+        for px, radius, cut, exits, level in self.squares:
             for b in exits.values():
                 far = max(far, radius + b.length + b.reach())
         return far
@@ -327,14 +311,14 @@ def build_level(lv, ctx, frame, Y):
     material = ctx["material"]
     BACK, FRONT = Y - width // 2, Y + width // 2
     bands = {                       # each layer, from y to y
-        "fondo": (BACK - 48, BACK - 8),
-        "atras": (BACK, Y),
+        "back": (BACK - 48, BACK - 8),
+        "behind": (BACK, Y),
         # to just short of where the view is cut indoors (8 in front of the
         # path): floors, platforms and beams aren't cut open, which would
         # show them hollow, with what is behind them through them
-        "centro": (BACK - 8, FRONT + 4),
-        "delante": (Y, FRONT),
-        "frente": (FRONT + 16, FRONT + 32),
+        "middle": (BACK - 8, FRONT + 4),
+        "ahead": (Y, FRONT),
+        "front": (FRONT + 16, FRONT + 32),
     }
     near, far = BACK - 8 - EXT_BACK, FRONT + 4 + EXT_FRONT
 
@@ -342,11 +326,11 @@ def build_level(lv, ctx, frame, Y):
         """The slots of a tile: (sides, top), or None for none."""
         if tile is None:
             return None
-        mt = sprop(tile.properties, "material") or tile.kind
+        mt = nprop(tile.properties, "material") or tile.kind
         if not mt:
             raise Problem("%s: a tile with no material" % where)
         sides = material(mt, where)
-        top = sprop(tile.properties, "arriba")
+        top = nprop(tile.properties, "top")
         return (sides, material(top, where)) if top else (sides, sides)
 
     def zof(row):
@@ -358,37 +342,37 @@ def build_level(lv, ctx, frame, Y):
     layers = {}
     for l in src.layers:
         if isinstance(l, tiled.TileLayer):
-            k = sp(l.name)
-            if k in ("especial", "suelo"):
+            k = norm(l.name)
+            if k in ("special", "surface"):
                 layers[k] = l
                 continue
             if k not in LAYERS:
                 out("aviso: %s: a tile layer '%s' is none of %s, and left out" % (lv.name, l.name, ", ".join(LAYERS)))
                 continue
             layers[k] = l
-    if "centro" not in layers:
-        raise Problem("%s: no tile layer 'centro', with the ground and what the player stands on" % lv.path)
+    if "middle" not in layers:
+        raise Problem("%s: no tile layer 'middle', with the ground and what the player stands on" % lv.path)
 
     # the ground goes on in front and behind, as high as each column's
-    # ground: the tiles of centro up from the bottom row
-    centro = layers["centro"]
+    # ground: the tiles of middle up from the bottom row
+    middle = layers["middle"]
     for i in range(W):
         top, j = None, H - 1
-        while j >= 0 and centro.tile(i, j) is not None:
+        while j >= 0 and middle.tile(i, j) is not None:
             top, j = j, j - 1
         if top is None:
             continue
-        t = tex(centro.tile(i, top), "centro (%d, %d)" % (i, top))
+        t = tex(middle.tile(i, top), "middle (%d, %d)" % (i, top))
         z1 = zof(top) + cell
-        m.fill((xof(i), bands["centro"][1], BASE), (xof(i) + cell, far, z1), tex=t)
+        m.fill((xof(i), bands["middle"][1], BASE), (xof(i) + cell, far, z1), tex=t)
         m.fill((xof(i), near, BASE), (xof(i) + cell, BACK - 8, z1), tex=t)
     # and before the first column and after the last, as they
     for i, x0, x1 in ((0, 0, MARGIN), (W - 1, xof(W), xof(W) + MARGIN)):
         j = H - 1
-        while j >= 0 and centro.tile(i, j) is not None:
+        while j >= 0 and middle.tile(i, j) is not None:
             j -= 1
         if j < H - 1:
-            m.fill((x0, near, BASE), (x1, far, zof(j + 1) + cell), tex=tex(centro.tile(i, j + 1), "centro"))
+            m.fill((x0, near, BASE), (x1, far, zof(j + 1) + cell), tex=tex(middle.tile(i, j + 1), "middle"))
 
     # the layers, each row in runs of the same tile
     count = 0
@@ -413,9 +397,9 @@ def build_level(lv, ctx, frame, Y):
     ctx["count"] += count
     # the objects: where in the world a point of Tiled is
     def depth(o, default):
-        d = sp(sprop(o.properties, "profundidad", default) or default)
+        d = norm(nprop(o.properties, "depth", default) or default)
         if d not in bands:
-            raise Problem("object %d: profundidad is atras, centro, delante, fondo or frente here" % o.id)
+            raise Problem("object %d: depth is behind, middle, ahead, back or front here" % o.id)
         return d
 
     def box(o):
@@ -430,45 +414,45 @@ def build_level(lv, ctx, frame, Y):
         return x0, z0, x1, z1
 
     def stuff(o, default, where):
-        return material(sprop(o.properties, "material", default), "object %d %s" % (o.id, where))
+        return material(nprop(o.properties, "material", default), "object %d %s" % (o.id, where))
 
     def where(o):
         px, py = o.points()[0]
         x = MARGIN + px * unit
         z = BASE + (H * src.tileheight - py) * unit
-        d = sp(sprop(o.properties, "profundidad", "centro") or "centro")
+        d = norm(nprop(o.properties, "depth", "middle") or "middle")
         if d in bands:
             y = (bands[d][0] + bands[d][1]) / 2.0
         else:
             try:
                 y = Y + max(-1.0, min(1.0, float(d))) * width / 2.0
             except ValueError:
-                raise Problem("object %d: profundidad is atras, centro, delante, fondo, frente or a number" % o.id)
+                raise Problem("object %d: depth is behind, middle, ahead, back, front or a number" % o.id)
         return x, y, z
 
     start, coins, lights, built = None, 0, 0, 0
-    # special materials (the layer especial, tiles of especiales.tsx): water,
+    # special materials (the layer special, tiles of specials.tsx): water,
     # lava, glass, what kills, invisible walls, kinds by name, in each tile's
     # cell, across the whole depth of the path
-    if "especial" in layers:
-        esp = layers["especial"]
+    if "special" in layers:
+        esp = layers["special"]
         for j in range(H):
             for i in range(W):
                 t = esp.tile(i, j)
                 if t is None:
                     continue
-                name = sprop(t.properties, "especial") or t.kind
+                name = nprop(t.properties, "special") or t.kind
                 try:
-                    mat = lm.special_material(es(str(name or "")))
+                    mat = lm.special_material(norm(str(name or "")))
                 except lm.MapError as e:
-                    raise Problem("%s: especial (%d, %d): %s" % (lv.name, i, j, e))
+                    raise Problem("%s: special (%d, %d): %s" % (lv.name, i, j, e))
                 m.set_material((xof(i), near, zof(j)), (xof(i) + cell, far, zof(j) + cell), mat)
 
-    # floors that behave (the layer suelo, tiles of suelos.tsx): ice, mud,
+    # floors that behave (the layer surface, tiles of surfaces.tsx): ice, mud,
     # quicksand... painted on the ground they are, in runs along each row,
     # across the whole depth of the path; one is on them standing on top
-    if "suelo" in layers:
-        sl = layers["suelo"]
+    if "surface" in layers:
+        sl = layers["surface"]
         for j in range(H):
             i = 0
             while i < W:
@@ -476,34 +460,34 @@ def build_level(lv, ctx, frame, Y):
                 if t is None:
                     i += 1
                     continue
-                name = es(str(sprop(t.properties, "suelo") or t.kind or ""))
+                name = norm(str(nprop(t.properties, "surface") or t.kind or ""))
                 n = i + 1
                 while n < W and sl.tile(n, j) is not None and \
-                        es(str(sprop(sl.tile(n, j).properties, "suelo") or sl.tile(n, j).kind or "")) == name:
+                        norm(str(nprop(sl.tile(n, j).properties, "surface") or sl.tile(n, j).kind or "")) == name:
                     n += 1
                 try:
-                    ctx["suelos"].append(lm.suelo_zone(name, (xof(i), near, zof(j)), (xof(n), far, zof(j) + cell)))
+                    ctx["surfaces"].append(lm.surface_zone(name, (xof(i), near, zof(j)), (xof(n), far, zof(j) + cell)))
                 except lm.MapError as e:
-                    raise Problem("%s: suelo (%d, %d): %s" % (lv.name, i, j, e))
+                    raise Problem("%s: surface (%d, %d): %s" % (lv.name, i, j, e))
                 i = n
 
     glows, doors = ctx["glows"], ctx["doors"]
 
     def column_ground(x):
-        """The ground at x: the top of centro's tiles up from the bottom row."""
+        """The ground at x: the top of middle's tiles up from the bottom row."""
         col = min(max(int((x - MARGIN) // cell), 0), W - 1)
         j = H - 1
-        while j >= 0 and centro.tile(col, j) is not None:
+        while j >= 0 and middle.tile(col, j) is not None:
             j -= 1
         return zof(j + 1) + cell if j < H - 1 else BASE
 
     def ground_under(x, z):
-        """The top of the ground (centro's tiles) under (x, z), or BASE."""
+        """The top of the ground (middle's tiles) under (x, z), or BASE."""
         col = int((x - MARGIN) // cell)
         row = H - 1 - int((z - BASE) // cell)
         if 0 <= col < W:
             for j in range(max(row, 0), H):
-                if centro.tile(col, j) is not None:
+                if middle.tile(col, j) is not None:
                     return zof(j) + cell
         return BASE
 
@@ -511,24 +495,24 @@ def build_level(lv, ctx, frame, Y):
         if not isinstance(l, tiled.ObjectLayer):
             continue
         for o in l.objects:
-            kind = sp(o.kind or o.name)
-            if kind in ("plaza", "edificio"):
+            kind = norm(o.kind or o.name)
+            if kind in ("square", "building"):
                 continue                           # read with the level (Level)
-            if kind == "arco":
+            if kind == "arch":
                 # the rectangle of stone, with an opening of a round top
                 x0, z0, x1, z1 = box(o)
-                d = depth(o, "fondo")
+                d = depth(o, "back")
                 y0, y1 = bands[d]
-                t = int(sprop(o.properties, "grosor", 8))
-                if d == "centro":
+                t = int(nprop(o.properties, "thickness", 8))
+                if d == "middle":
                     # a gate across the path, walked through along it, seen
-                    # from the side: as thick as grosor, twice, in the
+                    # from the side: as thick as thickness, twice, in the
                     # middle of the rectangle, as high as it; its opening
                     # goes through it along the path, between pillars at the
                     # back and the front of the path, under a round vault
                     mid = (x0 + x1) // 2
                     x0, x1 = mid - t, mid + t
-                    m.fill((x0, y0, z0), (x1, y1, z1), tex=stuff(o, "piedra", "arco"))
+                    m.fill((x0, y0, z0), (x1, y1, z1), tex=stuff(o, "stone", "arch"))
                     oy0, oy1, top = y0 + t, y1 - t, z1 - t
                     r = (oy1 - oy0) / 2.0
                     cy, spring = (oy0 + oy1) / 2.0, top - r
@@ -540,7 +524,7 @@ def build_level(lv, ctx, frame, Y):
                                     m.carve((x0, y, z), (x1, y + 4, z + 4))
                     built += 1
                     continue
-                m.fill((x0, y0, z0), (x1, y1, z1), tex=stuff(o, "piedra", "arco"))
+                m.fill((x0, y0, z0), (x1, y1, z1), tex=stuff(o, "stone", "arch"))
                 ox0, ox1, top = x0 + t, x1 - t, z1 - t
                 r = (ox1 - ox0) / 2.0
                 cx, spring = (ox0 + ox1) / 2.0, top - r
@@ -552,27 +536,27 @@ def build_level(lv, ctx, frame, Y):
                                 m.carve((x, y0, z), (x + 4, y1, z + 4))
                 built += 1
                 continue
-            if kind == "viga":
+            if kind == "beam":
                 # across, from behind the back wall to in front of the path:
                 # a model, which the view cut indoors leaves whole, rather
                 # than cut open in the middle, as it would cubes
                 x0, z0, x1, z1 = box(o)
                 # (its end a little out of the front wall, not in its face:
                 # seen from afar the two fought, flickering)
-                y0, y1 = bands["fondo"][0], bands["frente"][1] + 3
-                mat = es(sprop(o.properties, "material", "madera_vieja") or "madera_vieja")
-                stuff(o, mat, "viga")                    # a known material
+                y0, y1 = bands["back"][0], bands["front"][1] + 3
+                mat = norm(nprop(o.properties, "material", "old_wood") or "old_wood")
+                stuff(o, mat, "beam")                    # a known material
                 diffuse, normal = materials.textures(mat)
-                beam = lm.box_model(root, "generated/vigas/%s_%dx%dx%d" % (mat, x1 - x0, y1 - y0, z1 - z0),
+                beam = lm.box_model(root, "generated/beams/%s_%dx%dx%d" % (mat, x1 - x0, y1 - y0, z1 - z0),
                                     (x1 - x0, y1 - y0, z1 - z0), diffuse, normal)
                 props.place(beam, (x0 + x1) / 2.0, (y0 + y1) / 2.0, z0, yaw=0)
                 built += 1
                 continue
-            if kind == "columna":
+            if kind == "column":
                 # a shaft, with a base and a capital a little wider
                 x0, z0, x1, z1 = box(o)
-                y0, y1 = bands[depth(o, "frente")]
-                t = stuff(o, "piedra", "columna")
+                y0, y1 = bands[depth(o, "front")]
+                t = stuff(o, "stone", "column")
                 m.fill((x0, y0, z0), (x1, y1, z1), tex=t)
                 if z1 - z0 >= 24:
                     m.fill((x0 - 4, y0 - 4, z0), (x1 + 4, y1 + 4, z0 + 4), tex=t)
@@ -580,10 +564,10 @@ def build_level(lv, ctx, frame, Y):
                 built += 1
                 continue
             x, y, z = where(o)
-            if kind == "ventana":
+            if kind == "window":
                 # a window's model, on the face of a wall, towards the camera
-                d = depth(o, "fondo")
-                model = sprop(o.properties, "modelo", "ventana") or "ventana"
+                d = depth(o, "back")
+                model = nprop(o.properties, "model", "window") or "window"
                 if "/" not in model:
                     model = "harmos/" + model
                 if not os.path.exists(os.path.join(root, "media", "models", model)) and \
@@ -591,18 +575,18 @@ def build_level(lv, ctx, frame, Y):
                     out("aviso: %s: object %d: no model %s (python3 tools/make_models.py makes the windows)" % (lv.name, o.id, model))
                 face = bands[d][1]
                 # lit at night, or always: indoors (a front wall in front of
-                # it), or as its property encendida says
+                # it), or as its property lit says
                 col, row = int((x - MARGIN) // cell), H - 1 - int((z - BASE) // cell)
-                indoors = "frente" in layers and 0 <= col < W and \
-                    any(layers["frente"].tile(col, j) is not None for j in range(max(row, 0), H))
-                when = sp(str(sprop(o.properties, "encendida", "") or ""))
-                always = when in ("siempre", "always") or (indoors and when not in ("noche", "night"))
-                if always and model.startswith("harmos/ventana"):
-                    model += "_siempre"
-                props.place(model, x, face, z, yaw=WINDOW_YAW, scale=float(sprop(o.properties, "escala", 100)))
+                indoors = "front" in layers and 0 <= col < W and \
+                    any(layers["front"].tile(col, j) is not None for j in range(max(row, 0), H))
+                when = norm(str(nprop(o.properties, "lit", "") or ""))
+                always = when in ("always", "always") or (indoors and when not in ("night", "night"))
+                if always and model.startswith("harmos/window"):
+                    model += "_always"
+                props.place(model, x, face, z, yaw=WINDOW_YAW, scale=float(nprop(o.properties, "scale", 100)))
                 if not always:
                     glows.add(model)
-                lit = sprop(o.properties, "luz", True)
+                lit = nprop(o.properties, "light", True)
                 if lit not in (False, "false", "0", 0, "no"):
                     # no shadows: the frame's would shimmer; group 2, lit at night
                     m.add_entity("light", (x, face + 4, z), [96, 255, 190, 110, 1, 0 if always else 2])
@@ -618,29 +602,29 @@ def build_level(lv, ctx, frame, Y):
                 else:
                     at = y
                     z = ground_under(x, z)    # standing on the ground under the point
-                c = sprop(o.properties, "color")
-                lm.place_lamp(m, props, kind, x, at, z, float(sprop(o.properties, "escala", 100)) / 100.0,
-                              colour(c) if c else None, sprop(o.properties, "radio"), sprop(o.properties, "rayos"))
+                c = nprop(o.properties, "colour")
+                lm.place_lamp(m, props, kind, x, at, z, float(nprop(o.properties, "scale", 100)) / 100.0,
+                              colour(c) if c else None, nprop(o.properties, "radius"), nprop(o.properties, "rays"))
                 lights += 1
                 if L["night"]:
                     glows.update(lm.lamp_models(kind))
                 built += 1
                 continue
-            if kind == "puerta":
+            if kind == "door":
                 # a door to another level: against it at the edge of the
                 # path, the player goes through, to the door there that
                 # has the same name (by default, the two levels' names)
-                dest = str(sprop(o.properties, "destino", "") or "")
+                dest = str(nprop(o.properties, "destination", "") or "")
                 if not dest:
-                    raise Problem("object %d: a puerta needs its destino: the level it leads to" % o.id)
+                    raise Problem("object %d: a door needs its destination: the level it leads to" % o.id)
                 dest = os.path.splitext(os.path.basename(dest))[0]
-                key = str(sprop(o.properties, "nombre", "") or "") or "|".join(sorted([name, dest]))
+                key = str(nprop(o.properties, "name", "") or "") or "|".join(sorted([name, dest]))
                 tag = door_tag(key)
-                d = depth(o, "fondo")
-                half = float(sprop(o.properties, "ancho", 32)) / 2.0
+                d = depth(o, "back")
+                half = float(nprop(o.properties, "width", 32)) / 2.0
                 ground = ground_under(x, z)
                 # where the player is, against it: at the edge of the path
-                if d in ("fondo", "atras"):
+                if d in ("back", "behind"):
                     y0, y1 = BACK - 32, BACK + 6
                 else:
                     y0, y1 = FRONT - 6, FRONT + 32
@@ -651,39 +635,39 @@ def build_level(lv, ctx, frame, Y):
                 m.add_entity("teledest", (x, Y, ground + 4), [270, tag])
                 built += 1
                 continue
-            if kind == "inicio":
+            if kind == "start":
                 start = (x, y, z)
-            elif kind == "moneda":
+            elif kind == "coin":
                 m.add_entity("item", (x, y, z), [0, 1], name="coin")
                 coins += 1
-            elif kind == "luz":
-                r, g, b = colour(sprop(o.properties, "color"))
-                m.add_entity("light", (x, y, z), [int(sprop(o.properties, "radio", 96)), r, g, b,
-                                                    lm.L_VOLUMETRIC if lm.rays_wanted(sprop(o.properties, "rayos"), False) else 0,
-                                                    int(sprop(o.properties, "grupo", 0))])
+            elif kind == "light":
+                r, g, b = colour(nprop(o.properties, "colour"))
+                m.add_entity("light", (x, y, z), [int(nprop(o.properties, "radius", 96)), r, g, b,
+                                                    lm.L_VOLUMETRIC if lm.rays_wanted(nprop(o.properties, "rays"), False) else 0,
+                                                    int(nprop(o.properties, "group", 0))])
                 lights += 1
-            elif kind == "particulas":
+            elif kind == "particles":
                 # fire, smoke, steam, a fountain on the ground under the
                 # point; snow or leaves falling round it
-                tipo = es(str(sprop(o.properties, "tipo", "humo") or "humo"))
-                c = sprop(o.properties, "color")
-                lm.add_particles(m, tipo, x, y, ground_under(x, z) if tipo != "humo" else z,
-                                 float(sprop(o.properties, "escala", 100)) / 100.0, sprop(o.properties, "radio"),
-                                 particle_colour(c), sprop(o.properties, "altura"))
-            elif kind == "niebla":
+                pkind = norm(str(nprop(o.properties, "kind", "smoke") or "smoke"))
+                c = nprop(o.properties, "colour")
+                lm.add_particles(m, pkind, x, y, ground_under(x, z) if pkind != "smoke" else z,
+                                 float(nprop(o.properties, "scale", 100)) / 100.0, nprop(o.properties, "radius"),
+                                 particle_colour(c), nprop(o.properties, "height"))
+            elif kind == "fog":
                 # a bank of fog over the ground under the point
-                h = float(sprop(o.properties, "alto", 32))
-                ctx["fog"].append(lm.fog_volume(x, y, ground_under(x, z) + h * 0.3, sprop(o.properties, "radio", 96), h,
-                                                float(sprop(o.properties, "densidad", 2)),
-                                                particle_colour(sprop(o.properties, "color"))))
+                h = float(nprop(o.properties, "tall", 32))
+                ctx["fog"].append(lm.fog_volume(x, y, ground_under(x, z) + h * 0.3, nprop(o.properties, "radius", 96), h,
+                                                float(nprop(o.properties, "density", 2)),
+                                                particle_colour(nprop(o.properties, "colour"))))
             elif kind:
-                out("aviso: %s: object %d: no class '%s' (inicio, moneda, luz, ventana, arco, viga, columna, "
-                    "antorcha, farol, farola, puerta, plaza, particulas, niebla)" % (lv.name, o.id, o.kind or o.name))
+                out("aviso: %s: object %d: no class '%s' (start, coin, light, window, arch, beam, column, "
+                    "torch, lantern, streetlamp, door, square, particles, fog)" % (lv.name, o.id, o.kind or o.name))
     if start is None:
         # on the ground of the first column that has some
         for i in range(W):
             for j in range(H - 1, -1, -1):
-                if centro.tile(i, j) is not None and (j == 0 or centro.tile(i, j - 1) is None):
+                if middle.tile(i, j) is not None and (j == 0 or middle.tile(i, j - 1) is None):
                     start = (xof(i) + cell / 2.0, Y, zof(j) + cell)
                     break
             if start:
@@ -696,12 +680,12 @@ def build_level(lv, ctx, frame, Y):
     ctx["coins"] += coins
     ctx["lights"] += lights
     ctx["built"] += built
-    # the floor along the path: each column's ground (centro's tiles up from
+    # the floor along the path: each column's ground (middle's tiles up from
     # the bottom row) without crates and dips (harmosmap.floor_profile)
     heights = []
     for i in range(W):
         j = H - 1
-        while j >= 0 and centro.tile(i, j) is not None:
+        while j >= 0 and middle.tile(i, j) is not None:
             j -= 1
         heights.append(zof(j + 1) + cell if j < H - 1 else None)
     for i, z in enumerate(lm.floor_profile(heights)):
@@ -746,8 +730,8 @@ def build_building(lv, ctx, frame, Y, x, b, which, base):
     x0, x1 = ei0 * cell, ei1 * cell
     y0, y1 = (H - ej1) * cell, (H - ej0) * cell
     material = ctx["material"]
-    fill = material(sprop(b.src.properties, "relleno", "roca") or "roca", "relleno")
-    top = material(sprop(b.src.properties, "terreno", "hierba") or "hierba", "terreno")
+    fill = material(nprop(b.src.properties, "fill", "rock") or "rock", "fill")
+    top = material(nprop(b.src.properties, "terrain", "grass") or "grass", "terrain")
     inner.fill((x0, y0, 0), (x1, y1, base), tex=(fill, top))
     inner.carve((x0, y0, base), (x1, y1, b.tops[-1] + 64))
     got = tiled_building.build_into(b, inner, props, material, 0, 0, name=ctx["name"], world=world, out=ctx["out"])
@@ -789,7 +773,7 @@ def build(path, root, name=None, out=print):
     known = set(materials.names())
 
     def material(n, where):
-        n = es(n)
+        n = norm(n)
         if n not in known:
             raise Problem("%s: no material '%s' (config/materials.cfg has %s)"
                           % (where, n, ", ".join(sorted(known))))
@@ -801,7 +785,7 @@ def build(path, root, name=None, out=print):
     low = BASE
     ground = []
     for l in main.src.layers:
-        if isinstance(l, tiled.TileLayer) and sp(l.name) == "centro":
+        if isinstance(l, tiled.TileLayer) and norm(l.name) == "middle":
             Hm = main.src.height
             for i in range(main.src.width):
                 j = Hm - 1
@@ -810,9 +794,9 @@ def build(path, root, name=None, out=print):
                 ground.append(Hm - 1 - j)
     if ground and min(ground) > 0:
         low = BASE + min(ground) * cell
-    m.fill((0, 0, 0), (size, size, low), tex=material(sprop(main.src.properties, "relleno", "roca"), "relleno"))
+    m.fill((0, 0, 0), (size, size, low), tex=material(nprop(main.src.properties, "fill", "rock"), "fill"))
     ctx = {"out": out, "root": root, "name": name, "map": m, "props": lm.Props(), "material": material,
-           "glows": set(), "doors": [], "floors": [], "fog": [], "suelos": [], "count": 0, "coins": 0, "lights": 0, "built": 0}
+           "glows": set(), "doors": [], "floors": [], "fog": [], "surfaces": [], "count": 0, "coins": 0, "lights": 0, "built": 0}
 
     # the levels, and the squares and paths between them
     nodes, edges, zones = [], [], []
@@ -828,16 +812,16 @@ def build(path, root, name=None, out=print):
             zones.append(build_building(lv, ctx, frame, Yl, bx, b, which, base))
         pts = [got["from"]] if start_node < 0 else [nodes[start_node - 1][:2]]
         prev = start_node
-        for px, radius, cut, exits, level in lv.plazas:
+        for px, radius, cut, exits, level in lv.squares:
             cx, cy = frame.pt(px, Yl)
             nodes.append((cx, cy, radius, cut, level))
             nid = len(nodes)
             edges.append((prev, nid, pts + [(cx, cy)], lv.width))
             pts, prev = [(cx, cy)], nid
             for side, branch in exits.items():
-                # across: behind the path (atras), or in front of it
-                # (delante); its own front, where its camera is, to its left
-                bdx, bdy = (frame.dy, -frame.dx) if side == "atras" else (-frame.dy, frame.dx)
+                # across: behind the path (behind), or in front of it
+                # (ahead); its own front, where its camera is, to its left
+                bdx, bdy = (frame.dy, -frame.dx) if side == "behind" else (-frame.dy, frame.dx)
                 ox = cx + bdx * (radius - MARGIN)
                 oy = cy + bdy * (radius - MARGIN)
                 place(branch, Frame(ox, oy, bdx, bdy), 0, nid)
@@ -885,7 +869,7 @@ def build(path, root, name=None, out=print):
     art += "mappathwidth = %d\n" % width
     art += lm.floor_cfg(ctx["floors"])
     art += lm.fog_cfg(ctx["fog"], low_fog(main.src.properties, low))
-    art += lm.suelo_cfg(ctx["suelos"])
+    art += lm.surface_cfg(ctx["surfaces"])
     if main.hour not in (None, ""):
         art += "maphour = %s\n" % float(main.hour)
     art += "// doors to other levels: x1 y1 x2 y2 level arrival (mapscripts/pathlevel.lua)\n"

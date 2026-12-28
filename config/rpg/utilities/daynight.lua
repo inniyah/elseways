@@ -36,7 +36,7 @@ daynight.keys = daynight.keys or {
 -- hour, and nothing (radius 0) by day. Add groups with daynight_lights().
 daynight.lights = daynight.lights or {}
 
--- Materials that glow at night (config/materials.cfg: as ventana_luz, lit
+-- Materials that glow at night (config/materials.cfg: as lit_window, lit
 -- windows): their glow colour, from on until off, fading as the lights do;
 -- nothing by day. The map's art config tells their slot (matslot_<name>).
 daynight.glows = daynight.glows or {}

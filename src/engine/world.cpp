@@ -1612,13 +1612,13 @@ void splitocta(cube *c, int size)
 }
 
 extern void clearfogvolumes();
-extern void clearsuelozonas();
+extern void clearsurfacezones();
 
 void resetmap()
 {
     clearoverrides();
     clearfogvolumes();
-    clearsuelozonas();
+    clearsurfacezones();
     clearmapsounds();
     resetblendmap();
     clearlights();

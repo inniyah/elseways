@@ -7,20 +7,20 @@ and down with daynight_modelglow).
     python3 tools/make_models.py
 
 writes media/models/harmos/<name>/ (tris.obj, obj.cfg) for each model, and
-their textures, media/models/harmos/ventanas_skin.png and _masks.png, made
-from the textures of the named materials (madera_barnizada, piedra,
+their textures, media/models/harmos/windows_skin.png and _masks.png, made
+from the textures of the named materials (varnished_wood, stone,
 metal). A window's middle is the model's origin and its back is on the
 wall: placed on a wall's face, facing out, it stands out of it.
 
-  ventana            a window of four panes, 16 wide, 22 high
-  ventana_arco       the same with a round top
-  ventana_postigos   with open shutters, 32 wide
-  <window>_siempre   the same window under another name, which the day and
-                     night script leaves lit (indoors)
-  farol              a lantern on an iron arm out of the wall
-  farola             a street lamp: an iron post with a lantern on top, 67 high
-  <lamp>_luz         the glass and the floor of a lamp's lantern, in the same
-                     place, which cast no shadows: its light is inside
+  window            a window of four panes, 16 wide, 22 high
+  window_arch       the same with a round top
+  window_shutters   with open shutters, 32 wide
+  <window>_always   the same window under another name, which the day and
+                    night script leaves lit (indoors)
+  lantern           a lantern on an iron arm out of the wall
+  streetlamp        a street lamp: an iron post with a lantern on top, 67 high
+  <lamp>_lit        the glass and the floor of a lamp's lantern, in the same
+                    place, which cast no shadows: its light is inside
 """
 
 import math
@@ -41,7 +41,7 @@ REGIONS = {"wood": (0, 0, 0.5, 0.5), "stone": (0.5, 0, 1, 0.5),
            "glass": (0, 0.5, 0.5, 1), "iron": (0.5, 0.5, 1, 1)}
 # the masks: red is how shiny, green how much it glows, blue reflection
 MASKS = {"wood": (40, 0, 0), "stone": (25, 0, 0), "glass": (200, 255, 0), "iron": (160, 0, 0)}
-SOURCES = {"wood": "madera_barnizada", "stone": "piedra", "iron": "metal"}
+SOURCES = {"wood": "varnished_wood", "stone": "stone", "iron": "metal"}
 GLOW = 450      # percent; the glass is dark by day and glows warm at night
 
 
@@ -196,7 +196,7 @@ def lantern(m, lit, cx, cy, z0, w=7.0, h=9.0):
 
 
 def wall_lantern(m, lit):
-    """farol: a lantern on an iron arm out of the wall; its middle is 12
+    """lantern: a lantern on an iron arm out of the wall; its middle is 12
     out of the wall and the origin, at the wall, is level with it."""
     m.box("iron", -2, 0, -1, 2, 0.75, 7)                      # the plate on the wall
     m.box("iron", -0.6, 0.75, 4.5, 0.6, 12, 5.7)              # the arm
@@ -205,7 +205,7 @@ def wall_lantern(m, lit):
 
 
 def street_lamp(m, lit):
-    """farola: an iron post with a lantern on top; the origin is at its
+    """streetlamp: an iron post with a lantern on top; the origin is at its
     foot. The lantern's middle is 62 up."""
     m.solid("iron", -3, -3, 0, 3, 3, 4)                        # the foot
     m.solid("iron", -2, -2, 4, 2, 2, 7)
@@ -215,15 +215,15 @@ def street_lamp(m, lit):
 
 
 MODELS = {
-    "ventana": lambda m: frame(m, 16, 22),
-    "ventana_arco": lambda m: frame(m, 16, 26, top_round=True),
-    "ventana_postigos": lambda m: (frame(m, 16, 22), shutters(m, 16, 22)),
+    "window": lambda m: frame(m, 16, 22),
+    "window_arch": lambda m: frame(m, 16, 26, top_round=True),
+    "window_shutters": lambda m: (frame(m, 16, 22), shutters(m, 16, 22)),
 }
-# lamps: their light is in them; <name>_luz is the part that would hide it
+# lamps: their light is in them; <name>_lit is the part that would hide it
 # (its glass, its floor), which casts no shadows
 LAMPS = {
-    "farol": wall_lantern,
-    "farola": street_lamp,
+    "lantern": wall_lantern,
+    "streetlamp": street_lamp,
 }
 
 
@@ -249,8 +249,8 @@ def textures():
                     px[x, y] = (int(64 * k), int(48 * k), int(28 * k))
         skin.paste(im, box)
         masks.paste(Image.new("RGB", (half, half), MASKS[mat]), box)
-    skin.save(os.path.join(OUT, "ventanas_skin.png"))
-    masks.save(os.path.join(OUT, "ventanas_masks.png"))
+    skin.save(os.path.join(OUT, "windows_skin.png"))
+    masks.save(os.path.join(OUT, "windows_masks.png"))
 
 
 def write(name, m, shadow=True):
@@ -260,7 +260,7 @@ def write(name, m, shadow=True):
         f.write(m.obj())
     with open(os.path.join(d, "obj.cfg"), "w") as f:
         f.write("objload tris.obj\n"
-                "objskin * ../ventanas_skin.png ../ventanas_masks.png\n"
+                "objskin * ../windows_skin.png ../windows_masks.png\n"
                 "mdlglow %d 0 0\n"
                 "mdlbrightglow 1\n"
                 "mdlcullface 0\n"
@@ -275,7 +275,7 @@ def main():
         m, lit = Mesh(), Mesh()
         make(m, lit)
         write(name, m)
-        write(name + "_luz", lit, shadow=False)
+        write(name + "_lit", lit, shadow=False)
     for name, make in MODELS.items():
         m = Mesh()
         make(m)
@@ -285,20 +285,20 @@ def main():
             f.write(m.obj())
         with open(os.path.join(d, "obj.cfg"), "w") as f:
             f.write("objload tris.obj\n"
-                    "objskin * ../ventanas_skin.png ../ventanas_masks.png\n"
+                    "objskin * ../windows_skin.png ../windows_masks.png\n"
                     "mdlglow %d 0 0\n"
                     "mdlbrightglow 1\n"
                     "mdlcullface 0\n"
                     "mdlcollide 0\n" % GLOW)
         print("wrote %s: %d triangles" % (d, len(m.tris)))
-        if name.startswith("ventana"):
+        if name.startswith("window"):
             # the same window, under another name: always lit (indoors),
             # as the day and night script lights by model
-            d = os.path.join(OUT, name + "_siempre")
+            d = os.path.join(OUT, name + "_always")
             os.makedirs(d, exist_ok=True)
             with open(os.path.join(d, "obj.cfg"), "w") as f:
                 f.write("objload ../%s/tris.obj\n"
-                        "objskin * ../ventanas_skin.png ../ventanas_masks.png\n"
+                        "objskin * ../windows_skin.png ../windows_masks.png\n"
                         "mdlglow %d 0 0\n"
                         "mdlbrightglow 1\n"
                         "mdlcullface 0\n"

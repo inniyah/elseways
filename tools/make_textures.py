@@ -4,21 +4,22 @@ texture packs don't have: written to media/textures/harmos/.
 
     python3 tools/make_textures.py [ROOT]
 
-  ventana      a window, a wooden frame with four panes: colour (ventana.png),
-               normals (ventana_n.png), and where it glows (ventana_g.png:
-               the panes, lit from inside, brighter in the middle)
-  briznas      blades of grass, for the grass that grows on a material
-               (texgrass: the strip of the blades, seen from the side, the
-               ground at the bottom; where there is none, transparent)
-  hielo        ice: pale blue, clouded, with cracks (hielo.png), and its
-               normals (hielo_n.png), the cracks cut into it
-  barro        mud, thick: dark brown in lumps and folds
-  arenas_movedizas  quicksand: wet sand in soft ripples
-  brasas       embers: grey ash, cracked, glowing orange in the cracks
-               (brasas_g.png)
-  resina       resin, sticky: dark amber, with drops in it
-  seta         a mushroom's cap, springy: red with pale spots
-               (each with its normals, NAME_n.png)
+  window        a window, a wooden frame with four panes: colour
+                (window.png), normals (window_n.png), and where it glows
+                (window_g.png: the panes, lit from inside, brighter in the
+                middle)
+  grass_blades  blades of grass, for the grass that grows on a material
+                (texgrass: the strip of the blades, seen from the side, the
+                ground at the bottom; where there is none, transparent)
+  ice           pale blue, clouded, with cracks (ice.png), and its normals
+                (ice_n.png), the cracks cut into it
+  mud           thick: dark brown in lumps and folds
+  quicksand     wet sand in soft ripples
+  embers        grey ash, cracked, glowing orange in the cracks
+                (embers_g.png)
+  resin         sticky: dark amber, with drops in it
+  mushroom      a mushroom's cap, springy: red with pale spots
+                (each with its normals, NAME_n.png)
 """
 
 import math
@@ -76,9 +77,9 @@ def window():
             l = math.sqrt(dx * dx + dy * dy + 1)
             np_[x, y] = (int((-dx / l * 0.5 + 0.5) * 255), int((dy / l * 0.5 + 0.5) * 255), int((1 / l * 0.5 + 0.5) * 255))
     glow = glow.filter(ImageFilter.GaussianBlur(1.5))
-    colour.save(os.path.join(OUT, "ventana.png"))
-    normal.save(os.path.join(OUT, "ventana_n.png"))
-    glow.convert("RGB").save(os.path.join(OUT, "ventana_g.png"))
+    colour.save(os.path.join(OUT, "window.png"))
+    normal.save(os.path.join(OUT, "window_n.png"))
+    glow.convert("RGB").save(os.path.join(OUT, "window_g.png"))
 
 
 def ice():
@@ -118,7 +119,7 @@ def ice():
             c = sp[x, y] / 255.0
             r, g, bl = px[x, y]
             px[x, y] = (min(255, int(r + 70 * c)), min(255, int(g + 50 * c)), min(255, int(bl + 30 * c)))
-    colour.save(os.path.join(OUT, "hielo.png"))
+    colour.save(os.path.join(OUT, "ice.png"))
     # normals: the cracks a groove
     normal = Image.new("RGB", (S, S))
     np_ = normal.load()
@@ -129,7 +130,7 @@ def ice():
             nx, ny, nz = dx * 1.5, dy * 1.5, 1.0
             l = math.sqrt(nx * nx + ny * ny + nz * nz)
             np_[x, y] = (int(128 + 127 * nx / l), int(128 + 127 * ny / l), int(128 + 127 * nz / l))
-    normal.save(os.path.join(OUT, "hielo_n.png"))
+    normal.save(os.path.join(OUT, "ice_n.png"))
 
 
 def blades():
@@ -161,7 +162,7 @@ def blades():
                 pts = [at(t0, -1), at(t0, 1), at(t1, 1), at(t1, -1)]
                 d.polygon([(px + dx * big, py) for px, py in pts], fill=col)
     im = im.resize((W, H), Image.LANCZOS)
-    im.save(os.path.join(OUT, "briznas.png"))
+    im.save(os.path.join(OUT, "grass_blades.png"))
 
 
 def _field(size, seed, falloff, lo=1.0, hi=None):
@@ -232,7 +233,7 @@ def mud():
     h = _norm01(0.8 * _field(n, 21, 2.2, 2, 40) - 0.35 * np.abs(_field(n, 22, 1.6, 3, 60))
                 + 0.012 * _field(n, 23, 1.0, 40, 200))
     tone = 0.7 * h + 0.3 * (0.5 + 0.5 * _field(n, 24, 2.0, 1, 8))
-    _save("barro", _mix([40, 25, 14], [96, 64, 38], tone), h, 22.0)
+    _save("mud", _mix([40, 25, 14], [96, 64, 38], tone), h, 22.0)
 
 
 def quicksand():
@@ -244,12 +245,12 @@ def quicksand():
     ripples = np.sin(2 * np.pi * (y / n * 9 + 1.5 * _field(n, 31, 2.0, 1, 6)))
     h = _norm01(0.25 * ripples + 0.2 * _field(n, 32, 2.0, 2, 30) + 0.05 * _field(n, 33, 0.3, 60, 256))
     tone = 0.6 * h + 0.25 * (0.5 + 0.5 * _field(n, 35, 2.0, 1, 10)) + 0.15 * (0.5 + 0.5 * _field(n, 34, 0.0, 100, 256))
-    _save("arenas_movedizas", _mix([92, 72, 44], [160, 132, 88], tone), h, 9.0)
+    _save("quicksand", _mix([92, 72, 44], [160, 132, 88], tone), h, 9.0)
 
 
 def embers():
     """Embers: grey ash in lumps, cracked, glowing orange in the cracks and
-    the hollows (brasas_g.png)."""
+    the hollows (embers_g.png)."""
     import numpy as np
     n = 512
     d1, d2 = _cells(n, 41, 70)
@@ -261,7 +262,7 @@ def embers():
     heat = np.clip(1.2 * crack + 0.6 * (1 - h) ** 3 * (0.5 + 0.5 * _field(n, 45, 2.0, 1, 10)), 0, 1)
     rgb = rgb * (1 - 0.8 * heat[..., None]) + np.array([140, 40, 10]) * heat[..., None]
     glow = _mix([0, 0, 0], [255, 120, 30], heat ** 1.5)
-    _save("brasas", rgb, h, 12.0, glow)
+    _save("embers", rgb, h, 12.0, glow)
 
 
 def resin():
@@ -281,7 +282,7 @@ def resin():
     flow = _field(n, 52, 2.4, 1, 20)
     h = _norm01(0.6 * flow + 0.5 * drops)
     tone = _norm01(0.5 * flow + 0.4 * drops + 0.1 * _field(n, 53, 1.0, 10, 100))
-    _save("resina", _mix([46, 26, 8], [170, 104, 28], tone ** 1.4), h, 10.0)
+    _save("resin", _mix([46, 26, 8], [170, 104, 28], tone ** 1.4), h, 10.0)
 
 
 def mushroom():
@@ -296,7 +297,7 @@ def mushroom():
     h = _norm01(0.5 * skin + 0.5 * spot)
     rgb = _mix([150, 24, 18], [214, 52, 34], skin)
     rgb = rgb * (1 - spot[..., None]) + np.array([236, 226, 200]) * spot[..., None]
-    _save("seta", rgb, h, 8.0)
+    _save("mushroom", rgb, h, 8.0)
 
 
 if __name__ == "__main__":

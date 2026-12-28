@@ -36,8 +36,8 @@ SQUARE = (START[0] + 56, START[1] + 40)  # the village square, a little way from
 # named materials (config/materials.cfg), in slots after side-art.cfg's own
 with open(os.path.join(HERE, "..", "..", "games", "platformer", "maps", "side-art.cfg")) as f:
     pal = materials.Palette(f.read())
-STONE, WOOD, FLOOR, ROOF, BRICK = pal("piedra"), pal("madera_vieja"), pal("madera"), pal("tejas"), pal("ladrillo")
-WINDOW = pal("ventana_luz")   # lit at night (mapscripts/village.lua)
+STONE, WOOD, FLOOR, ROOF, BRICK = pal("stone"), pal("old_wood"), pal("wood"), pal("roof_tiles"), pal("brick")
+WINDOW = pal("lit_window")   # lit at night (mapscripts/village.lua)
 
 
 def height(x, y):

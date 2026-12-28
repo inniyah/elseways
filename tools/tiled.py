@@ -3,12 +3,12 @@ tilesets, its tile layers and its objects, from TMX/TSX (XML) or TMJ/TSJ
 (JSON) files, into plain Python data. Nothing here knows about the game:
 tiled_world.py turns a world map into a level.
 
-    m = tiled.load("mundo.tmx")
+    m = tiled.load("world.tmx")
     m.width, m.height, m.tilewidth, m.tileheight   # in tiles, in pixels
     m.properties                                   # {name: value}
-    layer = m.layer("terreno")                     # a TileLayer or an ObjectLayer
+    layer = m.layer("terrain")                     # a TileLayer or an ObjectLayer
     layer.tile(i, j)                               # a Tile (with .properties) or None
-    for o in m.layer("caminos").objects:           # Objects
+    for o in m.layer("paths").objects:           # Objects
         o.kind, o.name, o.properties, o.shape, o.points()
 
 Object shapes: "rectangle", "ellipse", "point", "polyline", "polygon".

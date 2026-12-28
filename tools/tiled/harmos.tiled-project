@@ -10,7 +10,7 @@
     "propertyTypes": [
         {
             "id": 1,
-            "name": "plaza",
+            "name": "square",
             "type": "class",
             "useAs": [
                 "object"
@@ -19,27 +19,27 @@
             "drawFill": true,
             "members": [
                 {
-                    "name": "radio",
+                    "name": "radius",
                     "type": "int",
                     "value": 0
                 },
                 {
-                    "name": "corte",
+                    "name": "cut",
                     "type": "string",
                     "value": "auto"
                 },
                 {
-                    "name": "atras",
+                    "name": "behind",
                     "type": "file",
                     "value": ""
                 },
                 {
-                    "name": "delante",
+                    "name": "ahead",
                     "type": "file",
                     "value": ""
                 },
                 {
-                    "name": "vista",
+                    "name": "view",
                     "type": "string",
                     "value": ""
                 }
@@ -47,7 +47,7 @@
         },
         {
             "id": 2,
-            "name": "camino",
+            "name": "path",
             "type": "class",
             "useAs": [
                 "object"
@@ -56,17 +56,17 @@
             "drawFill": true,
             "members": [
                 {
-                    "name": "ancho",
+                    "name": "width",
                     "type": "int",
                     "value": 32
                 },
                 {
-                    "name": "corte",
+                    "name": "cut",
                     "type": "string",
                     "value": "auto"
                 },
                 {
-                    "name": "monedas",
+                    "name": "coins",
                     "type": "bool",
                     "value": true
                 }
@@ -74,7 +74,7 @@
         },
         {
             "id": 3,
-            "name": "inicio",
+            "name": "start",
             "type": "class",
             "useAs": [
                 "object"
@@ -83,12 +83,12 @@
             "drawFill": true,
             "members": [
                 {
-                    "name": "profundidad",
+                    "name": "depth",
                     "type": "string",
-                    "value": "centro"
+                    "value": "middle"
                 },
                 {
-                    "name": "planta",
+                    "name": "storey",
                     "type": "int",
                     "value": 0
                 }
@@ -96,7 +96,7 @@
         },
         {
             "id": 4,
-            "name": "arbol",
+            "name": "tree",
             "type": "class",
             "useAs": [
                 "object"
@@ -105,12 +105,12 @@
             "drawFill": true,
             "members": [
                 {
-                    "name": "modelo",
+                    "name": "model",
                     "type": "string",
                     "value": ""
                 },
                 {
-                    "name": "escala",
+                    "name": "scale",
                     "type": "int",
                     "value": 100
                 }
@@ -118,7 +118,7 @@
         },
         {
             "id": 5,
-            "name": "bosque",
+            "name": "forest",
             "type": "class",
             "useAs": [
                 "object"
@@ -129,7 +129,7 @@
         },
         {
             "id": 6,
-            "name": "moneda",
+            "name": "coin",
             "type": "class",
             "useAs": [
                 "object"
@@ -138,12 +138,12 @@
             "drawFill": true,
             "members": [
                 {
-                    "name": "profundidad",
+                    "name": "depth",
                     "type": "string",
-                    "value": "centro"
+                    "value": "middle"
                 },
                 {
-                    "name": "planta",
+                    "name": "storey",
                     "type": "int",
                     "value": 0
                 }
@@ -151,7 +151,7 @@
         },
         {
             "id": 7,
-            "name": "luz",
+            "name": "light",
             "type": "class",
             "useAs": [
                 "object"
@@ -160,37 +160,37 @@
             "drawFill": true,
             "members": [
                 {
-                    "name": "radio",
+                    "name": "radius",
                     "type": "int",
                     "value": 96
                 },
                 {
-                    "name": "color",
+                    "name": "colour",
                     "type": "color",
                     "value": "#ffffd2a0"
                 },
                 {
-                    "name": "grupo",
+                    "name": "group",
                     "type": "int",
                     "value": 0
                 },
                 {
-                    "name": "profundidad",
+                    "name": "depth",
                     "type": "string",
-                    "value": "centro"
+                    "value": "middle"
                 },
                 {
-                    "name": "planta",
+                    "name": "storey",
                     "type": "int",
                     "value": 0
                 },
                 {
-                    "name": "altura",
+                    "name": "height",
                     "type": "float",
                     "value": 40
                 },
                 {
-                    "name": "rayos",
+                    "name": "rays",
                     "type": "bool",
                     "value": false
                 }
@@ -198,7 +198,7 @@
         },
         {
             "id": 8,
-            "name": "ventana",
+            "name": "window",
             "type": "class",
             "useAs": [
                 "object"
@@ -207,27 +207,27 @@
             "drawFill": true,
             "members": [
                 {
-                    "name": "modelo",
+                    "name": "model",
                     "type": "string",
-                    "value": "ventana"
+                    "value": "window"
                 },
                 {
-                    "name": "escala",
+                    "name": "scale",
                     "type": "int",
                     "value": 100
                 },
                 {
-                    "name": "luz",
+                    "name": "light",
                     "type": "bool",
                     "value": true
                 },
                 {
-                    "name": "profundidad",
+                    "name": "depth",
                     "type": "string",
-                    "value": "fondo"
+                    "value": "back"
                 },
                 {
-                    "name": "encendida",
+                    "name": "lit",
                     "type": "string",
                     "value": ""
                 }
@@ -235,7 +235,7 @@
         },
         {
             "id": 9,
-            "name": "arco",
+            "name": "arch",
             "type": "class",
             "useAs": [
                 "object"
@@ -246,23 +246,23 @@
                 {
                     "name": "material",
                     "type": "string",
-                    "value": "piedra"
+                    "value": "stone"
                 },
                 {
-                    "name": "grosor",
+                    "name": "thickness",
                     "type": "int",
                     "value": 8
                 },
                 {
-                    "name": "profundidad",
+                    "name": "depth",
                     "type": "string",
-                    "value": "fondo"
+                    "value": "back"
                 }
             ]
         },
         {
             "id": 10,
-            "name": "viga",
+            "name": "beam",
             "type": "class",
             "useAs": [
                 "object"
@@ -273,13 +273,13 @@
                 {
                     "name": "material",
                     "type": "string",
-                    "value": "madera_vieja"
+                    "value": "old_wood"
                 }
             ]
         },
         {
             "id": 11,
-            "name": "columna",
+            "name": "column",
             "type": "class",
             "useAs": [
                 "object"
@@ -290,18 +290,18 @@
                 {
                     "name": "material",
                     "type": "string",
-                    "value": "piedra"
+                    "value": "stone"
                 },
                 {
-                    "name": "profundidad",
+                    "name": "depth",
                     "type": "string",
-                    "value": "frente"
+                    "value": "front"
                 }
             ]
         },
         {
             "id": 12,
-            "name": "antorcha",
+            "name": "torch",
             "type": "class",
             "useAs": [
                 "object"
@@ -310,37 +310,37 @@
             "drawFill": true,
             "members": [
                 {
-                    "name": "profundidad",
+                    "name": "depth",
                     "type": "string",
-                    "value": "fondo"
+                    "value": "back"
                 },
                 {
-                    "name": "escala",
+                    "name": "scale",
                     "type": "int",
                     "value": 100
                 },
                 {
-                    "name": "radio",
+                    "name": "radius",
                     "type": "int",
                     "value": 0
                 },
                 {
-                    "name": "color",
+                    "name": "colour",
                     "type": "color",
                     "value": ""
                 },
                 {
-                    "name": "planta",
+                    "name": "storey",
                     "type": "int",
                     "value": 0
                 },
                 {
-                    "name": "altura",
+                    "name": "height",
                     "type": "float",
                     "value": 36
                 },
                 {
-                    "name": "rayos",
+                    "name": "rays",
                     "type": "bool",
                     "value": true
                 }
@@ -348,7 +348,7 @@
         },
         {
             "id": 13,
-            "name": "farol",
+            "name": "lantern",
             "type": "class",
             "useAs": [
                 "object"
@@ -357,37 +357,37 @@
             "drawFill": true,
             "members": [
                 {
-                    "name": "profundidad",
+                    "name": "depth",
                     "type": "string",
-                    "value": "fondo"
+                    "value": "back"
                 },
                 {
-                    "name": "escala",
+                    "name": "scale",
                     "type": "int",
                     "value": 100
                 },
                 {
-                    "name": "radio",
+                    "name": "radius",
                     "type": "int",
                     "value": 0
                 },
                 {
-                    "name": "color",
+                    "name": "colour",
                     "type": "color",
                     "value": ""
                 },
                 {
-                    "name": "planta",
+                    "name": "storey",
                     "type": "int",
                     "value": 0
                 },
                 {
-                    "name": "altura",
+                    "name": "height",
                     "type": "float",
                     "value": 36
                 },
                 {
-                    "name": "rayos",
+                    "name": "rays",
                     "type": "bool",
                     "value": false
                 }
@@ -395,7 +395,7 @@
         },
         {
             "id": 14,
-            "name": "farola",
+            "name": "streetlamp",
             "type": "class",
             "useAs": [
                 "object"
@@ -404,32 +404,32 @@
             "drawFill": true,
             "members": [
                 {
-                    "name": "profundidad",
+                    "name": "depth",
                     "type": "string",
-                    "value": "atras"
+                    "value": "behind"
                 },
                 {
-                    "name": "escala",
+                    "name": "scale",
                     "type": "int",
                     "value": 100
                 },
                 {
-                    "name": "radio",
+                    "name": "radius",
                     "type": "int",
                     "value": 0
                 },
                 {
-                    "name": "color",
+                    "name": "colour",
                     "type": "color",
                     "value": ""
                 },
                 {
-                    "name": "planta",
+                    "name": "storey",
                     "type": "int",
                     "value": 0
                 },
                 {
-                    "name": "rayos",
+                    "name": "rays",
                     "type": "bool",
                     "value": false
                 }
@@ -437,7 +437,7 @@
         },
         {
             "id": 15,
-            "name": "puerta",
+            "name": "door",
             "type": "class",
             "useAs": [
                 "object"
@@ -446,27 +446,27 @@
             "drawFill": true,
             "members": [
                 {
-                    "name": "destino",
+                    "name": "destination",
                     "type": "string",
                     "value": ""
                 },
                 {
-                    "name": "nombre",
+                    "name": "name",
                     "type": "string",
                     "value": ""
                 },
                 {
-                    "name": "ancho",
+                    "name": "width",
                     "type": "int",
                     "value": 32
                 },
                 {
-                    "name": "profundidad",
+                    "name": "depth",
                     "type": "string",
-                    "value": "fondo"
+                    "value": "back"
                 },
                 {
-                    "name": "planta",
+                    "name": "storey",
                     "type": "int",
                     "value": 0
                 }
@@ -480,40 +480,40 @@
             "color": "#ffffdc82",
             "drawFill": true,
             "id": 16,
-            "name": "particulas",
+            "name": "particles",
             "members": [
                 {
-                    "name": "tipo",
+                    "name": "kind",
                     "type": "string",
-                    "value": "humo"
+                    "value": "smoke"
                 },
                 {
-                    "name": "escala",
+                    "name": "scale",
                     "type": "int",
                     "value": 100
                 },
                 {
-                    "name": "radio",
+                    "name": "radius",
                     "type": "int",
                     "value": 128
                 },
                 {
-                    "name": "color",
+                    "name": "colour",
                     "type": "color",
                     "value": ""
                 },
                 {
-                    "name": "altura",
+                    "name": "height",
                     "type": "int",
                     "value": 160
                 },
                 {
-                    "name": "profundidad",
+                    "name": "depth",
                     "type": "string",
-                    "value": "centro"
+                    "value": "middle"
                 },
                 {
-                    "name": "planta",
+                    "name": "storey",
                     "type": "int",
                     "value": 0
                 }
@@ -527,35 +527,35 @@
             "color": "#ffc8d0d8",
             "drawFill": true,
             "id": 17,
-            "name": "niebla",
+            "name": "fog",
             "members": [
                 {
-                    "name": "radio",
+                    "name": "radius",
                     "type": "int",
                     "value": 96
                 },
                 {
-                    "name": "alto",
+                    "name": "tall",
                     "type": "int",
                     "value": 32
                 },
                 {
-                    "name": "densidad",
+                    "name": "density",
                     "type": "float",
                     "value": 2
                 },
                 {
-                    "name": "color",
+                    "name": "colour",
                     "type": "color",
                     "value": ""
                 },
                 {
-                    "name": "profundidad",
+                    "name": "depth",
                     "type": "string",
-                    "value": "centro"
+                    "value": "middle"
                 },
                 {
-                    "name": "planta",
+                    "name": "storey",
                     "type": "int",
                     "value": 0
                 }

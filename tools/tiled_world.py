@@ -13,43 +13,41 @@ writes, under ROOT (the repository, or your home folder for the engine):
   games/platformer/maps/<mapname>-art.cfg
 
 and adds the map to games/platformer.cfg if it isn't there. mapname is the
-map's "nombre" property, or the file's name. Then, in the game:
+map's "name" property, or the file's name. Then, in the game:
 /map <mapname>, and F8 loads it again after you change it. With --watch,
 it makes the level again whenever the map is saved.
 
-What the map holds (names in Spanish or English; see tools/tiled/ for an
-example and the tileset, and tools/README.md):
+What the map holds (see tools/tiled/ for an example and the tileset, and
+tools/README.md):
 
-  map properties  agua (water): the water level, 144; ancho (width): of
-                  the paths, 32; suavizado (smoothing): how round the
-                  ground is, in pixels, 64; escala (scale): units of the
-                  game a pixel is, 1 (2 or 4 for a bigger world);
-                  suelo (ground): the material of the ground where nothing
-                  else is said, hierba; suelo_orilla, by the water, arena;
-                  suelo_camino, on paths and squares, tierra; suelo_ladera,
-                  on steep slopes, roca
-  terreno         a tile layer of the terreno.tsx tileset: each tile's
-  (terrain)       altura (height) and suelo (ground): the name of a material
-                  of config/materials.cfg (hierba, tierra, arena, roca,
-                  nieve, adoquin ...). The ground blends 4 materials at most
-  plazas          ellipses: places where paths meet, as big as drawn, or
-  (squares)       radio (radius) units; corte (cut): auto, nunca, siempre;
-                  vista (view): alta, the camera up looking down (by
-                  default), or lateral, level from the side
-  caminos         polylines, smoothed into curves; an end on a square joins
-  (paths)         it. ancho (width), corte (cut), monedas (coins): true;
-                  nivel (level): a level of tools/tiled_side.py (its .tmx)
-                  along it, seen from the side, its front (where the camera
-                  is) to the left as the path goes: the path is straight
-                  then, from the square at one end to the square at the
-                  other, north, south, east or west, the level in the
-                  middle of it, at the height of the ground there; its
-                  buildings (edificio) with it, behind it
-  objetos         points and shapes by their class: inicio (start, a point),
-  (objects)       arbol (tree, a point), bosque (forest, a rectangle or
-                  polygon), moneda (coin, a point)
+  map properties  water: the water level, 144; width: of the paths, 32;
+                  smoothing: how round the ground is, in pixels, 64;
+                  scale: units of the game a pixel is, 1 (2 or 4 for a
+                  bigger world); ground: the material of the ground where
+                  nothing else is said, grass; ground_shore, by the water,
+                  sand; ground_path, on paths and squares, dirt;
+                  ground_slope, on steep slopes, rock
+  terrain         a tile layer of the terrain.tsx tileset: each tile's
+                  height and ground: the name of a material of
+                  config/materials.cfg (grass, dirt, sand, rock, snow,
+                  cobbles ...). The ground blends 4 materials at most
+  squares         ellipses: places where paths meet, as big as drawn, or
+                  radius units; cut: auto, never, always; view: high, the
+                  camera up looking down (by default), or side, level from
+                  the side
+  paths           polylines, smoothed into curves; an end on a square joins
+                  it. width, cut, coins: true; level: a level of
+                  tools/tiled_side.py (its .tmx) along it, seen from the
+                  side, its front (where the camera is) to the left as the
+                  path goes: the path is straight then, from the square at
+                  one end to the square at the other, north, south, east or
+                  west, the level in the middle of it, at the height of the
+                  ground there; its buildings with it, behind it
+  objects         points and shapes by their class: start (a point), tree
+                  (a point), forest (a rectangle or polygon), coin (a
+                  point)
 
-1 pixel in Tiled is escala units in the game (1 by default); the world is
+1 pixel in Tiled is scale units in the game (1 by default); the world is
 the smallest the engine has that holds it (1024, 2048, ... 65536 a side),
 and must be a multiple of 256 units a side; the tiles must be square.
 """
@@ -75,19 +73,11 @@ BUSHES = ["vini/bush", "wind/trees/shrub1"]
 GRASS = ["wind/trees/grass1", "vini/grass"]
 # the ground's materials (config/materials.cfg) where nothing else is said:
 # by the water, on paths and squares, on steep slopes, and everywhere else;
-# the map's properties suelo_orilla, suelo_camino, suelo_ladera and suelo
-# change them, and the tiles' suelo names one for its tile
-GROUND_ROLES = (("orilla", "arena"), ("camino", "tierra"), ("ladera", "roca"))
-GROUND_BASE = "hierba"
-SYNONYMS = {"sand": "arena", "dirt": "tierra", "earth": "tierra", "rock": "roca", "grass": "hierba",
-            "snow": "nieve", "cobbles": "adoquin", "stone": "piedra", "shore": "orilla", "path": "camino",
-            "slope": "ladera",
-            "terrain": "terreno", "squares": "plazas", "paths": "caminos", "objects": "objetos",
-            "height": "altura", "ground": "suelo", "water": "agua", "width": "ancho", "cut": "corte",
-            "coins": "monedas", "smoothing": "suavizado", "name": "nombre",
-            "start": "inicio", "tree": "arbol", "forest": "bosque", "coin": "moneda", "level": "nivel",
-            "never": "nunca", "always": "siempre"}
-CUTS = {"": "", "auto": "", "nunca": "never", "siempre": "always", "no": "never", "si": "always"}
+# the map's properties ground_shore, ground_path, ground_slope and ground
+# change them, and the tiles' ground names one for its tile
+GROUND_ROLES = (("shore", "sand"), ("path", "dirt"), ("slope", "rock"))
+GROUND_BASE = "grass"
+CUTS = {"": "", "auto": "", "never": "never", "always": "always", "no": "never", "yes": "always"}
 
 
 def ground_materials(properties, grounds):
@@ -114,11 +104,11 @@ def ground_materials(properties, grounds):
             uses[name][1].add(tile)
 
     for role, default in GROUND_ROLES:
-        use(check(es(prop(properties, "suelo_" + role, default)), "suelo_" + role), role=role)
-    base = check(es(prop(properties, "suelo", GROUND_BASE)), "suelo")
+        use(check(norm(prop(properties, "ground_" + role, default)), "ground_" + role), role=role)
+    base = check(norm(prop(properties, "ground", GROUND_BASE)), "ground")
     for row in grounds:
         for g in row:
-            use(check(g, "a tile's suelo"), tile=g)
+            use(check(g, "a tile's ground"), tile=g)
     if base in uses:
         order.remove(base)
     if len(order) + 1 > lm.TerrainMesh.MAXMATERIALS:
@@ -127,15 +117,14 @@ def ground_materials(properties, grounds):
     return [(n, uses[n]) for n in order] + [(base, None)]
 
 
-def es(word):
-    """A name or value in Spanish, as the rest of this uses them."""
-    w = str(word).strip().lower()
-    return SYNONYMS.get(w, w)
+def norm(word):
+    """A name or value as the rest of this uses them: in lower case."""
+    return str(word).strip().lower()
 
 
 def prop(props, name, default=None):
     for k, v in props.items():
-        if es(k) == name:
+        if norm(k) == name:
             return v
     return default
 
@@ -180,25 +169,25 @@ def build(path, root, name=None, out=print):
     tw, th = src.tilewidth, src.tileheight
     if tw != th:
         raise Problem("the map's tiles must be square (they are %dx%d)" % (tw, th))
-    scale = float(prop(src.properties, "escala", 1))
+    scale = float(prop(src.properties, "scale", 1))
     if scale <= 0 or scale != int(scale):
-        raise Problem("escala (units per pixel) must be a whole number: 1, 2, 4 ...")
+        raise Problem("scale (units per pixel) must be a whole number: 1, 2, 4 ...")
     PW, PH = src.width * tw, src.height * th          # in Tiled's pixels
     W, H = int(PW * scale), int(PH * scale)          # in the game's units
     if W % 256 or H % 256:
         raise Problem("the map must make a multiple of 256 units a side (it makes %dx%d): with tiles of %d "
-                      "pixels and escala %d, a multiple of %d tiles" % (W, H, tw, scale, max(1, int(256 // (tw * scale)))))
+                      "pixels and scale %d, a multiple of %d tiles" % (W, H, tw, scale, max(1, int(256 // (tw * scale)))))
     worldsize = 1024
     while worldsize < max(W, H):
         worldsize *= 2
     if worldsize > 1 << 16:
         raise Problem("the world would be %d units a side; the engine's largest is 65536" % worldsize)
     T = tw * scale                                   # a tile, in units
-    name = name or prop(src.properties, "nombre") or os.path.splitext(os.path.basename(path))[0]
+    name = name or prop(src.properties, "name") or os.path.splitext(os.path.basename(path))[0]
     name = re.sub(r"[^A-Za-z0-9_]", "_", name)
-    water = float(prop(src.properties, "agua", 144))
-    width = float(prop(src.properties, "ancho", 32))
-    smoothing = float(prop(src.properties, "suavizado", 64)) * scale
+    water = float(prop(src.properties, "water", 144))
+    width = float(prop(src.properties, "width", 32))
+    smoothing = float(prop(src.properties, "smoothing", 64)) * scale
 
     def world(px, py):
         """Tiled's pixels (y down) to the world (y up, north at the top)."""
@@ -211,9 +200,9 @@ def build(path, root, name=None, out=print):
         return where(x / scale, PH - y / scale)
 
     # --- the ground: heights and grounds from the terrain layer -------------
-    layer = src.layer("terreno") or src.layer("terrain")
+    layer = src.layer("terrain") or src.layer("terrain")
     if not isinstance(layer, tiled.TileLayer):
-        raise Problem("no tile layer 'terreno' with the ground's heights")
+        raise Problem("no tile layer 'terrain' with the ground's heights")
     rows, grounds = [], []
     for jj in range(src.height):         # from the bottom of the map: world y up
         j = src.height - 1 - jj
@@ -221,8 +210,8 @@ def build(path, root, name=None, out=print):
         for i in range(src.width):
             t = layer.tile(i, j)
             props = t.properties if t else {}
-            hr.append(float(prop(props, "altura", 168)))
-            gr.append(es(prop(props, "suelo", "hierba")))
+            hr.append(float(prop(props, "height", 168)))
+            gr.append(norm(prop(props, "ground", "grass")))
         rows.append(hr)
         grounds.append(gr)
     height = lm.HeightGrid(rows, origin=(T / 2.0, T / 2.0), step=T).smoothed(smoothing)
@@ -236,22 +225,22 @@ def build(path, root, name=None, out=print):
 
     # --- squares -------------------------------------------------------------
     squares = []  # (x, y, radius, cut, label)
-    sq = src.layer("plazas") or src.layer("squares")
+    sq = src.layer("squares") or src.layer("squares")
     for o in (sq.objects if isinstance(sq, tiled.ObjectLayer) else []):
         if o.shape != "ellipse":
-            out("aviso: in 'plazas', %s is not an ellipse: left out" % where(o.x, o.y))
+            out("aviso: in 'squares', %s is not an ellipse: left out" % where(o.x, o.y))
             continue
         cx, cy = o.middle()
         x, y = world(cx, cy)
-        r = float(prop(o.properties, "radio", 0)) or (o.width + o.height) / 4.0 * scale
+        r = float(prop(o.properties, "radius", 0)) or (o.width + o.height) / 4.0 * scale
         r = max(8.0, r)
-        cut = CUTS.get(es(prop(o.properties, "corte", "")), "")
-        # the camera in it: up, looking down on it (alta), or level, from
+        cut = CUTS.get(norm(prop(o.properties, "cut", "")), "")
+        # the camera in it: up, looking down on it (high), or level, from
         # the side, as on the paths (lateral)
-        view = es(str(prop(o.properties, "vista", "alta") or "alta"))
-        if view not in ("alta", "lateral"):
-            raise Problem("plaza %s: vista is alta or lateral" % (o.name or o.id))
-        squares.append((x, y, r, cut, o.name or str(len(squares) + 1), view == "lateral"))
+        view = norm(str(prop(o.properties, "view", "high") or "high"))
+        if view not in ("high", "side"):
+            raise Problem("square %s: view is high or side" % (o.name or o.id))
+        squares.append((x, y, r, cut, o.name or str(len(squares) + 1), view == "side"))
     for x, y, r, cut, label, _ in squares:
         z = sum(height(x + dx * r * 0.6, y + dy * r * 0.6) for dx in (-1, 0, 1) for dy in (-1, 0, 1)) / 9.0
         terrain.flatten((x - r, y - r), (x + r, y + r), z, margin=32)
@@ -300,14 +289,14 @@ def build(path, root, name=None, out=print):
         # ground, from what is behind it to a little in front of it
         rows = []
         for l in lv.src.layers:
-            if isinstance(l, tiled.TileLayer) and ts.sp(l.name) == "centro":
+            if isinstance(l, tiled.TileLayer) and ts.norm(l.name) == "middle":
                 for i in range(lv.src.width):
                     j = lv.src.height - 1
                     while j >= 0 and l.tile(i, j) is not None:
                         j -= 1
                     rows.append(lv.src.height - 1 - j)
         if not rows:
-            raise Problem("%s: no tile layer 'centro'" % f)
+            raise Problem("%s: no tile layer 'middle'" % f)
         p0, p1 = frame.pt(0, 0), frame.pt(L, 0)
         gz = (height(*p0) + height(*p1)) / 2.0
         gz = max(gz, water + 16)
@@ -332,10 +321,10 @@ def build(path, root, name=None, out=print):
         views.append((vlo[:2], vhi[:2]))
         return {"lv": lv, "frame": frame, "base": base, "box": (lo[:2], hi[:2]), "width": lv.width,
                 "from": frame.pt(0, 0), "to": frame.pt(L, 0)}
-    pl = src.layer("caminos") or src.layer("paths")
+    pl = src.layer("paths") or src.layer("paths")
     for o in (pl.objects if isinstance(pl, tiled.ObjectLayer) else []):
         if o.shape != "polyline":
-            out("aviso: in 'caminos', %s is not a polyline: left out" % where(o.x, o.y))
+            out("aviso: in 'paths', %s is not a polyline: left out" % where(o.x, o.y))
             continue
         pts = [world(*p) for p in o.points()]
         ends = []
@@ -352,12 +341,12 @@ def build(path, root, name=None, out=print):
             pts.insert(0, squares[ends[0]][:2])
         if ends[1] >= 0:
             pts.append(squares[ends[1]][:2])
-        w = float(prop(o.properties, "ancho", width))
-        cut = CUTS.get(es(prop(o.properties, "corte", "")), "")
-        coins = prop(o.properties, "monedas", True)
+        w = float(prop(o.properties, "width", width))
+        cut = CUTS.get(norm(prop(o.properties, "cut", "")), "")
+        coins = prop(o.properties, "coins", True)
         if ends[0] < 0 and ends[1] < 0:
             out("aviso: the path at %s doesn't start or end on a square" % where(*o.points()[0]))
-        lvfile = str(prop(o.properties, "nivel", "") or "")
+        lvfile = str(prop(o.properties, "level", "") or "")
         if lvfile:
             # a level seen from the side along it: straight, from end to end
             level = place_level(lvfile, pts, ends, o)
@@ -375,7 +364,7 @@ def build(path, root, name=None, out=print):
         edges.append((ends[0], ends[1], curve, w, cut, coins, None))
         terrain.path(curve, width=w + 8, grade=24)
     if not squares and not edges:
-        raise Problem("no squares ('plazas') and no paths ('caminos')")
+        raise Problem("no squares ('squares') and no paths ('paths')")
 
     # how steep the paths are, once the ground is cut level across them
     for a, b, curve, w, cut, coins, lvl in edges:
@@ -394,9 +383,9 @@ def build(path, root, name=None, out=print):
         return any(math.hypot(x - sx, y - sy) <= r + extra for sx, sy, r, _, _, _ in squares)
 
     role_when = {
-        "orilla": lambda x, y, z, slope: z < water + 6,
-        "camino": lambda x, y, z, slope: terrain.near_path(x, y) or insquare(x, y, 4),
-        "ladera": lambda x, y, z, slope: slope > 34,
+        "shore": lambda x, y, z, slope: z < water + 6,
+        "path": lambda x, y, z, slope: terrain.near_path(x, y) or insquare(x, y, 4),
+        "slope": lambda x, y, z, slope: slope > 34,
     }
     for gname, layer_ground in ground_materials(src.properties, grounds):
         diffuse, normal = materials.textures(gname)
@@ -429,7 +418,7 @@ def build(path, root, name=None, out=print):
     pal, material = tiled_building.palette(sideart)
     props = lm.Props(seed=7)
     lctx = {"out": out, "root": root, "name": name, "map": m, "props": props, "material": material,
-            "glows": set(), "doors": [], "floors": [], "fog": [], "suelos": [], "count": 0, "coins": 0,
+            "glows": set(), "doors": [], "floors": [], "fog": [], "surfaces": [], "count": 0, "coins": 0,
             "lights": 0, "built": 0, "ext": (EXT_FRONT, EXT_BACK)}
     zones = []
     for lvl in levels:
@@ -441,11 +430,11 @@ def build(path, root, name=None, out=print):
             b = tiled_building.Building(b.path, base=bbase)
             zones.append(ts.build_building(lvl["lv"], lctx, lvl["frame"], 0, bx, b, which, bbase))
 
-    # special materials (the layer especial, tiles of especiales.tsx), each
+    # special materials (the layer special, tiles of specials.tsx), each
     # tile over its cell of the terrain: kinds of water (a river, a swamp)
     # and lava in place of the water there; what kills, from the bottom up
     # a little over the ground or the water; invisible walls, up high
-    esp = src.layer("especial") or src.layer("special")
+    esp = src.layer("special") or src.layer("special")
     if isinstance(esp, tiled.TileLayer):
         for jj in range(src.height):
             j = src.height - 1 - jj
@@ -453,11 +442,11 @@ def build(path, root, name=None, out=print):
                 t = esp.tile(i, j)
                 if t is None:
                     continue
-                ename = es(str(prop(t.properties, "especial", None) or t.kind or ""))
+                ename = norm(str(prop(t.properties, "special", None) or t.kind or ""))
                 try:
                     mat = lm.special_material(ename)
                 except lm.MapError as e:
-                    raise Problem("especial (%d, %d): %s" % (i, j, e))
+                    raise Problem("special (%d, %d): %s" % (i, j, e))
                 x0, y0 = i * T, jj * T
                 top = max(height(x0 + T / 2.0, y0 + T / 2.0), water)
                 vol = mat & lm.MATF_VOLUME
@@ -473,38 +462,38 @@ def build(path, root, name=None, out=print):
     start = None
     forests = []
     fogs = []
-    ol = src.layer("objetos") or src.layer("objects")
+    ol = src.layer("objects") or src.layer("objects")
     for o in (ol.objects if isinstance(ol, tiled.ObjectLayer) else []):
-        kind = es(o.kind or o.name)
-        if kind == "inicio":
+        kind = norm(o.kind or o.name)
+        if kind == "start":
             start = world(*o.points()[0])
-        elif kind == "arbol":
+        elif kind == "tree":
             x, y = world(*o.points()[0])
             if any(lo[0] <= x <= hi[0] and lo[1] <= y <= hi[1] for lo, hi in views):
                 out("aviso: the tree at %s stands in front of a level, where the camera is: it will rise over it"
                     % where(o.x, o.y))
-            props.place(prop(o.properties, "modelo", "") or TREES[len(props.placed) % len(TREES)],
-                        x, y, terrain.height(x, y) - 1, scale=prop(o.properties, "escala", 100), room=24)
-        elif kind == "moneda":
+            props.place(prop(o.properties, "model", "") or TREES[len(props.placed) % len(TREES)],
+                        x, y, terrain.height(x, y) - 1, scale=prop(o.properties, "scale", 100), room=24)
+        elif kind == "coin":
             x, y = world(*o.points()[0])
             coins.append((x, y, terrain.height(x, y) + 6))
-        elif kind == "particulas":
+        elif kind == "particles":
             # smoke over a chimney, a fountain, snow or leaves falling over
             # an area: on the ground under the point
             from tiled_side import particle_colour
             x, y = world(*o.points()[0])
-            lm.add_particles(m, es(str(prop(o.properties, "tipo", "humo") or "humo")), x, y, terrain.height(x, y),
-                             float(prop(o.properties, "escala", 100)) / 100.0, prop(o.properties, "radio", None),
-                             particle_colour(prop(o.properties, "color", None)), prop(o.properties, "altura", None))
-        elif kind == "niebla":
+            lm.add_particles(m, norm(str(prop(o.properties, "kind", "smoke") or "smoke")), x, y, terrain.height(x, y),
+                             float(prop(o.properties, "scale", 100)) / 100.0, prop(o.properties, "radius", None),
+                             particle_colour(prop(o.properties, "colour", None)), prop(o.properties, "height", None))
+        elif kind == "fog":
             # a bank of fog over the ground under the point (a valley, a swamp)
             from tiled_side import particle_colour
             x, y = world(*o.points()[0])
-            h = float(prop(o.properties, "alto", 32))
-            fogs.append(lm.fog_volume(x, y, max(terrain.height(x, y), water) + h * 0.3, prop(o.properties, "radio", 128), h,
-                                      float(prop(o.properties, "densidad", 2)),
-                                      particle_colour(prop(o.properties, "color", None))))
-        elif kind == "bosque":
+            h = float(prop(o.properties, "tall", 32))
+            fogs.append(lm.fog_volume(x, y, max(terrain.height(x, y), water) + h * 0.3, prop(o.properties, "radius", 128), h,
+                                      float(prop(o.properties, "density", 2)),
+                                      particle_colour(prop(o.properties, "colour", None))))
+        elif kind == "forest":
             if o.shape not in ("rectangle", "polygon"):
                 out("aviso: a forest at %s is not a rectangle or polygon" % where(o.x, o.y))
                 continue
@@ -624,10 +613,10 @@ def build(path, root, name=None, out=print):
             for dy in range(-int(r), int(r) + 1, 32):
                 floors.append((x + dx, y + dy, max(terrain.height(x + dx, y + dy), water)))
     art += lm.floor_cfg(floors)
-    # fog on the ground, by the water, if the map's property niebla says so
+    # fog on the ground, by the water, if the map's property fog says so
     from tiled_side import low_fog
     art += lm.fog_cfg(fogs + lctx["fog"], low_fog(src.properties, water))
-    art += lm.suelo_cfg(lctx["suelos"])
+    art += lm.surface_cfg(lctx["surfaces"])
     art += "// doors to other levels: x1 y1 x2 y2 level arrival (mapscripts/pathlevel.lua)\n"
     art += 'mapdoors = "%s"\n' % "; ".join(lctx["doors"])
     with open(os.path.join(mapdir, name + "-art.cfg.new"), "w") as f:

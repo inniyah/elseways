@@ -243,183 +243,181 @@ comes back byte for byte, and tries the edits.
 squares and paths for the platformer can be drawn in it, seen from above,
 and made into a level:
 
-    python3 tools/tiled_world.py tools/tiled/mundo.tmx .
-    python3 tools/tiled_world.py tools/tiled/mundo.tmx . --watch
+    python3 tools/tiled_world.py tools/tiled/world.tmx .
+    python3 tools/tiled_world.py tools/tiled/world.tmx . --watch
 
 The second keeps watching, and makes the level again whenever the map is
 saved; in the game, F8 loads the map again. Each time the ground goes in
 a folder of its own (`media/models/generated/<name>/b<time>/`, the one
 before removed): the game keeps the models it has loaded, and would show
 the old ground under the same names. The map is added to
-`games/platformer.cfg` the first time, so `/map mundo` (its `nombre`)
+`games/platformer.cfg` the first time, so `/map world` (its `name`)
 plays it.
 
 Open `tools/tiled/harmos.tiled-project` in Tiled (File > Open Project):
 the object classes below then show in the class list of an object, with
-their properties. `tools/tiled/mundo.tmx` is an example to start from.
+their properties. `tools/tiled/world.tmx` is an example to start from.
 
-* **1 pixel is 1 unit** in the game, or `escala` units: with `escala` 2 a
+* **1 pixel is 1 unit** in the game, or `scale` units: with `scale` 2 a
   map of 1024 pixels makes a world of 2048, with 4 one of 4096. The world
   is the smallest the engine has that holds it (1024, 2048, ... 65536 a
   side). It must be a multiple of 256 units a side, the tiles square.
   North is at the top. Squares, forests and the hills' tiles grow with
-  `escala`; the paths' width (`ancho`) and heights are in the game's units.
+  `scale`; the paths' width (`width`) and heights are in the game's units.
   Making the example takes about 2 s at 1024, 8 s at 2048, 30 s at 4096.
-* **Map properties:** `agua` the water's level (144), `ancho` the paths'
-  width (32), `suavizado` how round the ground is, in pixels (64),
-  `escala` units a pixel is (1), `nombre` the map's name. The ground's
-  materials, by name (see Named materials below): `suelo_orilla` by the
-  water (`arena`), `suelo_camino` on paths and squares (`tierra`),
-  `suelo_ladera` on steep slopes (`roca`), `suelo` everywhere else
-  (`hierba`).
-* **`terreno`**, a tile layer of the tileset `terreno.tsx`: each tile has
-  an `altura` (height: 104 deep water, 128 water, 150 shore, 168 flat,
-  192, 224, 264, 320 peak) and a `suelo`, the name of a material
-  (`hierba`, `tierra`, `arena`, `roca`, `nieve`, `adoquin` ...); the
+* **Map properties:** `water` the water's level (144), `width` the paths'
+  width (32), `smoothing` how round the ground is, in pixels (64),
+  `scale` units a pixel is (1), `name` the map's name. The ground's
+  materials, by name (see Named materials below): `ground_shore` by the
+  water (`sand`), `ground_path` on paths and squares (`dirt`),
+  `ground_slope` on steep slopes (`rock`), `ground` everywhere else
+  (`grass`).
+* **`terrain`**, a tile layer of the tileset `terrain.tsx`: each tile has
+  a `height` (104 deep water, 128 water, 150 shore, 168 flat,
+  192, 224, 264, 320 peak) and a `ground`, the name of a material
+  (`grass`, `dirt`, `sand`, `rock`, `snow`, `cobbles` ...); the
   numbers on the tiles are their heights. Steep ground, the ground by water
   and paths and squares take the materials above. The ground blends 4
   materials at most, those of the map's properties and of its tiles
   together; with more, it says which.
-* **`plazas`**: ellipses, squares where paths meet, as big as drawn, or
-  `radio` units if set (handy with `escala`); `corte` `auto`, `nunca` or
-  `siempre` (the view cut, `camcut`).
-* **`caminos`**: polylines, drawn with a few points and made into curves.
+* **`squares`**: ellipses, squares where paths meet, as big as drawn, or
+  `radius` units if set (handy with `scale`); `cut` `auto`, `never` or
+  `always` (the view cut, `camcut`).
+* **`paths`**: polylines, drawn with a few points and made into curves.
   An end on (or near) a square joins it; an end elsewhere is a dead end.
-  `ancho` (width), `corte`, `monedas` (coins along it, true).
-* **`objetos`**, by class: `inicio` a point, where the player starts (in
-  the first square otherwise); `arbol` a point, a tree (`modelo`,
-  `escala`); `bosque` a rectangle or polygon full of trees; `moneda` a
+  `width`, `cut`, `coins` (coins along it, true).
+* **`objects`**, by class: `start` a point, where the player starts (in
+  the first square otherwise); `tree` a point, a tree (`model`,
+  `scale`); `forest` a rectangle or polygon full of trees; `coin` a
   point.
 
 It warns about what it leaves out, and where a path is too steep to walk,
-with the place in Tiled's pixels. Names may also be in English (`terrain`,
-`squares`, `paths`, `objects`, `height`, `width` ...). `tiled.py` reads
+with the place in Tiled's pixels. `tiled.py` reads
 Tiled's maps (TMX or JSON) for other tools.
 
 ## Levels seen from the side, in Tiled
 
 `tiled_side.py` makes a path level from a map of Tiled drawn as the player
 sees it: left to right along the path, bottom to top, in tiles of the
-named materials (`tools/tiled/materiales.tsx`, made by `make_tileset.py`
+named materials (`tools/tiled/materials.tsx`, made by `make_tileset.py`
 from `config/materials.cfg`; run it again after adding materials).
 
-    python3 tools/tiled_side.py tools/tiled/calle.tmx .
-    python3 tools/tiled_side.py tools/tiled/calle.tmx . --watch
+    python3 tools/tiled_side.py tools/tiled/lane.tmx .
+    python3 tools/tiled_side.py tools/tiled/lane.tmx . --watch
 
-`tools/tiled/calle.tmx` is an example: a street at night with a house
+`tools/tiled/lane.tmx` is an example: a street at night with a house
 behind it, a lamp post, platforms and a house to walk through (`/map
-calle`). Depth is in the tile layers, from the back to the front:
+lane`). Depth is in the tile layers, from the back to the front:
 
-* `fondo`: behind the path, walls and façades;
-* `atras`: the back half of the path, as crates at the back;
-* `centro`: the whole path, from the back wall to a little in front: the
+* `back`: behind the path, walls and façades;
+* `behind`: the back half of the path, as crates at the back;
+* `middle`: the whole path, from the back wall to a little in front: the
   ground, floors, ceilings, platforms;
-* `delante`: the front half of the path;
-* `frente`: in front of the path, as the front wall of a house. Under a
-  roof (a `centro` tile above the player), the view is cut open in front
+* `ahead`: the front half of the path;
+* `front`: in front of the path, as the front wall of a house. Under a
+  roof (a `middle` tile above the player), the view is cut open in front
   of the path, and it goes.
 
-A tile is of its `material`, with `arriba` on its top face, if it has one
-(`hierba_tierra`: earth with grass on top). Each column's ground (the
-`centro` tiles up from the bottom row) goes on towards the camera and
-behind, as the ground of a street, not a shelf. Map properties: `celda`
-units a tile is (16), `ancho` how far the player moves across the path
-(64), `hora` the hour it starts at, for day and night (lamps are light
-group 1 and windows group 2 in the example), `relleno` the material
-under everything (`roca`), `nombre`. Objects (points): `inicio`, `moneda`,
-`luz` (`radio`, `color`, `grupo`), each with `profundidad`: `atras`,
-`centro`, `delante`, `fondo`, `frente`, or a number from -1 (back) to 1
+A tile is of its `material`, with `top` on its top face, if it has one
+(`grass_dirt`: earth with grass on top). Each column's ground (the
+`middle` tiles up from the bottom row) goes on towards the camera and
+behind, as the ground of a street, not a shelf. Map properties: `cell`
+units a tile is (16), `width` how far the player moves across the path
+(64), `hour` the hour it starts at, for day and night (lamps are light
+group 1 and windows group 2 in the example), `fill` the material
+under everything (`rock`), `name`. Objects (points): `start`, `coin`,
+`light` (`radius`, `colour`, `group`), each with `depth`: `behind`,
+`middle`, `ahead`, `back`, `front`, or a number from -1 (back) to 1
 (front). The classes are in `harmos.tiled-project`.
 
 Pieces not on the grid of tiles, as objects:
 
-* `ventana` (a point): a window's model on the face of the wall at its
-  `profundidad` (`fondo`), its middle at the point: `modelo` is
-  `ventana`, `ventana_arco`, `ventana_postigos` (or any model), with
-  `escala`. Its glass glows at night, and `luz` (true) puts a small light
-  in front of it, lit at night too. Indoors (where a `frente` wall is in
-  front of it) it is lit always; `encendida` says otherwise: `noche` or
-  `siempre`. The models are made by
-  `make_models.py` (in `media/models/harmos`, textures from the named
+* `window` (a point): a window's model on the face of the wall at its
+  `depth` (`back`), its middle at the point: `model` is `window`,
+  `window_arch`, `window_shutters` (or any model), with
+  `scale`. Its glass glows at night, and `light` (true) puts a small light
+  in front of it, lit at night too. Indoors (where a `front` wall is in
+  front of it) it is lit always; `lit` says otherwise: `night` or
+  `always`. The models are made by `make_models.py` (in `media/models/harmos`, textures from the named
   materials); the engine's `modelglow model percent` turns a model's glow,
   and the day and night script's `daynight_modelglow(model, percent, on,
   off)` does it by the hour.
-* `arco` (a rectangle): an arch, of `material` (`piedra`), `grosor` thick
-  (8), with an opening of a round top; at `profundidad` `fondo`, or
-  `centro` for a gate to walk through.
-* `viga` (a rectangle): a beam across, from behind the back wall to the
-  front, of `material` (`madera_vieja`): a mine's, a ceiling's. It is a
-  model (`harmosmap.box_model`, under `media/models/generated/vigas`),
+* `arch` (a rectangle): an arch, of `material` (`stone`), `thickness` thick
+  (8), with an opening of a round top; at `depth` `back`, or
+  `middle` for a gate to walk through.
+* `beam` (a rectangle): a beam across, from behind the back wall to the
+  front, of `material` (`old_wood`): a mine's, a ceiling's. It is a
+  model (`harmosmap.box_model`, under `media/models/generated/beams`),
   which the view cut indoors leaves whole rather than cut open: small
   models go whole or stay whole (`cutwhole`, 64, is how far in front of
-  the cut they can stand out). The path's own cubes (`centro`) end short
+  the cut they can stand out). The path's own cubes (`middle`) end short
   of the cut, so as not to be cut open either.
-* `columna` (a rectangle): a column of `material` (`piedra`), with a base
-  and a capital, at `profundidad` `frente`.
-* Lamps, points: `antorcha`, a torch on the wall (the model
+* `column` (a rectangle): a column of `material` (`stone`), with a base
+  and a capital, at `depth` `front`.
+* Lamps, points: `torch`, a torch on the wall (the model
   `deadkir/torch`) with a flame and a light that flickers, lit always, for
-  caves, castles and mines; `farol`, a lantern on an iron arm out of the
-  wall; `farola`, a street lamp of iron, standing on the ground under the
-  point (at `profundidad` `atras`). The lanterns' glass glows and their
+  caves, castles and mines; `lantern`, a lantern on an iron arm out of
+  the wall; `streetlamp`, a street lamp of iron, standing on the ground
+  under the point (at `depth` `behind`). The lanterns' glass glows and their
   light is on at night (light group 1), as the windows'. Every lamp's light
   casts shadows: a lantern's roof, arm and post cast theirs, and its glass,
-  corners and floor are a model apart (`farol_luz`, `farola_luz`,
-  tools/make_models.py) that casts none, as the light is inside. `escala`, `radio`
-  and `color` change them. In Python: `harmosmap.place_lamp(map, props,
+  corners and floor are a model apart (`lantern_lit`, `streetlamp_lit`,
+  tools/make_models.py) that casts none, as the light is inside.
+  `scale`, `radius` and `colour` change them. In Python: `harmosmap.place_lamp(map, props,
   kind, x, y, z)`; the castle of `cave_castle.py` has torches.
 
 The engine's lights have a flag more, 32: the light flickers, as a flame's.
 
-Doors to other levels: `puerta`, a point on the ground at the door, with
-`destino`, the level it leads to (its name, or its `.tmx`). Against it at
-the back of the path (`profundidad` `fondo`; `frente` for a door at the
+Doors to other levels: `door`, a point on the ground at the door, with
+`destination`, the level it leads to (its name, or its `.tmx`). Against
+it at the back of the path (`depth` `back`; `front` for a door at the
 front) for a moment, the player goes through, to the door of the same
-name in that level: `nombre`, by default both levels' names, so that two
+name in that level: `name`, by default both levels' names, so that two
 doors that lead to each other find each other with nothing said. The day
-goes on from one level to the next. `tools/tiled/casa.tmx` is the inside
-of the first house of `calle.tmx`, through its door:
+goes on from one level to the next. `tools/tiled/house.tmx` is the inside
+of the first house of `lane.tmx`, through its door:
 
-    python3 tools/tiled_side.py tools/tiled/calle.tmx .
-    python3 tools/tiled_side.py tools/tiled/casa.tmx .
+    python3 tools/tiled_side.py tools/tiled/lane.tmx .
+    python3 tools/tiled_side.py tools/tiled/house.tmx .
 
-Squares, where streets meet in the same map: `plaza`, a point on the path,
-with `radio` (the path's width by default), `atras`, the `.tmx` of the
-street that leaves it behind (away from the camera), and `delante`, the one
+Squares, where streets meet in the same map: `square`, a point on the path,
+with `radius` (the path's width by default), `behind`, the `.tmx` of the
+street that leaves it behind (away from the camera), and `ahead`, the one
 in front. Each is a side level as any, drawn as its player sees it; it is
 built turned a quarter round, its start at the square, with its camera on
 its left as it goes (`movecamleft`). Leave the square, and the first
 columns of the streets that leave it, free of walls. The streets are
 joined as squares and paths (`mapgraph`); the view is cut always, but only
 above the ground under the player (`camcutfloor`): what stands between the
-camera and the player goes, the ground in front stays. `plaza.tmx` is a
-square between `norte.tmx` and `sur.tmx`:
+camera and the player goes, the ground in front stays. `square.tmx` is a
+square between `north.tmx` and `south.tmx`:
 
-    python3 tools/tiled_side.py tools/tiled/plaza.tmx .
+    python3 tools/tiled_side.py tools/tiled/square.tmx .
 
 ## Buildings drawn by floors
 
 `tiled_building.py` makes a castle, a dungeon or a mansion from a map of
 Tiled seen from above, two tile layers for each floor, from `0` at the
-bottom: `planta_N`, what stands on it, and `suelo_N`, its floor (the
-ceiling of the floor below). A tile of `materiales.tsx` in `planta_N` is a
-wall of its material, as high as the floor (`altura`, 64); the pieces of
-`plano.tsx` are doors, windows (a model on each side, lit always inside),
+bottom: `storey_N`, what stands on it, and `floor_N`, its floor (the
+ceiling of the floor below). A tile of `materials.tsx` in `storey_N` is a
+wall of its material, as high as the floor (`height`, 64); the pieces of
+`plan.tsx` are doors, windows (a model on each side, lit always inside),
 stairs (up to the next floor where the tile's arrow points: turn it with
 Z; next tiles of stairs are one flight, the floor above opened over it),
-battlements, columns and empty tiles. Where `suelo_N` has nothing there is
+battlements, columns and empty tiles. Where `floor_N` has nothing there is
 a hole: a courtyard, a well. Torches, lanterns, lights, coins, the start
-and doors to other levels are objects with their `planta`; those on a wall
-hang on the wall next to them. `tools/tiled/castillo.tmx` is a castle: a
+and doors to other levels are objects with their `storey`; those on a wall
+hang on the wall next to them. `tools/tiled/castle.tmx` is a castle: a
 curtain wall with a gate and a walk with battlements on top, a keep of two
 floors and a roof, stairs from the courtyard to the walk, a well:
 
-    python3 tools/tiled_building.py tools/tiled/castillo.tmx .
+    python3 tools/tiled_building.py tools/tiled/castle.tmx .
 
-The player walks freely in it, seen from above (`mapview = "planta"` in
+The player walks freely in it, seen from above (`mapview = "storey"` in
 its art), and by storeys where it is indoors, as the paths cut the view:
 under a roof, or where walls hide the player from the camera, everything
 higher than `mapstorey` (the storey's height less 20, or the map's
-property `corte`) over the floor right under the player is cut away, the
+property `cut`) over the floor right under the player is cut away, the
 storeys above, the roof, the tops of the walls, and what the cut opens is
 flat black, as the walls of a plan; going in, the cut comes down from
 above (`camstoreyopen`), and going out it goes up again. Outdoors (the
@@ -429,14 +427,14 @@ crates are not. The flames and smoke of the storeys cut away aren't made.
 The camera keeps its distance, the same way round as it goes; the mouse
 and the right stick turn it round and tilt it, and a moment after they
 let go it goes back slowly to its slope (`camstorey`; the wheel or the
-triggers bring it nearer). Doors (`puerta`) lead to other levels: a
-street seen from the side, a world map. `make_tileset.py` makes `plano.tsx`.
+triggers bring it nearer). Doors (`door`) lead to other levels: a
+street seen from the side, a world map. `make_tileset.py` makes `plan.tsx`.
 
 ## A building in a street, in the same map
 
 A side level can hold buildings of `tiled_building.py` behind its path: an
-object `edificio` (building), a point, with `plano` (plan), the building's
-`.tmx`, and `puerta`, which of its doors to the outside on floor 0 (door
+object `building`, a point, with `plan`, the building's
+`.tmx`, and `door`, which of its doors to the outside on floor 0 (door
 tiles in its outermost wall; 0, the one nearest the middle of its bottom
 edge). The building is built behind the path, turned so that that door
 opens onto the back of the path at the point, its floor 0 at the ground
@@ -445,15 +443,15 @@ the player leaves the path and walks freely in the building, with the
 chase camera, by storeys as in a building of its own; out through the
 door, back on the path, seen from the side again. The engine keeps the
 building's box as a place off the paths (`movezone` in `mapgraph`).
-`tools/tiled/conjunto.tmx` is the street of `calle.tmx` with the castle of
-`castillo.tmx` behind it, its gate halfway along:
+`tools/tiled/town.tmx` is the street of `lane.tmx` with the castle of
+`castle.tmx` behind it, its gate halfway along:
 
-    python3 tools/tiled_side.py tools/tiled/conjunto.tmx .
+    python3 tools/tiled_side.py tools/tiled/town.tmx .
 
 ## Streets and buildings in a world map
 
 A path of `tiled_world.py` can be a whole side level: a polyline in
-`caminos` with the property `nivel` (level), the level's `.tmx`. The path
+`paths` with the property `level`, the level's `.tmx`. The path
 runs straight then, north, south, east or west, from the square at one end
 to the square at the other (a little off is put straight), and the level
 is built in the middle of it, of cubes, its front (where the camera is) to
@@ -461,13 +459,13 @@ the left as the path goes, its ground at the height of the world there:
 the world is flattened under it, and at its ends as high as its first and
 last columns, for the rest of the path to come up to them. Along it the
 camera stays in front of it, as in the level on its own (`moveedge`'s last
-argument); its buildings (`edificio`) come with it, behind it, walked into
+argument); its buildings (`building`) come with it, behind it, walked into
 through their doors. Its floors, lamps, lit windows, fog, floors that
-behave (`suelo`) and doors are the world's. `tools/tiled/comarca.tmx` is a
-world of four squares, the street of `conjunto.tmx` with its castle
-between two of them:
+behave (`surface`) and doors are the world's. `tools/tiled/county.tmx` is
+a world of four squares, the street of `town.tmx` with its castle between
+two of them:
 
-    python3 tools/tiled_world.py tools/tiled/comarca.tmx .
+    python3 tools/tiled_world.py tools/tiled/county.tmx .
 
 From the square where the player starts, east: the street, seen from the
 side; halfway along, up into the castle's gate, seen from above by
@@ -492,17 +490,16 @@ player stands on.
 
 ## Grass, rays of light and particles
 
-The material `hierba` grows blades of grass on its tops, that sway
+The material `grass` grows blades of grass on its tops, that sway
 (`texgrass`, blades made by `make_textures.py`; how high, `grassheight` in
 the map's art, and how far they are seen, `grassdist`, in
 `games/platformer.cfg`). Torches show their light's rays in the air
-(volumetric light; `rayos` on `antorcha`, `farol`, `farola` and `luz` turns
-them on or off; `volscale` and `volcolour` in a map's art make them
-stronger or weaker). The importers' object `particulas`, with `tipo`, puts
-particles at its point: `fuego` (fire and smoke), `humo` (smoke), `vapor`
-(steam), `fuente` (a fountain), `nieve` (snow) and `hojas` (leaves), these
-two falling over an area of `radio` from `altura` above; `escala` and
-`color` change them. The castle smokes from its keep.
+(volumetric light; `rays` on `torch`, `lantern`, `streetlamp` and `light`
+turns them on or off; `volscale` and `volcolour` in a map's art make them
+stronger or weaker). The importers' object `particles`, with `kind`, puts
+particles at its point: `fire` (fire and smoke), `smoke`, `steam`,
+`fountain`, `snow` and `leaves`, these two falling over an area of `radius` from `height` above; `scale` and
+`colour` change them. The castle smokes from its keep.
 
 The wind blows where `windyaw` says (as the sun's yaw) and as fast as
 `windspeed` (units a second, 24 a breeze): the grass sways with it, more in
@@ -520,12 +517,12 @@ Fog can lie low on the ground: `heightfog` (how thick: at 1, 100 units of
 it let a third of the light through), `heightfogbase` (the height it is
 thickest at, and below), `heightfogfalloff` (how high it rises, thinning
 out) and `heightfogcolour` (0: as the fog's, `fogcolour`), in a map's art;
-the importers write them from the map's properties `niebla`,
-`niebla_altura` and `niebla_color`, at the level's lowest ground (by the
+the importers write them from the map's properties `fog`,
+`fog_height` and `fog_colour`, at the level's lowest ground (by the
 water, in a world map). Banks of fog of their own, round and soft and
 thickest in the middle, are `fogvolume X Y Z RX RY RZ DENSITY [COLOUR]`
-(the four nearest the camera are drawn); in Tiled, the object `niebla`,
-with `radio`, `alto`, `densidad` and `color`, puts one over the ground under
+(the four nearest the camera are drawn); in Tiled, the object `fog`, with
+`radius`, `tall`, `density` and `colour`, puts one over the ground under
 its point, and from Python `harmosmap.fog_volume()` and `fog_cfg()`. Fog is
 no brighter than what it lies over, give or take: in a dark cave it doesn't
 glow. The world map has a mist by its lake, and the cave of
@@ -533,60 +530,60 @@ glow. The world map has a mist by its lake, and the cave of
 
 ## Special materials of their own
 
-Besides water1..4, lava1..4 and glass1..4, `config/especiales.cfg` makes
+Besides water1..4, lava1..4 and glass1..4, `config/specials.cfg` makes
 kinds of water, lava and glass of their own, each with its settings
 (`matkind NAME water|lava|glass`, `matkindset NAME SETTING VALUES`): rivers
-that flow one way or another (`rio_este`, `rio_oeste`, `rio_norte`,
-`rio_sur`: their waves go with them, and they push what is in them),
-a lake, a swamp, lava that flows (`colada_*`) and ice. In the editor they
-are `/editmat rio_este` and the rest; maps keep their names, and from
-Python they are `lm.kind("rio_este")`:
+that flow one way or another (`river_east`, `river_west`, `river_north`,
+`river_south`: their waves go with them, and they push what is in them),
+a lake, a swamp, lava that flows (`lavaflow_*`) and ice. In the editor they
+are `/editmat river_east` and the rest; maps keep their names, and from
+Python they are `lm.kind("river_east")`:
 
-    m.set_material((x0, y0, z0), (x1, y1, z1), lm.kind("rio_este"))
+    m.set_material((x0, y0, z0), (x1, y1, z1), lm.kind("river_east"))
 
-In Tiled they are painted: the tileset `tools/tiled/especiales.tsx`
-(`make_tileset.py` makes it) has a tile for each, of property `especial`:
-`agua`, `lava`, `cristal`, `muerte` (what kills), `clip` (an invisible
-wall) and the kinds of `config/especiales.cfg`, rivers with an arrow the
-way they flow. In a side level, a tile layer `especial` sets its tile's
-cell across the whole depth of the path (the street of `calle.tmx` has a
-ditch of water); in a world map, a layer `especial` over the terrain makes
-the water of its cells of that kind, or lava, and `muerte` and `clip` go
-from the bottom up over the ground; in a building, `especial_N` on floor N
-fills what `vacio` dug into it with water or lava (a pool, a moat), and
-`muerte` and `clip` the whole storey. From Python:
+In Tiled they are painted: the tileset `tools/tiled/specials.tsx`
+(`make_tileset.py` makes it) has a tile for each, of property `special`:
+`water`, `lava`, `glass`, `death` (what kills), `clip` (an invisible
+wall) and the kinds of `config/specials.cfg`, rivers with an arrow the
+way they flow. In a side level, a tile layer `special` sets its tile's
+cell across the whole depth of the path (the street of `lane.tmx` has a
+ditch of water); in a world map, a layer `special` over the terrain makes
+the water of its cells of that kind, or lava, and `death` and `clip` go
+from the bottom up over the ground; in a building, `special_N` on floor N
+fills what `empty` dug into it with water or lava (a pool, a moat), and
+`death` and `clip` the whole storey. From Python:
 `harmosmap.special_material(name)`.
 
-Floors that behave: how one goes on a floor, apart from how it looks.
-`config/suelos.cfg` has classes of them (`suelo NAME`, `sueloset NAME KEY
-VALUE`): ice (`hielo`, that one slides on), mud (`barro`, that one sinks
-into a little and goes slowly in), quicksand (`arenas_movedizas`, that
-swallows whoever stays on it), sticky (`pegajoso`), bouncing (`rebota`) and
-embers (`brasas`, that burn). The engine knows `velocidad`, `agarre`
-(grip: how quickly one starts, turns and stops), `salto`, `rebote` (what
-one keeps of one's fall, bounced back up), `hunde` and `hundevel` (how deep
-and how fast one sinks in: the model is drawn lower, slower the deeper)
-and `traga` (one goes on sinking, and dies all under). Any other property
-is the game's: Lua hears of the player going onto a class with one, being
-on it and leaving it (`config/rpg/utilities/suelos.lua`: a function by the
-property's name in `suelos_props`; `quema` is there, as an example).
+Surfaces, floors that behave: how one goes on a floor, apart from how it
+looks. `config/surfaces.cfg` has classes of them (`surface NAME`,
+`surfaceset NAME KEY VALUE`): `ice`, that one slides on, `mud`, that one
+sinks into a little and goes slowly in, `quicksand`, that swallows whoever
+stays on it, `sticky`, `bouncy` and `embers`, that burn. The engine knows
+`speed`, `grip` (how quickly one starts, turns and stops), `jump`,
+`bounce` (what one keeps of one's fall, bounced back up), `sink` and
+`sinkspeed` (how deep and how fast one sinks in: the model is drawn lower,
+slower the deeper) and `swallow` (one goes on sinking, and dies all
+under). Any other property is the game's: Lua hears of the player going
+onto a class with one, being on it and leaving it
+(`config/rpg/utilities/surfaces.lua`: a function by the property's name in
+`surface_props`; `burn` is there, as an example).
 
-A material's texture can be of a class: `texsuelo CLASS` in
+A material's texture can be of a class: `texsurface CLASS` in
 `config/materials.cfg` (ice slides, snow and sand let one sink a little,
 wet stone grips less), wherever it is, with nothing painted: what looks
-like ice, is. Materials made for it: `barro` (mud), `arenas_movedizas`
-(quicksand), `brasas` (embers, glowing), `resina` (sticky resin) and
-`seta` (a mushroom's cap, that bounces), their textures from
-`make_textures.py`. `/echo (sueloaqui)` says what the player is on.
+like ice, is. Materials made for it: `mud`, `quicksand`, `embers`
+(glowing), `resin` (sticky) and `mushroom` (a mushroom's cap, that
+bounces), their textures from `make_textures.py`. `/echo (surfacehere)`
+says what the player is on.
 
 Where else: zones (boxes) of the map, that win over the texture under them
-(mud that looks like earth, a hidden trap): `suelozona NAME X1 Y1 Z1 X2 Y2 Z2` in its
-`-art.cfg`, cleared as a map starts; one is on a zone with one's feet in it
-or on its top. In Tiled, a tile layer `suelo` with the tiles of
-`tools/tiled/suelos.tsx` (`make_tileset.py` makes it, from
-`config/suelos.cfg`), painted on the ground they are (side levels; the
-street of `calle.tmx` has a stretch of each). From Python:
-`harmosmap.suelo_zone()` and `suelo_cfg()`.
+(mud that looks like earth, a hidden trap): `surfacezone NAME X1 Y1 Z1 X2
+Y2 Z2` in its `-art.cfg`, cleared as a map starts; one is on a zone with one's feet in it
+or on its top. In Tiled, a tile layer `surface` with the tiles of
+`tools/tiled/surfaces.tsx` (`make_tileset.py` makes it, from
+`config/surfaces.cfg`), painted on the ground they are (side levels; the
+street of `lane.tmx` has a stretch of each). From Python:
+`harmosmap.surface_zone()` and `surface_cfg()`.
 
 Water foams where it is shallow, by its shores and round what stands in
 it: `waterfoam` (how much, 0 to 1) and `waterfoamwidth` (down to how deep)
@@ -602,21 +599,21 @@ wood, roof tiles, metal, glass, lit windows, grass, sand, snow ... A comment
 above each one says what it is. In a map's art file:
 
     exec "config/materials.cfg"
-    mat_ladrillo
-    mat_ventana_luz
+    mat_brick
+    mat_lit_window
 
 Each call adds one slot, after the ones already there. What they do:
 
-* shine (`specscale`, `gloss`), as wet rock (`roca_mojada`) or metal;
-* reflection of the nearest `envmap` entity (`roca_mojada`,
-  `metal_pulido`, `cristal`);
+* shine (`specscale`, `gloss`), as wet rock (`wet_rock`) or metal;
+* reflection of the nearest `envmap` entity (`wet_rock`,
+  `polished_metal`, `glass`);
 * reflection of what is in the picture (screen reflections, `ssr`) on the
-  most polished (`gloss` 2: `marmol`, `adoquin_mojado`, `hielo`,
-  `roca_mojada`, `metal_pulido`), as much as their `specscale` and
+  most polished (`gloss` 2: `marble`, `wet_cobbles`, `ice`,
+  `wet_rock`, `polished_metal`), as much as their `specscale` and
   `ssrscale` (0.6) say, up to `ssrdist` (384) away; `ssr 0` turns them
   off, `ssrdebug 1` shows where they are found (green) and not (blue);
-* transparency (`cristal`): the cubes need the `alpha` material;
-* light of their own (`ventana_luz`, `lampara`, `cristal_luz`): it only
+* transparency (`glass`): the cubes need the `alpha` material;
+* light of their own (`lit_window`, `lamp`, `lit_glass`): it only
   makes the surface bright; to light what is around, add a light.
 
 `materials.py` does the bookkeeping from Python: `Palette(art)` gives the
@@ -633,9 +630,9 @@ can say `maphour = 21`: day and night go by from that hour (street lamps
 are light group 1, windows group 2; `pathlevel.lua`).
 
 `texparam slot name x y z w` changes a shader value of a slot while
-playing. The day and night script uses it: `daynight_glow("ventana_luz",
+playing. The day and night script uses it: `daynight_glow("lit_window",
 r, g, b, on, off)` lights the windows from hour `on` to hour `off`.
 
-`examples/materials_gallery.py` makes `materiales`, a street with a column
+`examples/materials_gallery.py` makes `materials`, a street with a column
 of each material at dusk. `make_textures.py` draws the window textures in
 `media/textures/harmos`.
