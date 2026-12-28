@@ -974,10 +974,13 @@ namespace view
 			// player to it, under the cut, all that is there is drawn)
 			// The cut's height as it is drawn: none where nothing is cut
 			// (out of doors), all of the walls there
+			// (going in under a roof, where it will be once it has come
+			// down: the camera doesn't rush in under the roof meanwhile)
 			float cutz = 1e9f;
-			if(storeycut && storeyz > -1e5f && storeyopen < 1)
+			bool goingin = storeyseen && lastmillis - storeyseen < 400;
+			if(storeycut && storeyz > -1e5f && (storeyopen < 1 || goingin))
 			{
-				float k = storeyopen * storeyopen * (3 - 2 * storeyopen);
+				float k = goingin ? 0.0f : storeyopen * storeyopen * (3 - 2 * storeyopen);
 				cutz = storeyz + k * camstoreyopen;
 			}
 			if(len > 0 && (!storeycut || freepos.z < cutz + 8))
