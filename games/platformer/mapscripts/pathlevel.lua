@@ -13,6 +13,10 @@ local function onpath()
 	e.profile_side()
 	-- variables are set by assigning them, commands are called
 	e.moveprofile = 3
+	-- the camera's inertia: following the player, turning on the bends, up
+	-- in the squares, in and out of the buildings (profile_side's 120 is quick
+	-- for the paths' long lens)
+	e.camsmooth = 300
 	-- aliases come to Lua as functions: getalias gives their text
 	e.movepathwidth = tonumber(e.getalias("mappathwidth")) or 32
 	e.movecamleft = 0 -- mapgraph may say otherwise
