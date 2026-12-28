@@ -366,6 +366,22 @@ namespace game
 
 		hud_right = w / scale, hud_bottom = h / scale; // top and left are ALWAYS 0
 
+		if(view::camerainside())
+		{
+			// the camera inside a wall: black, until it is out
+			sethudnotextureshader();
+			gle::colorf(0, 0, 0);
+			gle::defvertex(2);
+			gle::begin(GL_TRIANGLE_STRIP);
+			gle::attribf(0, 0); gle::attribf(hud_right, 0);
+			gle::attribf(0, hud_bottom); gle::attribf(hud_right, hud_bottom);
+			gle::end();
+			sethudshader();
+			gle::colorf(1, 1, 1);
+			gle::defvertex(2);
+			gle::deftexcoord0();
+		}
+
 		if(rpggui::open()) {}
 		else if(camera::cutscene) camera::render(ceil(hud_right), ceil(hud_bottom));
 		else

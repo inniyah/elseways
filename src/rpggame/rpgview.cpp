@@ -657,6 +657,9 @@ namespace view
 	// which way the follow camera looks, if it is the one in use: the
 	// minimap turns with it rather than with the player, who turns about
 	// whenever it goes the other way along a path
+	static bool caminside = false;
+	bool camerainside() { return caminside; }
+
 	bool camerayaw(float &yaw)
 	{
 		if(!followyawset) return false;
@@ -969,11 +972,34 @@ namespace view
 			// down, the slope turned up by hand, it would go into the walls,
 			// or under the floor: there they stop it, as elsewhere; from the
 			// player to it, under the cut, all that is there is drawn)
-			float cutz = storeyz > -1e5f ? storeyz : focus.z + camstorey;
-			if(len > 0 && (!storeycut || freepos.z < cutz))
+			// The cut's height as it is drawn: none where nothing is cut
+			// (out of doors), all of the walls there
+			float cutz = 1e9f;
+			if(storeycut && storeyz > -1e5f && storeyopen < 1)
 			{
-				float hit = raycube(focus, vec(ray).div(len), len, RAY_CLIPMAT|RAY_POLY);
-				if(hit < len) show = freepos = vec(focus).add(vec(ray).mul(max(hit - camradius, 4.0f) / len));
+				float k = storeyopen * storeyopen * (3 - 2 * storeyopen);
+				cutz = storeyz + k * camstoreyopen;
+			}
+			if(len > 0 && (!storeycut || freepos.z < cutz + 8))
+			{
+				// a thin cone of rays, not one: the view's near edge, beside
+				// the camera, mustn't go into a wall it passes close to
+				vec fwd = vec(ray).div(len), right, up;
+				right.cross(fwd, vec(0, 0, 1));
+				if(right.iszero()) right = vec(1, 0, 0);
+				right.normalize();
+				up.cross(right, fwd).normalize();
+				float limit = len, edge = max(camradius, 6.0f);
+				loopi(5)
+				{
+					vec to = vec(ray);
+					if(i) to.add(vec(i < 3 ? right : up).mul(i&1 ? edge : -edge));
+					float l = to.magnitude();
+					if(l <= 0) continue;
+					float hit = raycube(focus, to.div(l), l, RAY_CLIPMAT|RAY_POLY);
+					if(hit < l) limit = min(limit, len * hit / l);
+				}
+				if(limit < len) show = freepos = vec(focus).add(vec(fwd).mul(max(limit - camradius, 4.0f)));
 			}
 			// looking at the player
 			float fyaw, fpitch;
@@ -1039,6 +1065,16 @@ namespace view
 
 		camera1 = &tempcamera;
 		detachedcamera = true;
+		// inside a wall or the ground for a moment (pulled through one): the
+		// view shows nothing then, rather than the world from inside out
+		{
+			vec look = vec(d->o).sub(campos);
+			float l = look.magnitude();
+			// (not where the view is cut: in front of the cut on a path, or
+			// over it by storeys, the wall it is in isn't drawn)
+			bool cutaway = viewcut > 0 && (viewcutsection ? campos.z > viewcutfloor : true);
+			caminside = !cutaway && l > 1 && raycube(campos, look.div(l), 1, RAY_CLIPMAT) <= 0;
+		}
 		return true;
 	}
 

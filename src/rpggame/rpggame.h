@@ -368,6 +368,7 @@ namespace view
 	extern bool mousemove(int &dx, int &dy, float &cursens);
 	extern bool recomputecamera(physent *&camera1, physent &tempcamera, bool &detachedcamera);
 	extern bool camerayaw(float &yaw);
+	extern bool camerainside(); // the camera is inside a wall or the ground: nothing to show
 	extern void premove(rpgent *d);
 	extern void postmove(rpgent *d);
 	extern bool usenearby();
