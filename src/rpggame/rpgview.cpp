@@ -963,10 +963,14 @@ namespace view
 			// it, and slides along it as it is pulled
 			vec show = freepos, ray = vec(freepos).sub(focus);
 			float len = ray.magnitude();
-			// (by storeys nothing stops it: what is between it and the player
-			// is cut away, and the walls the cut leaves are lower than the
-			// camera, which looks over them)
-			if(len > 0 && !storeycut)
+			// (by storeys nothing stops it while it is over the cut: what is
+			// between it and the player is cut away, and the walls the cut
+			// leaves are lower than the camera, which looks over them. Lower
+			// down, the slope turned up by hand, it would go into the walls,
+			// or under the floor: there they stop it, as elsewhere; from the
+			// player to it, under the cut, all that is there is drawn)
+			float cutz = storeyz > -1e5f ? storeyz : focus.z + camstorey;
+			if(len > 0 && (!storeycut || freepos.z < cutz))
 			{
 				float hit = raycube(focus, vec(ray).div(len), len, RAY_CLIPMAT|RAY_POLY);
 				if(hit < len) show = freepos = vec(focus).add(vec(ray).mul(max(hit - camradius, 4.0f) / len));
