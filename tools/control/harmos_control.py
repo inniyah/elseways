@@ -6,7 +6,9 @@ run CubeScript in it, hear what it says. Protocol version 0
 
     with hc.Client() as game:              # the game, started with --control
         print(game.exec("echo (+ 1 2)"))   # its console's lines and result
-        game.subscribe(["console"], lambda ev: print(ev["text"]))
+        game.set("camsmooth", 250)
+        print(game.get("camsmooth")["value"])
+        game.subscribe(["console", "var"], print)
 
 Requests wait for their answer; events (what the game says when it says it)
 go to the function given to subscribe, from a thread of the client's own.
@@ -111,9 +113,29 @@ class Client:
         (an error in the code doesn't raise)."""
         return Result(self._send("exec", {"code": code}))
 
+    def get(self, name):
+        """What is known of a variable, alias or command: a dict with name,
+        type (int, float, string, alias, command), value; min, max for
+        numbers; persist, readonly, mapvar when they are so."""
+        return self.request("get", name=name)["ident"]
+
+    def set(self, name, value):
+        """Set a variable (checked as the console does: a value out of its
+        range is put in it, with an error) or an alias; what get gives after."""
+        msg = self._send("set", {"name": name, "value": value})
+        if not msg.get("ok") and "ident" not in msg:
+            raise ControlError(msg.get("error") or "error")
+        return msg["ident"]
+
+    def list(self, what="all", prefix="", values=False):
+        """The variables, commands or aliases (what: vars, commands, aliases,
+        all) whose names start with prefix, by name; with their values if
+        asked."""
+        return self.request("list", what=what, prefix=prefix, values=values)["items"]
+
     def subscribe(self, events, handler=None):
-        """Hear of events ("console"): each goes to handler (a dict, with
-        "event"), and to the handlers given before."""
+        """Hear of events ("console", "var", "map"): each goes to handler
+        (a dict, with "event"), and to the handlers given before."""
         if handler:
             self._handlers.append(handler)
         return self.request("subscribe", events=list(events))

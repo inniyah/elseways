@@ -6,7 +6,8 @@ in its own console, and what the game says shows here.
     python3 tools/control/console.py [--port PORT] [--host HOST]
 
 Lines are CubeScript (map county, camsmooth 250, luacall ...); their
-result, if any, is shown after "=". Up and down go through the history
+result, if any, is shown after "=". Tab completes the names of variables,
+commands and aliases. Up and down go through the history
 (kept in ~/.harmos_console_history). If the game isn't there, or goes, it
 waits for it and connects again. Ctrl-D or /quit leaves the console; the
 game goes on.
@@ -40,6 +41,8 @@ class Console:
     def __init__(self, host, port):
         self.host, self.port = host, port
         self.client = None
+        self.names = []
+        self.matches = []
         self.lock = threading.Lock()
 
     def show(self, text):
@@ -65,7 +68,7 @@ class Console:
         while True:
             try:
                 c = hc.Client(self.host, self.port).connect()
-            except (OSError, hc.ControlError) as e:
+            except (OSError, hc.ControlError):
                 if not said:
                     print(colour("warn", "-- waiting for the game on %s:%d (start it with --control)"
                                  % (self.host, self.port)))
@@ -78,7 +81,18 @@ class Console:
             print(colour("echo", "-- connected to %s %s (protocol %s)"
                          % (h.get("engine"), h.get("version"), h.get("protocol"))))
             self.client = c
+            try:
+                self.names = sorted(i["name"] for i in c.list())
+            except hc.ControlError:
+                self.names = []
             return c
+
+    def complete(self, text, state):
+        """Tab: the names of variables, commands and aliases (of the word
+        being typed)."""
+        if state == 0:
+            self.matches = [n for n in self.names if n.startswith(text)]
+        return self.matches[state] if state < len(self.matches) else None
 
     def run(self):
         if readline:
@@ -87,6 +101,9 @@ class Console:
             except OSError:
                 pass
             readline.set_history_length(1000)
+            readline.set_completer(self.complete)
+            readline.set_completer_delims(" \t\n;[]()\"$@")
+            readline.parse_and_bind("tab: complete")
         self.connect()
         try:
             while True:

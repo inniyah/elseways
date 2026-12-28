@@ -18,9 +18,12 @@ or from the game's console: `/controllisten [PORT]`, `/controlstop`, and
 127.0.0.1 only: tools on the same machine. At most 8 tools at once.
 
 The reference client is `tools/control/harmos_control.py` (Python, standard
-library only), and `tools/control/console.py` a console built on it:
+library only). On it, `tools/control/console.py` is a console, and
+`tools/control/panel.py` a panel (PySide6: `pip install PySide6-Essentials`)
+with the console, the variables and the maps, built from Tiled and loaded:
 
     python3 tools/control/console.py [--port PORT]
+    python3 tools/control/panel.py [--port PORT]
 
 ## Messages
 
@@ -50,7 +53,7 @@ the game for as long as it takes, as it would from the console.
 On connecting, the game sends:
 
     {"event": "hello", "protocol": 0, "engine": "Harmos", "version": "0.2.0",
-     "capabilities": ["exec", "subscribe", "console"]}
+     "capabilities": ["exec", "get", "set", "list", "subscribe", "console", "var", "map"]}
 
 `capabilities` lists the ops and events it knows; tools check them before
 using anything beyond the core, and new ones are added there without
@@ -74,9 +77,42 @@ command's return), as a string; `output`, the console lines it wrote,
 without their colours. If it wrote an error line, `ok` is `false` and
 `error` is the first one; `result` and `output` are there anyway.
 
+### get
+
+    {"id": 2, "op": "get", "name": "camsmooth"}
+    {"id": 2, "ok": true, "ident": {"name": "camsmooth", "type": "int",
+     "min": 0, "max": 10000, "persist": true, "value": 300}}
+
+What is known of a variable, an alias or a command. `type` is `int`,
+`float`, `string`, `alias` or `command`; numbers have `min` and `max`
+(a variable with `min` above `max` is read-only), and `hex` if shown in
+hexadecimal (colours); `persist` (saved in the player's configuration),
+`readonly` and `mapvar` (a map's own, reset with each map) are there when
+true. Commands have `args`, the letters of their arguments, and no
+`value`.
+
+### set
+
+    {"id": 3, "op": "set", "name": "camsmooth", "value": 250}
+    {"id": 3, "ok": true, "ident": {..., "value": 250}}
+
+Sets a variable, as the console does (a value out of its range goes to its
+edge, and the answer is an error with the variable as it is left), or an
+alias (its value, as a string). The answer has the ident as `get` gives
+it. Commands can't be set.
+
+### list
+
+    {"id": 4, "op": "list", "what": "vars", "prefix": "cam", "values": true}
+    {"id": 4, "ok": true, "items": [{"name": "camcollide", ...}, ...]}
+
+The variables (`vars`), `commands`, `aliases` or `all` (by default) whose
+names start with `prefix` (`""` by default), sorted by name, each as `get`
+gives it; with their values only if `values` is true.
+
 ### subscribe, unsubscribe
 
-    {"id": 2, "op": "subscribe", "events": ["console"]}
+    {"id": 5, "op": "subscribe", "events": ["console", "var", "map"]}
 
 Starts (or stops) the events named for this tool.
 
@@ -89,10 +125,24 @@ Every line the game's console gets, as it gets it: `kind` is `info`,
 colours. The lines an `exec` writes come as events too, to whoever is
 subscribed, besides going in its answer's `output`.
 
+### var
+
+    {"event": "var", "name": "camsmooth", "value": 250}
+
+A variable changed, whoever changed it (a tool, the console, a script, the
+game): looked for ten times a second, so a variable that changes faster
+comes at its last value. Read-only variables (the engine's figures, as
+`lastmillis`) don't come.
+
+### map
+
+    {"event": "map", "name": "county"}
+
+A map was loaded.
+
 ## What is coming
 
-Planned, in this order (see the design notes): `get`, `set` and `list` for
-variables and commands, with `var` and `map` events; debug actions as
-named commands (`dev.*`); edition (`edit.*`) and the game's state
+Planned, in this order (see the design notes): debug actions as named
+commands (`dev.*`); edition (`edit.*`) and the game's state
 (`game.*`) as their own namespaces, each announced in `capabilities`. A
 build of the game for players will leave the channel out.

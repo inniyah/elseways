@@ -22,7 +22,9 @@ Check the "Inspiration" and the "Features" sections for a general idea.
 
 Started with `--control`, the game listens for tools on 127.0.0.1 (a TCP
 connection, lines of JSON: `docs/control-protocol.md`).
-`tools/control/console.py` is a console for it, outside the game window.
+`tools/control/console.py` is a console for it, outside the game window, and
+`tools/control/panel.py` a panel (PySide6) with the console, the variables and
+the maps, built from Tiled and loaded.
 
 # List of Features
 

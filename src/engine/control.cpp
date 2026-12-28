@@ -8,7 +8,10 @@
 //
 //   {"id": 1, "op": "exec", "code": "map county"}
 //   -> {"id": 1, "ok": true, "result": "", "output": ["..."]}
-//   {"id": 2, "op": "subscribe", "events": ["console"]}
+//   {"id": 2, "op": "get", "name": "camsmooth"}
+//   -> {"id": 2, "ok": true, "ident": {"name": "camsmooth", "type": "int",
+//       "min": 0, "max": 10000, "persist": true, "value": 300}}
+//   {"id": 3, "op": "subscribe", "events": ["console", "var", "map"]}
 //   -> {"event": "console", "kind": "info", "text": "..."} for each line
 //
 // The game goes on as it is with no tools connected, and with tools that
@@ -26,7 +29,7 @@ namespace control
     static const int MAXOUT = 8<<20;     // what a client hasn't read yet, at most
     static const int MAXTOOLS = 8;
 
-    enum { EV_CONSOLE = 1<<0 };
+    enum { EV_CONSOLE = 1<<0, EV_VAR = 1<<1, EV_MAP = 1<<2 };
 
     struct client
     {
@@ -276,7 +279,7 @@ namespace control
         jkraw(m, "protocol", proto);
         jkstr(m, "engine", "Harmos");
         jkstr(m, "version", version);
-        jkraw(m, "capabilities", "[\"exec\",\"subscribe\",\"console\"]");
+        jkraw(m, "capabilities", "[\"exec\",\"get\",\"set\",\"list\",\"subscribe\",\"console\",\"var\",\"map\"]");
         m.add('}');
         send(c, m);
     }
@@ -335,6 +338,250 @@ namespace control
         lines.deletearrays();
     }
 
+
+    // ---- variables, commands and aliases ----
+
+    static const char *identtype(const ident &id)
+    {
+        switch(id.type)
+        {
+            case ID_VAR: return "int";
+            case ID_FVAR: return "float";
+            case ID_SVAR: return "string";
+            case ID_ALIAS: return "alias";
+            default: return "command";
+        }
+    }
+
+    static bool listed(const ident &id)
+    {
+        if(id.flags&IDF_UNKNOWN) return false;
+        switch(id.type)
+        {
+            case ID_VAR: case ID_FVAR: case ID_SVAR: case ID_COMMAND: return true;
+            case ID_ALIAS: return !(id.flags&IDF_ARG);
+            default: return false;
+        }
+    }
+
+    static void jnum(vector<char> &out, double d)
+    {
+        defformatstring(n, "%.9g", d);
+        out.put(n, strlen(n));
+    }
+
+    static void jkval(vector<char> &out, const ident &id)
+    {
+        jkey(out, "value");
+        switch(id.type)
+        {
+            case ID_VAR: jnum(out, *id.storage.i); break;
+            case ID_FVAR: jnum(out, *id.storage.f); break;
+            case ID_SVAR: jstr(out, *id.storage.s); break;
+            case ID_ALIAS:
+            {
+                tagval v;
+                v.setnull();
+                ((ident &)id).getval(v);
+                jstr(out, v.getstr());
+                v.cleanup();
+                break;
+            }
+            default: out.put("null", 4); break;
+        }
+    }
+
+    // what is known of an ident: name, type, and for variables their value,
+    // range and flags, for commands their arguments; with its value or not
+    static void identinfo(vector<char> &out, const ident &id, bool value)
+    {
+        vector<char> m;
+        m.add('{');
+        jkstr(m, "name", id.name);
+        jkstr(m, "type", identtype(id));
+        switch(id.type)
+        {
+            case ID_VAR:
+                jkey(m, "min"); jnum(m, id.minval);
+                jkey(m, "max"); jnum(m, id.maxval);
+                if(id.flags&IDF_HEX) jkraw(m, "hex", "true");
+                break;
+            case ID_FVAR:
+                jkey(m, "min"); jnum(m, id.minvalf);
+                jkey(m, "max"); jnum(m, id.maxvalf);
+                break;
+            case ID_COMMAND:
+                jkstr(m, "args", id.args ? id.args : "");
+                break;
+        }
+        if(id.type <= ID_SVAR)
+        {
+            if(id.flags&IDF_PERSIST) jkraw(m, "persist", "true");
+            if(id.flags&IDF_READONLY) jkraw(m, "readonly", "true");
+            if(id.flags&IDF_OVERRIDE) jkraw(m, "mapvar", "true");
+        }
+        if(value && id.type != ID_COMMAND) jkval(m, id);
+        m.add('}');
+        out.put(m.getbuf(), m.length());
+    }
+
+    static void answer(client &c, const jvalue *id, vector<char> &body, bool good = true, const char *err = NULL)
+    {
+        vector<char> m;
+        m.add('{');
+        jkid(m, id);
+        jkraw(m, "ok", good ? "true" : "false");
+        if(err) jkstr(m, "error", err);
+        if(body.length()) { m.add(','); m.put(body.getbuf(), body.length()); }
+        m.add('}');
+        send(c, m);
+    }
+
+    static void list(client &c, const jvalue *rid, const jvalue *req)
+    {
+        const char *what = req->get("what") && req->get("what")->s() ? req->get("what")->s() : "all";
+        const char *prefix = req->get("prefix") && req->get("prefix")->s() ? req->get("prefix")->s() : "";
+        const jvalue *withvals = req->get("values");
+        bool values = withvals && withvals->type == jvalue::BOOL && withvals->b;
+        int want = 0;
+        if(!strcmp(what, "all")) want = ~0;
+        else if(!strcmp(what, "vars")) want = (1<<ID_VAR)|(1<<ID_FVAR)|(1<<ID_SVAR);
+        else if(!strcmp(what, "commands")) want = 1<<ID_COMMAND;
+        else if(!strcmp(what, "aliases")) want = 1<<ID_ALIAS;
+        else { defformatstring(e, "list: no %s (vars, commands, aliases, all)", what); error(c, rid, e); return; }
+        vector<ident *> found;
+        int plen = strlen(prefix);
+        enumerate(idents, ident, id,
+        {
+            if(listed(id) && want&(1<<id.type) && !strncmp(id.name, prefix, plen)) found.add(&id);
+        });
+        found.sort([](ident *a, ident *b) { return strcmp(a->name, b->name) < 0; });
+        vector<char> body;
+        jstr(body, "items");
+        body.add(':');
+        body.add('[');
+        loopv(found)
+        {
+            if(i) body.add(',');
+            identinfo(body, *found[i], values);
+        }
+        body.add(']');
+        answer(c, rid, body);
+    }
+
+    static void get(client &c, const jvalue *rid, const char *name)
+    {
+        ident *id = name ? idents.access(name) : NULL;
+        if(!id || !listed(*id)) { defformatstring(e, "no %s", name ? name : "name"); error(c, rid, e); return; }
+        vector<char> body;
+        jstr(body, "ident");
+        body.add(':');
+        identinfo(body, *id, true);
+        answer(c, rid, body);
+    }
+
+    static void set(client &c, const jvalue *rid, const char *name, const jvalue *val)
+    {
+        ident *id = name ? idents.access(name) : NULL;
+        if(!id || !listed(*id) || id->type == ID_COMMAND) { defformatstring(e, "no variable %s", name ? name : "name"); error(c, rid, e); return; }
+        if(!val || (val->type != jvalue::NUM && val->type != jvalue::STR && val->type != jvalue::BOOL)) { error(c, rid, "set: a value, a number or a string"); return; }
+        double num = val->type == jvalue::NUM ? val->num : val->type == jvalue::BOOL ? (val->b ? 1 : 0) : strtod(val->s(), NULL);
+        string text;
+        if(val->type == jvalue::STR) copystring(text, val->s());
+        else if(val->type == jvalue::BOOL) copystring(text, val->b ? "1" : "0");
+        else formatstring(text, "%.9g", val->num);
+
+        vector<char *> lines;
+        vector<char *> *was = capture;
+        bool waserror = capturederror;
+        capture = &lines;
+        capturederror = false;
+        switch(id->type)
+        {
+            case ID_VAR: setvarchecked(id, int(num)); break;
+            case ID_FVAR: setfvarchecked(id, float(num)); break;
+            case ID_SVAR: setsvarchecked(id, text); break;
+            case ID_ALIAS: alias(id->name, text); break;
+        }
+        bool failed = capturederror;
+        capture = was;
+        capturederror = waserror;
+
+        vector<char> body;
+        jstr(body, "ident");
+        body.add(':');
+        identinfo(body, *id, true);
+        const char *first = NULL;
+        loopv(lines) if(lines[i][0] == '!') { first = lines[i] + 1; break; }
+        answer(c, rid, body, !failed, failed ? first : NULL);
+        lines.deletearrays();
+    }
+
+    // the variables' values as last seen, for the var event: compared a few
+    // times a second while a tool listens
+    struct seenvar { ident *id; int i; float f; char *s; };
+    static vector<seenvar> seen;
+    static int seenidents = -1, lastvarcheck = 0;
+
+    static void snapshot()
+    {
+        loopv(seen) delete[] seen[i].s;
+        seen.setsize(0);
+        enumerate(idents, ident, id,
+        {
+            // read-only ones are the engine's figures (lastmillis, stats): they change every frame
+            if(id.type > ID_SVAR || !listed(id) || id.flags&IDF_READONLY) continue;
+            seenvar &v = seen.add();
+            v.id = &id;
+            v.i = id.type == ID_VAR ? *id.storage.i : 0;
+            v.f = id.type == ID_FVAR ? *id.storage.f : 0;
+            v.s = id.type == ID_SVAR ? newstring(*id.storage.s) : NULL;
+        });
+        seenidents = idents.numelems;
+    }
+
+    static void checkvars()
+    {
+        bool any = false;
+        loopv(clients) if(clients[i]->events&EV_VAR && !clients[i]->dead) { any = true; break; }
+        if(!any) { if(seenidents >= 0) { loopv(seen) delete[] seen[i].s; seen.setsize(0); seenidents = -1; } return; }
+        if(seenidents != idents.numelems) { snapshot(); return; }
+        int now = SDL_GetTicks();
+        if(now - lastvarcheck < 100) return;
+        lastvarcheck = now;
+        loopv(seen)
+        {
+            seenvar &v = seen[i];
+            const ident &id = *v.id;
+            bool changed = false;
+            switch(id.type)
+            {
+                case ID_VAR: if(*id.storage.i != v.i) { v.i = *id.storage.i; changed = true; } break;
+                case ID_FVAR: if(*id.storage.f != v.f) { v.f = *id.storage.f; changed = true; } break;
+                case ID_SVAR: if(strcmp(*id.storage.s, v.s)) { delete[] v.s; v.s = newstring(*id.storage.s); changed = true; } break;
+            }
+            if(!changed) continue;
+            vector<char> m;
+            m.add('{');
+            jkstr(m, "event", "var");
+            jkstr(m, "name", id.name);
+            jkval(m, id);
+            m.add('}');
+            loopvj(clients) if(clients[j]->events&EV_VAR) send(*clients[j], m);
+        }
+    }
+
+    // a map was loaded (worldio.cpp)
+    void mapload(const char *name)
+    {
+        vector<char> m;
+        m.add('{');
+        jkstr(m, "event", "map");
+        jkstr(m, "name", name);
+        m.add('}');
+        loopv(clients) if(clients[i]->events&EV_MAP) send(*clients[i], m);
+    }
+
     static void request(client &c, const char *line, int len)
     {
         jparser parser(line, len);
@@ -361,6 +608,9 @@ namespace control
             if(!code || !code->s()) error(c, id, "exec: no code");
             else exec(c, id, code->s());
         }
+        else if(!strcmp(op, "list")) list(c, id, req);
+        else if(!strcmp(op, "get")) get(c, id, req->get("name") ? req->get("name")->s() : NULL);
+        else if(!strcmp(op, "set")) set(c, id, req->get("name") ? req->get("name")->s() : NULL, req->get("value"));
         else if(!strcmp(op, "subscribe") || !strcmp(op, "unsubscribe"))
         {
             const jvalue *evs = req->get("events");
@@ -370,6 +620,8 @@ namespace control
             {
                 const char *e = evs->items[i]->s();
                 if(e && !strcmp(e, "console")) mask |= EV_CONSOLE;
+                else if(e && !strcmp(e, "var")) mask |= EV_VAR;
+                else if(e && !strcmp(e, "map")) mask |= EV_MAP;
                 else if(!bad) bad = e ? e : "?";
             }
             if(!evs || evs->type != jvalue::ARR) error(c, id, "events: a list of names");
@@ -501,6 +753,7 @@ namespace control
             }
             if(used) c.in.remove(0, used);
         }
+        checkvars();
         loopv(clients)
         {
             client &c = *clients[i];

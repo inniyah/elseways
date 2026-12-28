@@ -531,6 +531,7 @@ extern void addwaterripple(const vec &o, float strength);
 namespace control
 {
     extern void console(int type, const char *text);
+    extern void mapload(const char *name);
     extern void slice();
     extern bool option(const char *arg);
     extern bool listen(int port);

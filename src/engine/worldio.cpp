@@ -1549,6 +1549,7 @@ bool load_world(const char *mname, const char *cname)
         attachentities();
         allchanged(true);
         startmap(cname ? cname : mname);
+        control::mapload(cname ? cname : mname);
 
         if(maptitle[0] && strcmp(maptitle, "Untitled Map by Unknown")) conoutf(CON_ECHO, "%s", maptitle);
     }
