@@ -164,32 +164,124 @@ namespace actors
 		return 1;
 	}
 
-	// sees(id) -> { {id, kind, pos, dist, relation, alive}, ... }
-	// For now a plain loop over the map with the characters' own sight test;
-	// how it is answered may change (grid, PVS, caches) without the scripts
-	// noticing.
+	/// the spatial grid: what is on the map, by squares of GRIDCELL units on
+	/// the ground, so that perception looks only at what is near, not at the
+	/// whole map. Made anew when the world has moved (once a frame, at most).
+
+	static const int GRIDCELL = 128;
+	struct gridentry { uint key; rpgent *d; };
+	static vector<gridentry> grid;
+	static mapinfo *gridmap = NULL;
+	static int gridmillis = -1, gridsize = -1;
+
+	static inline int gridcoord(float v) { return int(floorf(v / GRIDCELL)); }
+	static inline uint gridkey(int x, int y) { return (uint(x + 32768) & 0xFFFF) << 16 | (uint(y + 32768) & 0xFFFF); }
+	static bool gridless(const gridentry &a, const gridentry &b) { return a.key < b.key; }
+
+	static void ensuregrid()
+	{
+		if(!game::curmap) { grid.setsize(0); return; }
+		if(gridmap == game::curmap && gridmillis == lastmillis && gridsize == game::curmap->objs.length()) return;
+		gridmap = game::curmap;
+		gridmillis = lastmillis;
+		gridsize = game::curmap->objs.length();
+		grid.setsize(0);
+		loopv(game::curmap->objs)
+		{
+			rpgent *d = game::curmap->objs[i];
+			vec o = d->feetpos();
+			gridentry &e = grid.add();
+			e.key = gridkey(gridcoord(o.x), gridcoord(o.y));
+			e.d = d;
+		}
+		grid.sort(gridless);
+	}
+
+	// calls f for each entity within radius of o (on the ground), of kind if given
+	template<class F> static void neargrid(const vec &o, float radius, const char *kind, F f)
+	{
+		ensuregrid();
+		if(grid.empty()) return;
+		int x1 = gridcoord(o.x - radius), x2 = gridcoord(o.x + radius),
+		    y1 = gridcoord(o.y - radius), y2 = gridcoord(o.y + radius);
+		float r2 = radius * radius;
+		// when the squares to look in cost more than the whole list (a
+		// search each, of about 8 steps), the list
+		if(float(x2 - x1 + 1) * float(y2 - y1 + 1) * 8 > grid.length())
+		{
+			loopv(grid)
+			{
+				rpgent *d = grid[i].d;
+				if(kind && strcmp(kindname(d), kind)) continue;
+				if(vec2(d->feetpos()).squaredist(vec2(o)) <= r2) f(d);
+			}
+			return;
+		}
+		for(int x = x1; x <= x2; x++) for(int y = y1; y <= y2; y++)
+		{
+			uint key = gridkey(x, y);
+			// the first entry of the square: a binary search
+			int lo = 0, hi = grid.length();
+			while(lo < hi) { int mid = (lo + hi) / 2; if(grid[mid].key < key) lo = mid + 1; else hi = mid; }
+			for(int i = lo; i < grid.length() && grid[i].key == key; i++)
+			{
+				rpgent *d = grid[i].d;
+				if(kind && strcmp(kindname(d), kind)) continue;
+				vec p = d->feetpos();
+				if(vec2(p).squaredist(vec2(o)) > r2) continue;
+				f(d);
+			}
+		}
+	}
+
+	// how far characters see, unless asked for less or more
+	VAR(sightrange, 64, 1024, 16384);
+
+	static void pushseen(lua_State *L, rpgent *self, rpgent *e, const vec &o, int n)
+	{
+		lua_createtable(L, 0, 6);
+		lua_pushinteger(L, e->uid); lua_setfield(L, -2, "id");
+		lua_pushstring(L, kindname(e)); lua_setfield(L, -2, "kind");
+		pushvec(L, e->feetpos()); lua_setfield(L, -2, "pos");
+		lua_pushnumber(L, e->feetpos().dist(o)); lua_setfield(L, -2, "dist");
+		int rel;
+		if(self && relation(self, e, rel)) { lua_pushstring(L, relationname(rel)); lua_setfield(L, -2, "relation"); }
+		lua_pushboolean(L, e->state != CS_DEAD); lua_setfield(L, -2, "alive");
+		lua_rawseti(L, -2, n);
+	}
+
+	// sees(id, kind, range) -> { {id, kind, pos, dist, relation, alive}, ... }
+	// What a character sees: near it (the grid, within range, sightrange by
+	// default), of kind if given ("char"), in front of it and not hidden
+	// (its own sight test, a ray). Asking for a kind spares the rays.
 	static int api_sees(lua_State *L)
 	{
 		rpgent *d = checkent(L, 1);
+		const char *kind = luaL_optstring(L, 2, NULL);
+		float range = float(luaL_optnumber(L, 3, sightrange));
 		lua_newtable(L);
 		rpgchar *c = tochar(d);
 		if(!c || !game::curmap) return 1;
 		vec o = c->feetpos();
 		int n = 0;
-		loopv(game::curmap->objs)
+		neargrid(o, range, kind, [&](rpgent *e)
 		{
-			rpgent *e = game::curmap->objs[i];
-			if(e == d || !c->cansee(e)) continue;
-			lua_createtable(L, 0, 6);
-			lua_pushinteger(L, e->uid); lua_setfield(L, -2, "id");
-			lua_pushstring(L, kindname(e)); lua_setfield(L, -2, "kind");
-			pushvec(L, e->feetpos()); lua_setfield(L, -2, "pos");
-			lua_pushnumber(L, e->feetpos().dist(o)); lua_setfield(L, -2, "dist");
-			int rel;
-			if(relation(d, e, rel)) { lua_pushstring(L, relationname(rel)); lua_setfield(L, -2, "relation"); }
-			lua_pushboolean(L, e->state != CS_DEAD); lua_setfield(L, -2, "alive");
-			lua_rawseti(L, -2, ++n);
-		}
+			if(e == d || !c->cansee(e)) return;
+			pushseen(L, d, e, o, ++n);
+		});
+		return 1;
+	}
+
+	// near(x, y, z, radius, kind) -> the same entries, for what is near a
+	// point (seen or not), relation left out
+	static int api_near(lua_State *L)
+	{
+		vec o(luaL_checknumber(L, 1), luaL_checknumber(L, 2), luaL_checknumber(L, 3));
+		float radius = float(luaL_checknumber(L, 4));
+		const char *kind = luaL_optstring(L, 5, NULL);
+		lua_newtable(L);
+		int n = 0;
+		neargrid(o, radius, kind, [&](rpgent *e) { pushseen(L, NULL, e, o, ++n); });
 		return 1;
 	}
 
@@ -508,7 +600,7 @@ namespace actors
 		{
 			{ "info", api_info }, { "pos", api_pos }, { "kind", api_kind }, { "state", api_state },
 			{ "player", api_player }, { "relation", api_relation }, { "faction", api_faction },
-			{ "intent", api_intent }, { "sees", api_sees }, { "location", api_location },
+			{ "intent", api_intent }, { "sees", api_sees }, { "near", api_near }, { "location", api_location },
 			{ "nearest_location", api_nearest_location }, { "talker", api_talker },
 			{ "apply", api_apply }, { "change_relation", api_change_relation }, { "say", api_say },
 			{ "save", api_save }, { "run", api_run }, { "define_node", api_define_node },

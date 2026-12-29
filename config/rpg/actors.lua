@@ -412,7 +412,8 @@ function Actor:health() return select(2, api.state(self.id)) end
 function Actor:state() return (api.state(self.id)) end
 function Actor:alive() return api.state(self.id) == "alive" end
 function Actor:intent() return api.intent(self.id) end
-function Actor:sees() return api.sees(self.id) end
+-- what it sees: of a kind ("char") if given, within range (sightrange, 1024)
+function Actor:sees(kind, range) return api.sees(self.id, kind, range) end
 function Actor:relation(other) return select(2, api.relation(self.id, other)) end
 function Actor:events() local r = self.recent self.recent = {} return r end
 
@@ -476,7 +477,9 @@ function world.nearest_location(pos) return api.nearest_location(pos.x, pos.y, p
 function world.player() return api.player() end
 function world.time() return H.now end
 function world.change_relation(a, b, delta) ask(a, "change_relation", b, delta) end
-function world.sees(id) return api.sees(id) end
+function world.sees(id, kind, range) return api.sees(id, kind, range) end
+-- what is within radius of pos, seen or not: world.near(pos, 256, "char")
+function world.near(pos, radius, kind) return api.near(pos.x, pos.y, pos.z, radius, kind) end
 function world.inventory(id) return api.inventory(id) end
 function world.amount(id, base)
 	local n = 0

@@ -17,7 +17,7 @@ return actor {
 				local faction, seen = world.faction(self.id), false
 				for _, other in ipairs(world.here("char")) do
 					if other ~= by and world.faction(other) == faction then
-						for _, s in ipairs(world.sees(other)) do if s.id == by then seen = true end end
+						for _, s in ipairs(world.sees(other, "char")) do if s.id == by then seen = true end end
 					end
 				end
 				if seen then

@@ -9,7 +9,7 @@ return actor {
 	think = function(self)
 		while true do
 			local threat
-			for _, seen in ipairs(self:sees()) do
+			for _, seen in ipairs(self:sees("char")) do
 				if seen.kind == "char" and seen.alive and seen.relation == "hostile" then
 					if not threat or seen.dist < threat.dist then threat = seen end
 				end

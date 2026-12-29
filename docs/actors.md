@@ -126,7 +126,14 @@ fails stops for good (until the types are loaded again).
   "friendly", "like")
 - `self:rand()` (0 to 1), `self:rand(n)` (1 to n), `self:rand(a, b)`: its own
   chance, the same on every run
-- `self:sees()` → a list of `{ id, kind, pos, dist, relation, alive }`
+- `self:sees(kind, range)` → a list of `{ id, kind, pos, dist, relation,
+  alive }`: what is in front of it and not hidden, within `range`
+  (`sightrange`, 1024 by default), of `kind` if given. Ask for the kind
+  (`self:sees("char")`): it spares a ray for each thing of another kind.
+  The engine looks only at what is near, by squares of the map (a spatial
+  grid), so the cost doesn't grow with the whole map.
+- `world.near(pos, radius, kind)`: what is within radius of a point,
+  seen or not, with the same entries (without `relation`)
 - `self:events()`: the events delivered since it last asked
 - `world.pos(id)`, `world.kind(id)` ("char", "item", "obstacle", "container",
   "platform", "trigger"), `world.name(id)`, `world.alive(id)`,
