@@ -1207,6 +1207,15 @@ void gl_init()
 {
     GLERROR;
 
+    // the cut's uniforms are global before any shader is linked: one linked
+    // before the first frame sets them would take them for its own, and
+    // never see them change
+    {
+        extern GlobalShaderParamState *getglobalparam(const char *name);
+        static const char * const cutparams[] = { "viewcutparams", "viewcutplane", "viewcutfloor", "viewcutxy", "viewcutx", "viewcutbox", "viewcutwall", "viewcutspan" };
+        loopi(sizeof(cutparams)/sizeof(cutparams[0])) getglobalparam(cutparams[i]);
+    }
+
     glClearColor(0, 0, 0, 0);
     glClearDepth(1);
     glClearStencil(0);
@@ -1551,7 +1560,21 @@ FVAR(nearplane, 0.01f, 0.54f, 2.0f);
 // the main view shows nothing nearer than this, when the game sets it: a cut
 // through what stands between the camera and the player (0: off)
 float viewcut = 0, viewcutnear = 0, modelcut = 0, viewcutfloor = -1e6f;
-vec4 viewcutbox(-1e9f, -1e9f, 1e9f, 1e9f);
+vec4 viewcutbox(-1e9f, -1e9f, 1e9f, 1e9f), viewcutwall(0, 0, 0, 0), viewcutspan(0, 0, 0, 0);
+
+// whether the cut may take away what is at this point, seen from above:
+// in its box, in its stretch, and in front of its plane fixed in the world
+bool inviewcut(const vec &o)
+{
+    if(o.x < viewcutbox.x || o.y < viewcutbox.y || o.x > viewcutbox.z || o.y > viewcutbox.w) return false;
+    if(viewcutspan.w > viewcutspan.z)
+    {
+        float t = viewcutspan.x*o.x + viewcutspan.y*o.y;
+        if(t < viewcutspan.z || t > viewcutspan.w) return false;
+    }
+    if(viewcutwall.w > 0.5f && viewcutwall.x*o.x + viewcutwall.y*o.y - viewcutwall.z >= 0) return false;
+    return true;
+}
 bool modelcutover = false;
 vec modelcutpos(0, 0, 0);
 bool cutcaps = false; // drawing the g-buffer with back faces, for the sections of a cut
@@ -2560,7 +2583,7 @@ void gl_drawview()
     // leaves whole rather than cut open, as a beam across it)
     // Not while the cut keeps what is below a floor (viewcutfloor): the
     // ground in front of it is drawn.
-    if(viewcut > 0 && viewcutfloor < -1e5f) viewcutnear = max(viewcut / max(cuta + fabs(cutb), 1e-3f) - cutwhole, 0.0f);
+    if(viewcut > 0 && viewcutfloor < -1e5f && viewcutwall.w <= 0.5f && viewcutbox.x < -1e8f) viewcutnear = max(viewcut / max(cuta + fabs(cutb), 1e-3f) - cutwhole, 0.0f);
     projmatrix.perspective(fovy, aspect, max(nearplane, viewcutnear), farplane);
     setcamprojmatrix();
     GLOBALPARAMF(viewcutparams, viewcut, viewcut > 0 ? cutdissolve : 0, viewcut > 0 ? viewcutsection : 0);
@@ -2574,6 +2597,8 @@ void gl_drawview()
     GLOBALPARAMF(viewcutxy, camera1->o.x, camera1->o.y, -sinf(camera1->yaw*RAD), cosf(camera1->yaw*RAD));
     GLOBALPARAMF(viewcutx, 2.0f/max(vieww, 1), aspect*tanf(fovy/2*RAD));
     GLOBALPARAMF(viewcutbox, viewcutbox.x, viewcutbox.y, viewcutbox.z, viewcutbox.w);
+    GLOBALPARAMF(viewcutwall, viewcutwall.x, viewcutwall.y, viewcutwall.z, viewcutwall.w);
+    GLOBALPARAMF(viewcutspan, viewcutspan.x, viewcutspan.y, viewcutspan.z, viewcutspan.w);
 
     glEnable(GL_CULL_FACE);
     glEnable(GL_DEPTH_TEST);

@@ -762,6 +762,7 @@ namespace view
 		viewcut = modelcut = 0;
 		viewcutfloor = -1e6f;
 		viewcutbox = vec4(-1e9f, -1e9f, 1e9f, 1e9f);
+		viewcutwall = viewcutspan = vec4(0, 0, 0, 0);
 		viewcutsection = 0;
 		modelcutover = false;
 		viewfov = 0;
@@ -938,6 +939,11 @@ namespace view
 		// where the strip along the path (or the node) begins on the camera's
 		// side, a little in front of it, measured level: the cut is upright
 		float stripcut = 0;
+		// the near edge of the strip, fixed in the world: an upright plane
+		// along the path there (or facing the camera, in a node), its normal
+		// away from the camera, and the stretch along it the camera sees
+		vec2 stripnormal(0, 0), stripalong(0, 0);
+		float stripedge = 0, stripat = 0, stripspan = 0;
 		if(effectivemove() == 3)
 		{
 			vec cam = vec(camfocus).sub(vec(dir).mul(dist));
@@ -946,6 +952,20 @@ namespace view
 			vec2 ahead(dir.x, dir.y);
 			if(!ahead.iszero()) ahead.normalize();
 			stripcut = max(vec2(mid).sub(vec2(cam)).dot(ahead) - keep - camcutmargin, 0.0f);
+			if(edges.inrange(curedge))
+			{
+				vec2 along = edges[curedge].dir(pathat), across(-along.y, along.x);
+				stripnormal = across.dot(ahead) < 0 ? across.neg() : across;
+				stripalong = along;
+			}
+			else
+			{
+				stripnormal = ahead;
+				stripalong = vec2(-ahead.y, ahead.x);
+			}
+			stripedge = stripnormal.dot(mid) - keep - camcutmargin;
+			stripat = stripalong.dot(vec2(d->o));
+			stripspan = 0.6f * dist + 160;
 			// trees and rocks in front of it are never drawn; and while the
 			// camera is high, as in a square, where the player can be anywhere,
 			// those that stand across the line from the camera to the player
@@ -961,7 +981,9 @@ namespace view
 		// storeys (below), not this one. Outside, a building hiding the
 		// player isn't cut either: upright, it would take half of it away,
 		// anyhow, and leave the player hidden by the rest
-		if(cutting && zones.inrange(curzone)) { cutting = false; cutamount = 0; }
+		// (Only in a street seen from the side: the side mode's own; in the
+		// other modes nothing is cut upright)
+		if(cutting && (zones.inrange(curzone) || curview != VIEW_SIDE)) { cutting = false; cutamount = 0; }
 		if(cutting)
 		{
 			// a cut through everything nearer than the strip along the path, or
@@ -982,7 +1004,16 @@ namespace view
 			float step = camcuttime > 0 ? float(curtime) / camcuttime : 1;
 			cutamount = want ? min(cutamount + step, 1.0f) : max(cutamount - step, 0.0f);
 			float k = cutamount * cutamount * (3 - 2 * cutamount);
-			viewcut = stripcut * k;
+			// fixed to the street, not to the camera: the near edge of its
+			// strip, in the stretch of it the camera sees, coming in from
+			// where the camera is (step 2 of the view's modes)
+			if(k > 0 && !stripnormal.iszero())
+			{
+				float from = stripnormal.dot(vec2(cam));
+				viewcut = 1e5f;
+				viewcutwall = vec4(stripnormal.x, stripnormal.y, from + (stripedge - from) * k, 1);
+				viewcutspan = vec4(stripalong.x, stripalong.y, stripat - stripspan, stripat + stripspan);
+			}
 			// the ground in front stays: what is lower than the floor
 			// under the player isn't cut (camcutfloor); cutfloor() says
 			// which floor that is
@@ -1218,7 +1249,7 @@ namespace view
 		}
 		else { storeyz = -1e6f; storeyopen = 1; storeyseen = 0; }
 
-		if(camtrace) conoutf("camtrace %s %d p %.0f %.0f %.0f cam %.0f %.0f %.0f yaw %.0f pitch %.0f zone %d node %d edge %d free %.2f nodeblend %.2f cut %.0f", viewmode, lastmillis, d->o.x, d->o.y, d->o.z, campos.x, campos.y, campos.z, camyawnow, campitchnow, curzone, curnode, curedge, freeblend, nodeblend, viewcut);
+		if(camtrace) conoutf("camtrace %s %d p %.0f %.0f %.0f cam %.0f %.0f %.0f yaw %.0f pitch %.0f zone %d node %d edge %d free %.2f nodeblend %.2f cut %.0f wall %.2f %.2f %.0f %.0f span %.0f %.0f", viewmode, lastmillis, d->o.x, d->o.y, d->o.z, campos.x, campos.y, campos.z, camyawnow, campitchnow, curzone, curnode, curedge, freeblend, nodeblend, viewcut, viewcutwall.x, viewcutwall.y, viewcutwall.z, viewcutwall.w, viewcutspan.z, viewcutspan.w);
 		tempcamera = *d;
 		tempcamera.reset();
 		tempcamera.type = ENT_CAMERA;

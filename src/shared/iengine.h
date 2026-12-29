@@ -338,6 +338,9 @@ extern float viewcut; // the main view shows nothing nearer than this, measured 
 extern int viewcutsection; // 1: the cut opens everything in flat black, as a plan (by storeys); its particles higher than viewcutfloor aren't made
 extern float viewcutfloor; // what is lower than this (world z) the cut leaves: the ground in front
 extern vec4 viewcutbox; // and only what is in this box (lo x, lo y, hi x, hi y), seen from above: a building; all if lo x < -1e8
+extern vec4 viewcutwall; // or what is in front of this upright plane fixed in the world (normal away from the camera, x y; how far along it; 1 if on): a street's strip
+extern vec4 viewcutspan;
+extern bool inviewcut(const vec &o); // and only in this stretch of it (along which way x y, from, to; none if to <= from)
 extern float viewcutnear; // the nearest the cut comes to the camera along its view, in the frame drawn
 extern float modelcut; // nor small map models (trees, rocks) whose middle is nearer than this, level
 extern bool modelcutover; // nor those that stand across the line from the camera to modelcutpos

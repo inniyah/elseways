@@ -995,7 +995,7 @@ void rendermapmodel(int idx, int anim, const vec &o, float yaw, float pitch, flo
     extern float viewcutfloor;
     if(viewcut > 0 && !drawtex && radius <= 160 && center.z > viewcutfloor &&
        vec(camera1->yaw*RAD, 0.0f).dot(vec(center).sub(camera1->o)) < viewcut && // level, as the cut is
-       center.x >= viewcutbox.x && center.y >= viewcutbox.y && center.x <= viewcutbox.z && center.y <= viewcutbox.w)
+       inviewcut(center))
         return;
     // In front of where the player is (modelcut), only what could hide it
     // goes: not grass and small bushes, which don't, and would come and go
