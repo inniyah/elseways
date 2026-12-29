@@ -298,6 +298,9 @@ namespace actors
 	extern void loaded(const char *dir);
 	extern bool runfile(const char *luafile, bool msg = true);
 	extern bool gamefileexists(const char *file);
+	extern faction *getfaction(rpgent *d);
+	extern bool relation(rpgent *a, rpgent *b, int &rel); // false if either has no faction
+	extern const char *relationname(int rel);
 	extern void mapsignal(mapinfo *m, const char *sig, rpgent *sender);
 	extern void itemsignal(item *it, const char *sig, rpgent *sender, int use);
 	extern void reset();
@@ -331,7 +334,7 @@ namespace rpgscript
 	extern void changemap();
 	extern void doitemscript(item *invokee, rpgent *invoker, uint *code);
 	extern void doentscript(rpgent *invokee, rpgent *invoker, uint *code);
-	extern char *evalentscript(rpgent *invokee, rpgent *invoker, const char *code);
+	extern void chat(rpgent *who, const char *node);
 	extern void domapscript(mapinfo *invokee, rpgent *invoker, uint *code);
 	extern bool setglobal(const char *n, const char *v, bool dup = true);
 

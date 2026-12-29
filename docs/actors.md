@@ -5,8 +5,23 @@ containers...), its actors' scripts, its map scripts, its rules. Wherever
 the game loads `NAME.cfg`, `NAME.lua` is used in its place when there is
 one, so a game may still be written in CubeScript; the four games in
 `games/` are all in Lua. What stays in CubeScript is what the engine sets up
-(docs/architecture.md): the game's manifest (`games/<game>.cfg`: HUD,
-materials, keys, maps) and its HUD.
+(docs/architecture.md): the game's manifest (`games/<game>.cfg`: the
+standard HUD, materials, keys, the camera) and the interface's menus, which
+ask the game what they show (`r_relation`, `r_relationname`, `r_hostile`,
+`r_samefaction` for relations).
+
+## The game's own files
+
+As the game is loaded, after its definitions and scripts:
+- `tools/*.lua`: its Lua libraries (experience, calendar);
+- `game.lua`: what the game is, `gameinfo { maps = { side = "side" },
+  firstmap = "side", version = 1, compat = 1, friendlyfire = 1,
+  utilities = { "daynight" } }` (each map with its script, and the files of
+  `config/rpg/utilities` it uses);
+- `rules.lua`: its rules (below);
+- `hud.lua`: its own parts of the HUD, drawn each frame
+  (`engine.r_hud("rules", handler(function() ... end))` with `r_hud_text`
+  and such; see the platformer's).
 
 ## Definitions
 
@@ -180,7 +195,8 @@ charges, quantity, data }` (`data` is the table of `items/BASE.lua`). See
 ## The main state: game
 
 The rules, dialogue, map scripts and items in an inventory change the game
-at once, with the `game` table: `game.give`, `game.take`, `game.amount`,
+at once, with the `game` table (done by the engine itself, no CubeScript
+in between): `game.give`, `game.take`, `game.amount`,
 `game.pickup`, `game.loot`, `game.trade`, `game.fire`, `game.chat`,
 `game.get`, `game.set`, `game.var` and `game.setvar` (locals, as CubeScript
 keeps them), `game.signal`, `game.hud`. Actors ask instead, and their
@@ -216,9 +232,6 @@ rule("actor_death", function(ev)          -- ev: id, by, type, def, mem
 	end
 end)
 ```
-
-`run_as(self, actor, code)` runs CubeScript with `self` and `actor` set, as
-the signals have them.
 
 ## Saving
 

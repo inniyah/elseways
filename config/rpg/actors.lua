@@ -246,6 +246,7 @@ categories = kind("categories") -- { {"food", "Food"}, ... }: r_cat_new, by key
 tips = kind("tips")             -- { "text", ... }: r_tip_new
 globals = kind("globals")       -- { name = value, ... }: r_global_new
 mapscript = kind("mapscript")   -- { on = { load = function(ev) ... end } }
+gameinfo = kind("gameinfo")     -- game.lua: its maps, first map, version
 
 local function category(v)
 	if type(v) ~= "string" then return v end
@@ -304,6 +305,24 @@ function apply_kind.categories(def)
 		local key, name = c[1], c[2] or c[1]
 		H.categories[key] = engine.r_cat_new(name)
 	end
+end
+-- game.lua: gameinfo { maps = { side = "side", pathrun = "pathlevel" },
+-- firstmap = "side", version = 1, compat = 1, friendlyfire = 1,
+-- utilities = { "daynight" } }. A map's script may be { "name", flags = n }.
+function apply_kind.gameinfo(def)
+	for _, name in ipairs(def.utilities or {}) do engine.luafile("config/rpg/utilities/" .. name .. ".lua") end
+	local maps = {}
+	for map in pairs(def.maps or {}) do maps[#maps + 1] = map end
+	table.sort(maps)
+	for _, map in ipairs(maps) do
+		local v = def.maps[map]
+		if type(v) == "table" then engine.r_preparemap(map, v[1], v.flags or 0)
+		else engine.r_preparemap(map, v, 0) end
+	end
+	if def.firstmap then engine.firstmap = def.firstmap end
+	if def.version then engine.gameversion = def.version end
+	if def.compat then engine.compatversion = def.compat end
+	if def.friendlyfire then engine.friendlyfire = def.friendlyfire end
 end
 function apply_kind.tips(def) for _, t in ipairs(def) do engine.r_tip_new(t) end end
 function apply_kind.globals(def)
@@ -455,7 +474,7 @@ function Actor:trade() ask(self.id, "trade") end
 function Actor:fire() ask(self.id, "fire") end
 function Actor:set(field, value) ask(self.id, "set", field, value) end
 function Actor:get(field) return game.get(self.id, field) end
-function Actor:chat(node, with) ask(self.id, "chat", node, with) end
+function Actor:chat(node) ask(self.id, "chat", node) end
 function Actor:amount(base) return world.amount(self.id, base) end
 
 function Actor:after(ms, name)
@@ -503,50 +522,45 @@ function world.here(kind) return api.here(kind) end
 
 game = {}
 
-local function q(v) return engine.escape(tostring(v)) end
-local selects = { char = "char", item = "item", obstacle = "obstacle", container = "container", platform = "platform", trigger = "trigger" }
+local function num(v) return math.tointeger(tonumber(v)) or tonumber(v) or v end
+local function done(ok, why) if ok == false then return false, why end return true end
 
--- a field of an entity's definition, as it is now: game.get(id, "scale")
+-- a field of what an entity is made of, as it is now: game.get(id, "scale");
+-- the fields are those of its definition (items/, critters/, triggers/...)
 function game.get(id, field)
-	local k = selects[api.kind(id) or ""]
-	if not k then return nil end
-	-- the select runs its code without giving back a result: through an alias
-	api.run(id, nil, string.format("r_select_%s self [__actors_get = $r_%s_%s]", k, k, field))
-	local v = engine.getalias("__actors_get")
-	return math.tointeger(tonumber(v)) or tonumber(v) or v
+	local ok, v = pcall(api.field, id, field)
+	if not ok then return nil, v end
+	return num(v)
 end
 world.get = game.get
 
 -- changes it: game.set(id, "scale", 0.5)
 function game.set(id, field, value)
-	local k = selects[api.kind(id) or ""]
-	if not k then return false, "has no fields" end
-	api.run(id, nil, string.format("r_select_%s self [r_%s_%s %s]", k, k, field, q(arg(value))))
+	local ok, err = pcall(api.field, id, field, arg(value))
+	if not ok then return false, err end
 	return true
 end
 
-function game.give(id, base, n, equip)
-	api.run(id, nil, string.format("r_additem self %s %d%s", q(base), math.floor(n or 1), equip and " [r_equip actor self 0]" or ""))
-	return true
-end
-function game.take(id, base, n) api.run(id, nil, string.format("r_remove_generic self %s %d", q(base), math.floor(n or 1))) return true end
+function game.give(id, base, n, equip) return done(api.give(id, base, math.floor(n or 1), equip)) end
+function game.take(id, base, n) return done(api.take(id, base, math.floor(n or 1))) end
 function game.amount(id, base) return world.amount(id, base) end
-function game.loot(id) api.run(id, nil, "r_loot self") return true end
-function game.trade(id) api.run(id, nil, "r_trade self") return true end
-function game.fire(id) api.run(id, nil, "r_trigger self") return true end
-function game.chat(id, node, player) api.run(id, player, "r_chat self " .. q(node or "main")) return true end
+function game.loot(id) return done(api.loot(id)) end
+function game.trade(id) return done(api.trade(id)) end
+function game.fire(id) return done(api.fire(id)) end
+function game.chat(id, node) return done(api.chat(id, node or "main")) end
 function game.hud(text) engine.hudline(tostring(text)) end
--- an entity's locals, as CubeScript keeps them (the player's experience...)
-function game.var(id, name) local v = api.eval(id, nil, "r_local_get self " .. q(name)) return math.tointeger(tonumber(v)) or tonumber(v) or v end
-function game.setvar(id, name, value) api.run(id, nil, string.format("r_local_set self %s %s", q(name), q(arg(value)))) end
-function game.signal(id, name, sender) api.run(id, sender, string.format("r_signal %s actor self 1", q(name))) end
+-- an entity's locals, which the definitions' locals = {...} set (the
+-- player's experience...); saved with the game
+function game.var(id, name) return num(api.var(id, name)) end
+function game.setvar(id, name, value) api.var(id, name, tostring(arg(value))) end
+-- a signal of its own, to the entity (and what it carries)
+function game.signal(id, name, sender) api.signal(id, name, sender, true) end
 
 function game.pickup(by, itemid)
 	if not api.pos(itemid) then return false, "gone" end
 	local base = select(4, api.info(itemid))
-	local before = world.amount(by, base)
-	api.run(by, itemid, "r_pickup self actor")
-	local got = world.amount(by, base) - before
+	local got, why = api.pickup(by, itemid)
+	if got == false then return false, why end
 	if got > 0 then
 		local a = H.inst[itemid]
 		local f = a and a.def.on.pickup
@@ -586,8 +600,6 @@ end
 
 H.fire = fire
 
--- CubeScript with self and actor set, for the rules: run_as(self, actor, code)
-function run_as(self, other, code) return api.run(self, other, code) end
 
 -- the node its dialogue starts at when the player interacts: talk = false
 -- for none, a node's name, or function(self, player) giving one; "main"
@@ -621,7 +633,7 @@ function __actors_event(id, sig, sender, amount, friendly)
 	if sig == "interact" and sender == api.player() and a:alive() then
 		local _, rel = api.relation(id, sender)
 		local node = rel ~= "hostile" and dialoguefor(a, sender)
-		if node then game.chat(id, node, sender) end
+		if node then game.chat(id, node) end
 	elseif sig == "death" then
 		a.co = nil
 		fire("actor_death", { id = id, by = sender, type = a.type, def = a.def, mem = a.mem })
@@ -694,7 +706,7 @@ function apply.loot(id) return game.loot(id) end
 function apply.trade(id) return game.trade(id) end
 function apply.fire(id) return game.fire(id) end
 function apply.set(id, field, value) return game.set(id, field, value) end
-function apply.chat(id, node, with) return game.chat(id, node, with or api.player()) end
+function apply.chat(id, node) return game.chat(id, node) end
 function apply.change_relation(id, other, delta)
 	api.change_relation(id, other, math.floor(delta))
 	return true

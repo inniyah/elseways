@@ -51,7 +51,7 @@ namespace actors
 
 	static rpgchar *tochar(rpgent *d) { return d && d->type() == ENT_CHAR ? (rpgchar *) d : NULL; }
 
-	static faction *getfaction(rpgent *d)
+	faction *getfaction(rpgent *d)
 	{
 		if(!d) return NULL;
 		if(d->type() == ENT_CHAR) return ((rpgchar *) d)->faction;
@@ -60,7 +60,7 @@ namespace actors
 	}
 
 	// as r_get_relationship in config/rpg/utility.cfg; false when either has no faction
-	static bool relation(rpgent *a, rpgent *b, int &rel)
+	bool relation(rpgent *a, rpgent *b, int &rel)
 	{
 		faction *fa = getfaction(a), *fb = getfaction(b);
 		if(!fa || !fb) return false;
@@ -68,7 +68,7 @@ namespace actors
 		return true;
 	}
 
-	static const char *relationname(int rel)
+	const char *relationname(int rel)
 	{
 		return rel <= 0 ? "hostile" : rel <= 30 ? "wary" : rel <= 60 ? "friendly" : "like";
 	}
@@ -413,20 +413,6 @@ namespace actors
 		return 0;
 	}
 
-	// run(self, actor, code): CubeScript with self and actor set, as the
-	// signals have them; for the main state's rules (experience and such)
-	static int api_run(lua_State *L)
-	{
-		rpgent *self = checkent(L, 1);
-		rpgent *other = lua_isnoneornil(L, 2) ? NULL : checkent(L, 2);
-		const char *code = luaL_checkstring(L, 3);
-		if(!self) return 0;
-		uint *compiled = compilecode(code);
-		rpgscript::doentscript(self, other, compiled);
-		freecode(compiled);
-		return 0;
-	}
-
 	// define_node(type, node): a dialogue node whose text and replies come
 	// from the type's dialogue table, so the game's chat window shows it
 	static int api_define_node(lua_State *L)
@@ -450,21 +436,7 @@ namespace actors
 		return 0;
 	}
 
-	/// more reads, and the main state's way to the game's commands
-
-	// eval(self, actor, code) -> the result of CubeScript run with self and
-	// actor set; for the host's game.* functions, in the main state
-	static int api_eval(lua_State *L)
-	{
-		rpgent *self = lua_isnoneornil(L, 1) ? NULL : checkent(L, 1);
-		rpgent *other = lua_isnoneornil(L, 2) ? NULL : checkent(L, 2);
-		const char *code = luaL_checkstring(L, 3);
-		if(!lua_isnoneornil(L, 1) && !self) return 0;
-		char *ret = rpgscript::evalentscript(self, other, code);
-		lua_pushstring(L, ret ? ret : "");
-		delete[] ret;
-		return 1;
-	}
+	/// more reads
 
 	// inventory(id) -> { {base, name, quantity, value, category, charges}, ... }
 	static int api_inventory(lua_State *L)
@@ -546,6 +518,183 @@ namespace actors
 		return 1;
 	}
 
+	/// the game's changes, natively: the host's game table (and the actors'
+	/// requests, applied through it). Main state only.
+
+	// give(id, item, n, equip) -> how many it got
+	static int api_give(lua_State *L)
+	{
+		rpgent *d = checkent(L, 1);
+		const char *base = luaL_checkstring(L, 2);
+		int n = int(luaL_optinteger(L, 3, 1));
+		bool equip = lua_toboolean(L, 4);
+		::inventory *inv = d ? d->getinventory() : NULL;
+		if(!inv) return refuse(L, d ? "carries nothing" : "gone");
+		item *it = inv->add(base, max(0, n));
+		if(it && equip && d->type() == ENT_CHAR) ((rpgchar *) d)->equip(it, 0);
+		lua_pushinteger(L, it ? n : 0);
+		return 1;
+	}
+
+	// take(id, item, n) -> how many it lost
+	static int api_take(lua_State *L)
+	{
+		rpgent *d = checkent(L, 1);
+		const char *base = luaL_checkstring(L, 2);
+		int n = int(luaL_optinteger(L, 3, 1));
+		::inventory *inv = d ? d->getinventory() : NULL;
+		if(!inv) return refuse(L, d ? "carries nothing" : "gone");
+		lua_pushinteger(L, inv->drop(base, max(0, n), false));
+		return 1;
+	}
+
+	// pickup(by, itemid) -> how many it took (the item goes when it's all taken)
+	static int api_pickup(lua_State *L)
+	{
+		rpgchar *c = tochar(checkent(L, 1));
+		rpgent *d = checkent(L, 2);
+		if(!c) return refuse(L, "only characters pick things up");
+		if(!d || d->type() != ENT_ITEM) return refuse(L, "not an item");
+		rpgitem *it = (rpgitem *) d;
+		int before = it->quantity;
+		c->pickup(it);
+		if(!it->quantity) rpgscript::obits.add(it);
+		lua_pushinteger(L, before - it->quantity);
+		return 1;
+	}
+
+	// loot(id), trade(id): the windows, for the player
+	static int api_loot(lua_State *L)
+	{
+		rpgent *d = checkent(L, 1);
+		if(!d || !d->getinventory()) return refuse(L, "carries nothing");
+		rpgscript::looter->setref(d, true);
+		execute("showloot");
+		lua_pushboolean(L, 1);
+		return 1;
+	}
+
+	static int api_trade(lua_State *L)
+	{
+		rpgent *d = checkent(L, 1);
+		if(!d) return refuse(L, "gone");
+		if(d->type() == ENT_CHAR ? !((rpgchar *) d)->merchant : d->type() == ENT_CONTAINER ? !((rpgcontainer *) d)->merchant : true)
+			return refuse(L, "doesn't trade");
+		rpgscript::trader->setref(d, true);
+		lua_pushboolean(L, 1);
+		return 1;
+	}
+
+	// fire(id): sets a trigger off, as r_trigger
+	static int api_fire(lua_State *L)
+	{
+		rpgent *d = checkent(L, 1);
+		if(!d || d->type() != ENT_TRIGGER) return refuse(L, "not a trigger");
+		rpgtrigger *t = (rpgtrigger *) d;
+		t->lasttrigger = lastmillis;
+		t->flags ^= rpgtrigger::F_TRIGGERED;
+		lua_pushboolean(L, 1);
+		return 1;
+	}
+
+	// chat(id, node): opens its dialogue at node, "" closes it
+	static int api_chat(lua_State *L)
+	{
+		rpgent *d = checkent(L, 1);
+		if(!d) return refuse(L, "gone");
+		rpgscript::chat(d, luaL_optstring(L, 2, "main"));
+		lua_pushboolean(L, 1);
+		return 1;
+	}
+
+	// signal(id, name, sender, prop): a signal of its own
+	static int api_signal(lua_State *L)
+	{
+		rpgent *d = checkent(L, 1);
+		const char *name = luaL_checkstring(L, 2);
+		rpgent *sender = lua_isnoneornil(L, 3) ? NULL : checkent(L, 3);
+		if(d) d->getsignal(name, lua_isnoneornil(L, 4) ? true : lua_toboolean(L, 4), sender);
+		return 0;
+	}
+
+	// var(id, name[, value]): one of its locals, as the definitions set them
+	static int api_var(lua_State *L)
+	{
+		rpgent *d = checkent(L, 1);
+		const char *name = luaL_checkstring(L, 2);
+		if(!d) return 0;
+		if(lua_gettop(L) >= 3)
+		{
+			const char *v = luaL_tolstring(L, 3, NULL);
+			setlocal(d, name, v);
+			return 0;
+		}
+		const char *v = getlocal(d, name);
+		if(!v) return 0;
+		lua_pushstring(L, v);
+		return 1;
+	}
+
+	// field(id, name[, value]): a field of what the entity is made of, by the
+	// command of its definition (field(id, "scale") is r_trigger_scale for a
+	// trigger), read or changed
+	static int api_field(lua_State *L)
+	{
+		rpgent *d = checkent(L, 1);
+		const char *field = luaL_checkstring(L, 2);
+		if(!d) return 0;
+		const char *kind = kindname(d);
+		defformatstring(cmd, "r_%s_%s", kind, field);
+		ident *id = getident(cmd);
+		if(!id || id->type != ID_COMMAND) return luaL_error(L, "a %s has no field %s", kind, field);
+
+		// the definitions' commands work on what is being loaded: this one
+		rpgchar *oldc = game::loadingrpgchar; item *oldi = game::loadingitem;
+		rpgobstacle *oldo = game::loadingrpgobstacle; rpgcontainer *oldn = game::loadingrpgcontainer;
+		rpgplatform *oldp = game::loadingrpgplatform; rpgtrigger *oldt = game::loadingrpgtrigger;
+		switch(d->type())
+		{
+			case ENT_CHAR: game::loadingrpgchar = (rpgchar *) d; break;
+			case ENT_ITEM: game::loadingitem = (rpgitem *) d; break;
+			case ENT_OBSTACLE: game::loadingrpgobstacle = (rpgobstacle *) d; break;
+			case ENT_CONTAINER: game::loadingrpgcontainer = (rpgcontainer *) d; break;
+			case ENT_PLATFORM: game::loadingrpgplatform = (rpgplatform *) d; break;
+			case ENT_TRIGGER: game::loadingrpgtrigger = (rpgtrigger *) d; break;
+		}
+		tagval result;
+		result.setnull();
+		int nargs = lua_gettop(L) - 2;
+		if(nargs > 0)
+		{
+			tagval args[4];
+			nargs = min(nargs, 4);
+			loopi(nargs)
+			{
+				int at = 3 + i;
+				if(lua_type(L, at) == LUA_TBOOLEAN) args[i].setint(lua_toboolean(L, at));
+				else if(lua_isinteger(L, at)) args[i].setint(int(lua_tointeger(L, at)));
+				else if(lua_type(L, at) == LUA_TNUMBER) args[i].setfloat(float(lua_tonumber(L, at)));
+				else args[i].setstr(newstring(luaL_checkstring(L, at)));
+			}
+			executeret(id, args, nargs, false, result);
+		}
+		else executeret(id, NULL, 0, true, result);
+		game::loadingrpgchar = oldc; game::loadingitem = oldi;
+		game::loadingrpgobstacle = oldo; game::loadingrpgcontainer = oldn;
+		game::loadingrpgplatform = oldp; game::loadingrpgtrigger = oldt;
+
+		int pushed = 1;
+		switch(result.type)
+		{
+			case VAL_INT: lua_pushinteger(L, result.i); break;
+			case VAL_FLOAT: lua_pushnumber(L, result.f); break;
+			case VAL_STR: case VAL_CSTR: case VAL_MACRO: lua_pushstring(L, result.getstr()); break;
+			default: pushed = 0; break;
+		}
+		result.cleanup();
+		return pushed;
+	}
+
 	/// the meter (src/engine/meter.cpp): the host times its own phases
 
 	static int api_metering(lua_State *L) { lua_pushboolean(L, metering()); return 1; }
@@ -603,9 +752,12 @@ namespace actors
 			{ "intent", api_intent }, { "sees", api_sees }, { "near", api_near }, { "location", api_location },
 			{ "nearest_location", api_nearest_location }, { "talker", api_talker },
 			{ "apply", api_apply }, { "change_relation", api_change_relation }, { "say", api_say },
-			{ "save", api_save }, { "run", api_run }, { "define_node", api_define_node },
-			{ "budget", api_budget }, { "eval", api_eval }, { "inventory", api_inventory },
+			{ "save", api_save }, { "define_node", api_define_node },
+			{ "budget", api_budget }, { "inventory", api_inventory },
 			{ "find", api_find }, { "locals", api_locals }, { "import", api_import }, { "ref", api_ref }, { "here", api_here },
+			{ "give", api_give }, { "take", api_take }, { "pickup", api_pickup }, { "loot", api_loot },
+			{ "trade", api_trade }, { "fire", api_fire }, { "chat", api_chat }, { "signal", api_signal },
+			{ "var", api_var }, { "field", api_field },
 			{ "metering", api_metering }, { "clock", api_clock }, { "meter", api_meter },
 			{ NULL, NULL }
 		};
@@ -670,8 +822,27 @@ namespace actors
 	void loaded(const char *dir)
 	{
 		lua_State *L = luastate();
-		defformatstring(rules, "%s/rules.lua", dir);
-		if(gamefileexists(rules) && runfile(L, rules, false)) lua_pop(L, 1);
+		// the game's Lua libraries (experience, calendar...)
+		vector<char *> files;
+		defformatstring(tools, "%s/tools", dir);
+		listfiles(tools, "lua", files);
+		files.sort();
+		loopv(files)
+		{
+			defformatstring(file, "%s/%s.lua", tools, files[i]);
+			if(runfile(L, file, false)) lua_pop(L, 1);
+		}
+		files.deletearrays();
+		// what the game is: its maps, first map, version (gameinfo {...})
+		defformatstring(info, "%s/game.lua", dir);
+		if(gamefileexists(info)) runfile(info, true);
+		// its rules, and its own parts of the HUD
+		static const char *const last[] = { "rules", "hud" };
+		loopi(sizeof(last) / sizeof(last[0]))
+		{
+			defformatstring(file, "%s/%s.lua", dir, last[i]);
+			if(gamefileexists(file) && runfile(L, file, false)) lua_pop(L, 1);
+		}
 		if(gethost(L, "__actors_loaded")) callhost(L, 0, "actors loaded");
 	}
 

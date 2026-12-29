@@ -685,20 +685,6 @@ namespace rpgscript
 		popstack();
 	}
 
-	// CubeScript with self and actor set, giving back its result (delete[] it)
-	char *evalentscript(rpgent *invokee, rpgent *invoker, const char *code)
-	{
-		pushstack();
-		if(invokee) registertemp("self", invokee)->immutable = true;
-		if(invoker) registertemp("actor", invoker)->immutable = true;
-		int lastflags = identflags;
-		identflags &= ~IDF_PERSIST;
-		char *ret = executestr(code);
-		identflags = lastflags;
-		popstack();
-		return ret;
-	}
-
 	void domapscript(mapinfo *invokee, rpgent *invoker, uint *code)
 	{
 		if(!invokee || !code) return;
@@ -764,6 +750,37 @@ namespace rpgscript
 
 			hover->getent(0)->getsignal("interact", false, player1);
 		}
+	)
+
+	// relations between two entities' factions, for the interface: the score
+	// (0-100, -1 if either has none), its name (hostile, wary, friendly,
+	// like; "" if none), whether they're of the same faction
+	ICOMMAND(r_relation, "ss", (const char *a, const char *b),
+		getreference(r_relation, a, ea, ea->getent(eaidx), intret(-1))
+		getreference(r_relation, b, eb, eb->getent(ebidx), intret(-1))
+		int rel;
+		intret(actors::relation(ea->getent(eaidx), eb->getent(ebidx), rel) ? rel : -1);
+	)
+
+	ICOMMAND(r_relationname, "ss", (const char *a, const char *b),
+		getreference(r_relationname, a, ea, ea->getent(eaidx), result(""))
+		getreference(r_relationname, b, eb, eb->getent(ebidx), result(""))
+		int rel;
+		result(actors::relation(ea->getent(eaidx), eb->getent(ebidx), rel) ? actors::relationname(rel) : "");
+	)
+
+	ICOMMAND(r_hostile, "ss", (const char *a, const char *b),
+		getreference(r_hostile, a, ea, ea->getent(eaidx), intret(0))
+		getreference(r_hostile, b, eb, eb->getent(ebidx), intret(0))
+		int rel;
+		intret(actors::relation(ea->getent(eaidx), eb->getent(ebidx), rel) && rel <= 0 ? 1 : 0);
+	)
+
+	ICOMMAND(r_samefaction, "ss", (const char *a, const char *b),
+		getreference(r_samefaction, a, ea, ea->getent(eaidx), intret(0))
+		getreference(r_samefaction, b, eb, eb->getent(ebidx), intret(0))
+		faction *fa = actors::getfaction(ea->getent(eaidx));
+		intret(fa && fa == actors::getfaction(eb->getent(ebidx)) ? 1 : 0);
 	)
 
 	ICOMMAND(r_cansee, "ss", (const char *looker, const char *lookee),
@@ -2030,13 +2047,15 @@ namespace rpgscript
 
 	//dialogue
 	//see also r_script_say in rpgconfig.cpp
-	ICOMMAND(r_chat, "ss", (const char *s, const char *node),
-		getreference(r_chat, s, speaker, speaker->getent(speakeridx), )
-		if(speaker != talker && talker->list.length()) talker->setnull(true);
+	// opens the speaker's dialogue at node (closes it with "")
+	void chat(rpgent *who, const char *node)
+	{
+		if(!who) return;
+		if(talker->getent(0) != who && talker->list.length()) talker->setnull(true);
 
-		script *scr = speaker->getent(speakeridx)->getscript();
+		script *scr = who->getscript();
 
-		talker->setref(speaker->getent(speakeridx), true);
+		talker->setref(who, true);
 
 		if(scr->curnode) scr->curnode->close();
 		scr->curnode = NULL;
@@ -2057,7 +2076,6 @@ namespace rpgscript
 
 			if(!scr->curnode->choices.length())
 			{
-				//if(DEBUGF print something
 				//there are no destinations so just print the text and close...
 				game::hudline("%s: %s", t->getname(), scr->curnode->str);
 				scr->curnode->close();
@@ -2066,6 +2084,11 @@ namespace rpgscript
 		}
 
 		if(!scr->curnode) talker->setnull(true);
+	}
+
+	ICOMMAND(r_chat, "ss", (const char *s, const char *node),
+		getreference(r_chat, s, speaker, speaker->getent(speakeridx), )
+		chat(speaker->getent(speakeridx), node);
 	)
 
 	ICOMMAND(r_response, "sss", (const char *t, const char *n, const char *s),

@@ -71,7 +71,12 @@ CubeScript:
   paths (`movezone`, `moveedge`), zones of surfaces. Engine data, made by
   the tools;
 - the engine's menus and HUD (Tesseract's UI). A menu that needs the game's
-  data (an inventory, a dialogue) asks Lua for it; it works nothing out.
+  data (an inventory, a dialogue, a relation) asks the game for it
+  (`r_relationname`...); it works nothing out. A game's own parts of the HUD
+  may be Lua (`hud.lua`);
+- the game's manifest, `games/<game>.cfg`: what the engine needs set up for
+  it (the standard HUD, materials, keys, camera). What the game is, its
+  maps and rules are Lua.
 
 Lua:
 - rules (winning, losing, counters, clocks, checkpoints);
