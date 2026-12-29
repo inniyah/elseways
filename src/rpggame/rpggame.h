@@ -348,7 +348,7 @@ namespace rpgscript
 	extern void pushstack();
 	extern void popstack();
 	extern vector<hashnameset<reference> *> stack;
-	extern vector<localinst *> locals;
+	extern vector<localinst *> &locals;
 	extern vector<delayscript *> delaystack;
 	extern hashnameset<timerscript> timers;
 	extern vector<conddelayscript *> conddelaystack;

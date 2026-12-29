@@ -334,7 +334,11 @@ namespace rpgscript
 
 	vector<rpgent *> obits; //r_destroy
 	vector<hashnameset<reference> *> stack;
-	vector<localinst *> locals;
+	// made once and never freed: when the game ends without cleaning up (the
+	// display goes away, a signal), the maps' entities are destroyed with the
+	// program's other globals, and they give their locals back here, which
+	// must still be standing whatever the order
+	vector<localinst *> &locals = *new vector<localinst *>();
 	vector<delayscript *> delaystack;
 	vector<conddelayscript *> conddelaystack;
 	hashnameset<timerscript> timers;
