@@ -768,6 +768,9 @@ namespace view
 	VAR(camtrace, 0, 0, 1);
 	static bool followyawset = false;
 	static float followyaw = 0;
+	// viewyaw: which way the view looks, level, last frame (the follow
+	// camera's, or the player's): the keys go by it, as on screen
+	ICOMMAND(viewyaw, "", (), floatret(followyawset ? followyaw : (game::player1 ? game::player1->yaw : 0.0f)));
 
 	// which way the follow camera looks, if it is the one in use: the
 	// minimap turns with it rather than with the player, who turns about
@@ -1051,6 +1054,26 @@ namespace view
 		return p;
 	}
 
+	// Whether what a ray from the point the camera looks at to the camera
+	// hits, hit along it, only hides the player, rather than being where the
+	// camera is: the lintel of a door the player goes through, the wall over
+	// a gate, the stairs or the roof the player goes under. The camera isn't
+	// pulled in for it (it would rush in and out again as the player goes
+	// by, or before the view changes, going in): it keeps its distance, and
+	// what hides the player is cut, or the camera rises over it, or the
+	// player is out from under it in a moment. Pulled in only where the
+	// camera itself would be in something, or touching it (passing over a
+	// wall's top, a few units over it, it is let be). camoccluder: how far along the way from the
+	// player such hits are let be (1: all of it; 0: whatever is hit pulls
+	// the camera in, as it was)
+	FVAR(camoccluder, 0, 1, 1);
+	static bool occluder(const vec &from, const vec &dir, float len, float hit)
+	{
+		if(hit >= len * camoccluder - 1e-3f) return false;
+		vec end = vec(dir).mul(len).add(from), back = vec(dir).neg();
+		return raycube(end, back, len - hit, RAY_CLIPMAT|RAY_POLY) > 2;
+	}
+
 	bool recomputecamera(physent *&camera1, physent &tempcamera, bool &detachedcamera)
 	{
 		updateview(camera1);
@@ -1128,6 +1151,10 @@ namespace view
 			freepos = vec(focus.x + off.x, focus.y + off.y, focus.z + flat * tanf(-freepitch * RAD));
 		}
 		if(!free && wasfree && lastposeset) { pathcamyaw = yawnow = lastpose.yaw; pathcamset = true; }
+		// from one chase view to another (a yard, a building): the new one's
+		// slope, not what the last had or was turned to (the change of
+		// camera brings it there)
+		else if(free && wasfree && curview != lastview) { freepitch = vs.pitch; freeup = 0; }
 		wasfree = free;
 		if(!camset || camsmooth <= 0 || camfocus.dist(target) > max(vs.dist * 4, 256.0f))
 		{
@@ -1329,7 +1356,7 @@ namespace view
 				float len = to.magnitude();
 				if(len <= 0) continue;
 				float hit = raycube(camfocus, to.div(len), len, RAY_CLIPMAT|RAY_POLY);
-				if(hit < len) limit = min(limit, dist*hit/len);
+				if(hit < len && !occluder(camfocus, to, len, hit)) limit = min(limit, dist*hit/len);
 			}
 			dist = clamp(limit - 2, 0.0f, dist);
 		}
@@ -1452,7 +1479,7 @@ namespace view
 					float l = to.magnitude();
 					if(l <= 0) continue;
 					float hit = raycube(focus, to.div(l), l, RAY_CLIPMAT|RAY_POLY);
-					if(hit < l) limit = min(limit, len * hit / l);
+					if(hit < l && !occluder(focus, to, l, hit)) limit = min(limit, len * hit / l);
 				}
 				if(limit < len) show = freepos = vec(focus).add(vec(fwd).mul(max(limit - camradius, 4.0f)));
 			}
@@ -1624,6 +1651,12 @@ namespace view
 	// movekeys FWD SIDE: the player's movement keys held, as by a script or
 	// a test (tools/test_view.py) rather than the keyboard: FWD 1 up, -1
 	// down, SIDE 1 right, -1 left, 0 none. movekeys 0 0 lets go
+	// movedir DX DY: the player goes that way in the world, whatever the
+	// keys and the view say (a script walking the player somewhere, a test);
+	// movedir 0 0 lets go
+	static vec2 movedirection(0, 0);
+	ICOMMAND(movedir, "ff", (float *dx, float *dy), movedirection = vec2(*dx, *dy));
+
 	ICOMMAND(movekeys, "ii", (int *fwd, int *side),
 	{
 		rpgent *d = game::player1;
@@ -1689,6 +1722,7 @@ namespace view
 			}
 		}
 		vec want = vec(forward).mul(fwd).add(vec(right).mul(side));
+		if(!movedirection.iszero()) want = vec(movedirection.x, movedirection.y, 0);
 
 		if(want.iszero())
 		{

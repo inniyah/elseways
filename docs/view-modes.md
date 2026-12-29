@@ -135,7 +135,15 @@ may have its own storey, pitch and dist (0: the mode's).
 
 The chase camera of yards and interiors goes on a leash (`freecam`,
 `freecamslack`, `freecampull`) and is turned round the player by the mouse
-(`freecamturn`). `campitch`, `camdist`, `camheight` and `camfov` are the
+(`freecamturn`).
+
+Neither camera is pulled in to the player for what only hides the player:
+the lintel of a door or the wall over a gate the player goes through, the
+stairs or the roof the player goes under. It keeps its distance, and what
+hides the player is cut, or the camera rises over it, or the player is out
+from under it in a moment (or the view changes, going in). It is pulled in
+only where it would be in something, or touching it (`camoccluder` 1; 0
+pulls it in for whatever stands between, as it was). `campitch`, `camdist`, `camheight` and `camfov` are the
 other games' follow camera.
 
 ## By hand
@@ -158,6 +166,8 @@ viewforce MODE [ms]    the view is MODE at once, whatever the site says, until
 viewforced             what is asked for, "" none
 viewmap [1|0]          the map's view, or out of it (left out: the other)
 movekeys FWD SIDE      the movement keys held, as by a script (1, 0, -1 each)
+movedir DX DY          the player goes that way in the world (0 0: the keys again)
+viewyaw                which way the view looks, level
 ```
 
 A new map lets go of what was asked for. In Lua (`config/rpg/actors.lua`):
@@ -185,9 +195,13 @@ doesn't keep the last one's.
   side level in the game (a build with the control channel, under
   `xvfb-run`): into the inn and out, along the street by the castle's gate
   and brushing it, along a path, into the map's view and out, a script's
-  forced interior, the castle's yard and a room. It fails where the camera
+  forced interior, the castle's yard and a room, out through the castle's
+  gate and in, under the stairs of its yard. It fails where the camera
   jumps (outside a change of camera, faster than 700 units or 240 degrees a
-  second) or the view goes through other modes than expected. `--set NAME
+  second), where it is pulled in to the player going through a door or
+  under something (to less than half the distance it had), or where the
+  view goes through other modes than expected. `VIEWTEST_DEBUG=1` prints
+  the distances and what pulled the camera in. `--set NAME
   VALUE` tries a variable (`--set viewblendtime 0` makes it fail: the
   camera snaps), `--shots DIR` keeps a screenshot of each walk.
 

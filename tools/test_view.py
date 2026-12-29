@@ -12,14 +12,18 @@ tools/ make the maps it walks (county, castle and the buildings they use),
 and under xvfb-run unless --visible. Close any other game first: the
 control channel is on its usual port. With --shots, a screenshot at each
 step goes into DIR. --set sets a variable of the game before the walks
-(as many as wanted): to try a margin or a camera, say.
+(as many as wanted): to try a margin or a camera, say. VIEWTEST_DEBUG=1 in the
+environment prints the camera's distances on the walks that keep it.
 
 Each walk places the player, holds keys for a while, and reads the camera
 of every frame (camtrace) on the control channel:
   - outside a change of view, the camera goes at most MAXSPEED units, and
     turns at most MAXTURN degrees, a second (a jump is far more);
   - the views it goes through are those expected, in order: brushing past
-    a door or a gate changes nothing.
+    a door or a gate changes nothing;
+  - going through a door or a gate ("keep"), the camera keeps its distance
+    from the player (at least KEEP of the most it had): it isn't pulled in
+    by the lintel (camoccluder).
 It says what it saw, and fails (exit 1) if anything is wrong.
 """
 
@@ -42,12 +46,16 @@ MAXSPEED = 700.0   # units a second, the camera outside a change of view
 MAXTURN = 240.0    # degrees a second, its way round
 MAXTILT = 150.0    # degrees a second, its slope
 
+KEEP = 0.5         # of its distance, going through a door
+
 TRACE = re.compile(r"camtrace (\S+) (\d+) p (\S+) (\S+) (\S+) cam (\S+) (\S+) (\S+) yaw (\S+) pitch (\S+) "
                    r"zone (\S+) node (\S+) edge (\S+) next (\S*) ?blend (\S+)")
 
 # the walks: (name, map or None, where to put the player or None, what to do,
 # the views it should go through). What to do: ("hold", (fwd, side), seconds),
 # the movement keys held (movekeys: 1 up or right, -1 down or left);
+# ("go", (x, y), seconds), towards that point of the world (movedir, its
+# way again every moment);
 # ("wait", seconds), ("do", cubescript). Put somewhere, or in a new map,
 # the player has SETTLE seconds before the frames count: the camera goes
 # there at once, as it should, and settles
@@ -70,7 +78,16 @@ WALKS = [
      [("do", 'lua [view.force("interior", 300)]'), ("wait", 1.0),
       ("do", 'lua [view.force(nil)]'), ("wait", 1.0)], ["side", "interior", "side"]),
     ("the castle's yard", "castle", None, [("wait", 1.0)], ["area"]),
+    ("out through the castle's gate", None, (1024, 860, 140),
+     [("go", (1028, 700), 2.5), ("wait", 1.0)], ["area", "interior"], "keep"),
+    ("in through the castle's gate", "castle", (1028, 720, 140),
+     # first away from it, so that the camera, dragged behind, is between
+     # the player and the wall: going back to the gate, the wall over it is
+     # between them
+     [("go", (1028, 620), 1.2), ("go", (1028, 880), 4.0), ("wait", 1.0)], ["interior", "area"], "keep"),
     ("a room of the castle", None, (792, 1144, 140), [("wait", 1.5)], ["interior"]),
+    ("under the stairs of the castle's yard", None, (1170, 992, 140),
+     [("go", (1268, 992), 2.5), ("wait", 1.0)], ["area", "interior"], "keep"),
     ("a street seen from the side", "lane", None, [("wait", 1.0), ("hold", (0, 1), 1.5)], ["side"]),
     ("the side level after a level of paths", "side", None, [("wait", 1.0)], ["side"]),
 ]
@@ -123,9 +140,26 @@ def stop(game):
         pass
 
 
-def check(samples, expected):
-    """What is wrong with these frames: jumps, and the views gone through."""
+def towards(client, to):
+    """The way to the point to from where the player is, or None there."""
+    pos = client.exec("result (r_get_pos player)").result.split()
+    if len(pos) < 2:
+        return None
+    dx, dy = to[0] - float(pos[0]), to[1] - float(pos[1])
+    n = math.hypot(dx, dy)
+    return (dx / n, dy / n) if n >= 8 else None
+
+
+def check(samples, expected, keep=False):
+    """What is wrong with these frames: jumps, the views gone through, and
+    (keep) the camera pulled in to the player."""
     problems = []
+    if keep and samples:
+        dists = [math.dist(s["cam"], s["player"]) for s in samples]
+        if os.environ.get("VIEWTEST_DEBUG"):
+            print("    distances: " + " ".join("%.0f@%.0f,%.0f" % (d, sm["player"][0], sm["player"][1]) for d, sm in zip(dists, samples)))
+        if min(dists) < KEEP * max(dists):
+            problems.append("the camera came in to %.0f from %.0f" % (min(dists), max(dists)))
     for a, b in zip(samples, samples[1:]):
         dt = (b["t"] - a["t"]) / 1000.0
         # (a change of view is a blend, in viewblendtime: not a jump; one
@@ -168,7 +202,9 @@ def main(argv):
         time.sleep(4)
         for k, v in args.set:
             client.exec("%s %s" % (k, v))
-        for name, mapname, place, steps, expected in WALKS:
+        for walk in WALKS:
+            name, mapname, place, steps, expected = walk[:5]
+            keep = "keep" in walk[5:]
             if mapname:
                 client.exec("map %s" % mapname)
                 time.sleep(5)
@@ -183,6 +219,13 @@ def main(argv):
                     time.sleep(step[1])
                 elif step[0] == "do":
                     client.exec(step[1])
+                elif step[0] == "go":
+                    end = time.time() + step[2]
+                    while time.time() < end:
+                        way = towards(client, step[1])
+                        client.exec("movedir %g %g" % (way or (0, 0)))
+                        time.sleep(0.2)
+                    client.exec("movedir 0 0")
                 elif step[0] == "hold":
                     client.exec("movekeys %d %d" % step[1])
                     time.sleep(step[2])
@@ -196,9 +239,10 @@ def main(argv):
                 if m:
                     samples.append({"view": m.group(1), "t": int(m.group(2)),
                                     "cam": tuple(float(m.group(i)) for i in (6, 7, 8)),
+                                    "player": tuple(float(m.group(i)) for i in (3, 4, 5)),
                                     "yaw": float(m.group(9)), "pitch": float(m.group(10)),
                                     "blend": int(m.group(15))})
-            problems, views = check(samples, expected)
+            problems, views = check(samples, expected, keep)
             if not samples:
                 problems = ["no frames: camtrace said nothing"]
             print("%-40s %s  (%d frames: %s)" % (name, "ok" if not problems else "FAILED", len(samples),
