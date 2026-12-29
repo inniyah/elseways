@@ -1,0 +1,1 @@
+return faction { name = "Villagers" }

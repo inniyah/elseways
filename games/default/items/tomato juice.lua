@@ -1,0 +1,13 @@
+local drink = import "includes/drinkable drink"
+
+return item {
+	name = "Tomato juice",
+	description = "Freshly squeezed tomato juice... gross!",
+	mdl = "hirato/box/standard",
+	scale = 0.5,
+	category = "food",
+	weight = 0.1,
+	value = 5,
+	uses = { drink("Tomato juice") },
+	data = { consume = true }, -- used up (scripts/default item.lua)
+}

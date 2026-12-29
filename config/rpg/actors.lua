@@ -846,7 +846,11 @@ end
 
 function __actors_dialogue_reply(tname, node, i)
 	local a, n = talking(tname, tostring(node))
-	local list = n and (type(n.replies) == "function" and n.__replies or n.replies)
+	local list = n and n.replies
+	if type(list) == "function" then
+		list = n.__replies
+		if not list then local ok, r = pcall(n.replies, a, api.player()) list = ok and r or {} end
+	end
 	local reply = list and list[tonumber(i)]
 	if reply and reply.action then
 		local ok, err = pcall(reply.action, a, api.player())
