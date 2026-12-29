@@ -1145,7 +1145,9 @@ namespace view
 					// and only the building: not what stands between it and
 					// the camera, or by it (another house, a hill: cut, they
 					// would show black)
-					viewcutbox = vec4(z.lo.x - 1, z.lo.y - 1, z.hi.x + 1, z.hi.y + 1);
+					// (and what hangs on its walls outside: the windows'
+					// frames, which would hang in the air over the cut)
+					viewcutbox = vec4(z.lo.x - 12, z.lo.y - 12, z.hi.x + 12, z.hi.y + 12);
 				}
 				viewcutfloor = storeyz + k * camstoreyopen;
 				viewcutsection = 1;
