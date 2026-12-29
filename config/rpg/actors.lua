@@ -501,6 +501,8 @@ function wait(seconds) return coroutine.yield(seconds or 0) end
 world = {}
 function world.pos(id) return api.pos(id) end
 function world.yaw(id) return api.yaw(id) end
+-- the size of its box: radius on the ground, and height from its feet
+function world.size(id) return api.size(id) end
 function world.kind(id) return api.kind(id) end
 function world.name(id) return select(3, api.info(id)) end
 function world.alive(id) return api.state(id) == "alive" end

@@ -803,6 +803,11 @@ namespace game
 				}
 			}
 			setbbfrommodel(d, d->getmdl(), d->getscale());
+			// a platform as thin as its model's floor (a plane) can't be stood
+			// on reliably nor kept out of from below: some thickness, under
+			// its top
+			if(d->type() == ENT_PLATFORM && d->eyeheight + d->aboveeye < PLATFORMTHICK)
+				d->eyeheight = PLATFORMTHICK - d->aboveeye;
 
 			eye = d->maxheight - eye;
 			if(eye)

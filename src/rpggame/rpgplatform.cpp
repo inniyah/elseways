@@ -19,6 +19,24 @@ static void routesfrom(rpgplatform *p, extentity &e, vector<int> &out)
 	for(int i = 1; i <= 3 && i < e.attr.length(); i++) if(e.attr[i]) out.add(e.attr[i]);
 }
 
+// a character it would come down on if it moved by move: under it, its head
+// in the way, not one riding it
+rpgent *rpgplatform::blocker(const vec &move)
+{
+	float bottom = o.z - eyeheight, newbottom = bottom + move.z;
+	vec2 at = vec2(o).add(vec2(move));
+	loopv(game::curmap->objs)
+	{
+		rpgent *d = game::curmap->objs[i];
+		if(d == this || d->type() != ENT_CHAR || d->state == CS_DEAD || stack.find(d) >= 0) continue;
+		float head = d->o.z + d->aboveeye;
+		if(head <= newbottom || head > bottom + 1) continue;
+		if(vec2(d->o).dist(at) >= radius + d->radius) continue;
+		return d;
+	}
+	return NULL;
+}
+
 void rpgplatform::update()
 {
 	if(!entities::ents.inrange(target) || entities::ents[target]->type != PLATFORMROUTE)
@@ -45,8 +63,18 @@ void rpgplatform::update()
 		float dist = min(delta, entities::ents[target]->o.dist(o));
 		if(dist > 0) //avoid divide by 0 for normalisation
 		{
-			delta -= dist;
 			vec move = vec(entities::ents[target]->o).sub(o).normalize().mul(dist);
+			// someone under it, going down: it turns back where it came
+			// from (and its script hears of it, blocked) instead of going
+			// through them
+			rpgent *under = move.z < 0 ? blocker(move) : NULL;
+			if(under)
+			{
+				if(entities::ents.inrange(lasttarget)) swap(target, lasttarget);
+				getsignal("blocked", false, under);
+				break;
+			}
+			delta -= dist;
 
 			o.add(move);
 			loopv(stack) {stack[i]->o.add(move); stack[i]->resetinterp();}
@@ -69,6 +97,7 @@ void rpgplatform::update()
 
 		vector<int> detours;
 		routesfrom(this, *entities::ents[target], detours);
+		lasttarget = target;
 		target = -1;
 
 		// we pick a random one; we test up to n times if we fail to get a destination

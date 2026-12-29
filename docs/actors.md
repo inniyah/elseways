@@ -135,7 +135,8 @@ fails stops for good (until the types are loaded again).
 ## What an actor reads
 
 - `self.id`, `self.type`, `self.mem` (its memory: data only, and saved)
-- `self:pos()` → `{x, y, z}`, `self:yaw()`, `self:name()`, `self:health()`, `self:state()`
+- `self:pos()` → `{x, y, z}`, `self:yaw()`, `world.size(id)` (radius,
+  height), `self:name()`, `self:health()`, `self:state()`
   ("alive", "dead"), `self:alive()`, `self:intent()` (the goal it follows now:
   "go", "patrol", "attack"...), `self:relation(id)` ("hostile", "wary",
   "friendly", "like")
@@ -176,7 +177,9 @@ point `{x, y, z}`, or anything with an `id` (an entity, such as an entry of
 
 Platforms: `self:start()` (along their routes), `self:stop()`,
 `self:move_to(tag)` (to the route point with that tag, where it waits: an
-`arrived` event). Any entity: `self:spin(rate)` (turning round, degrees a
+`arrived` event). A platform that would come down on someone turns back
+to the point it came from instead (a `blocked` event, `ev.from` who was
+under it); one is at least 6 units thick, so it can't be jumped through. Any entity: `self:spin(rate)` (turning round, degrees a
 second: a gear, a fan; 0 stops it), `self:noise(radius, data)` (the actors
 within radius hear it: a `noise` event), `self:hurt(id, amount)` (a
 character loses health, and hears of it as a hit: a trap),

@@ -122,6 +122,16 @@ namespace actors
 		return 1;
 	}
 
+	// size(id) -> its box: radius (on the ground), height (from its feet)
+	static int api_size(lua_State *L)
+	{
+		rpgent *d = checkent(L, 1);
+		if(!d) return 0;
+		lua_pushnumber(L, d->radius);
+		lua_pushnumber(L, d->eyeheight + d->aboveeye);
+		return 2;
+	}
+
 	static int api_kind(lua_State *L)
 	{
 		rpgent *d = checkent(L, 1);
@@ -820,7 +830,7 @@ namespace actors
 	{
 		static const luaL_Reg api[] =
 		{
-			{ "info", api_info }, { "pos", api_pos }, { "yaw", api_yaw }, { "kind", api_kind }, { "state", api_state },
+			{ "info", api_info }, { "pos", api_pos }, { "yaw", api_yaw }, { "size", api_size }, { "kind", api_kind }, { "state", api_state },
 			{ "player", api_player }, { "relation", api_relation }, { "faction", api_faction },
 			{ "intent", api_intent }, { "sees", api_sees }, { "near", api_near }, { "location", api_location },
 			{ "nearest_location", api_nearest_location }, { "talker", api_talker },
