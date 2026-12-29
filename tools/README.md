@@ -237,6 +237,11 @@ Examples:
 `test_harmosmap.py` checks that every map in `games/` (or the ones given)
 comes back byte for byte, and tries the edits.
 
+`test_view.py BINARY` walks the maps these tools make in the game itself
+(a build with the control channel, under `xvfb-run`), and checks that the
+camera doesn't jump and that the view changes mode where the map says, and
+only there (`docs/view-modes.md`).
+
 ## Levels drawn in Tiled
 
 [Tiled](https://www.mapeditor.org) is a free 2D map editor. A world of

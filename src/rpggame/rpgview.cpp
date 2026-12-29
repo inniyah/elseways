@@ -783,8 +783,7 @@ namespace view
 	}
 
 	// --- The view's mode -------------------------------------------------
-	// Which kind of view the player is in (see the design, claude/modos-vista
-	// in the project; docs/view-modes.md when it's done): side (a street, seen
+	// Which kind of view the player is in (docs/view-modes.md): side (a street, seen
 	// from the side, platforms), path (a path of the world, as in FF X), area
 	// (a square or a yard, free, from above, as in Zelda), interior (a
 	// building, by storeys), map (the whole world from high up), and the
@@ -1622,6 +1621,21 @@ namespace view
 	// the player is moved; the engine's key commands rebuild move and strafe
 	// from k_up/k_down/k_left/k_right on every press and release, so
 	// overwriting them here does not confuse the input handling.
+	// movekeys FWD SIDE: the player's movement keys held, as by a script or
+	// a test (tools/test_view.py) rather than the keyboard: FWD 1 up, -1
+	// down, SIDE 1 right, -1 left, 0 none. movekeys 0 0 lets go
+	ICOMMAND(movekeys, "ii", (int *fwd, int *side),
+	{
+		rpgent *d = game::player1;
+		if(!d) return;
+		d->k_up = *fwd > 0;
+		d->k_down = *fwd < 0;
+		d->k_right = *side > 0;
+		d->k_left = *side < 0;
+		d->move = clamp(*fwd, -1, 1);
+		d->strafe = -clamp(*side, -1, 1);
+	});
+
 	void premove(rpgent *d)
 	{
 		if(d != game::player1 || !active() || d->state == CS_DEAD) return;
