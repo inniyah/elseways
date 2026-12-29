@@ -662,9 +662,25 @@ class Panel(QMainWindow):
         tabs.addTab(self.meter, "Meter")
         self.setCentralWidget(tabs)
         self.resize(900, 700)
+        # the view's mode, and the place in the map that says so
+        # (viewmode, viewsite: see src/rpggame/rpgview.cpp)
+        self.view = {"viewmode": "", "viewsite": ""}
+        self.viewlabel = QLabel()
+        self.viewlabel.setFont(QFont("monospace"))
+        self.statusBar().addPermanentWidget(self.viewlabel)
         self.waiting()
         game.connected.connect(self.on_connected)
         game.disconnected.connect(self.waiting)
+        game.event.connect(self.on_event)
+
+    def show_view(self):
+        mode, site = self.view["viewmode"], self.view["viewsite"]
+        self.viewlabel.setText("view: %s%s" % (mode or "?", "  (%s)" % site if site else ""))
+
+    def on_event(self, ev):
+        if ev.get("event") == "var" and ev.get("name") in self.view:
+            self.view[ev["name"]] = ev.get("value") or ""
+            self.show_view()
 
     def waiting(self):
         self.statusBar().showMessage("Waiting for the game on %s:%d (start it with --control)"
@@ -675,6 +691,12 @@ class Panel(QMainWindow):
                                      % (hello.get("engine"), hello.get("version"), hello.get("protocol")))
         self.game.call(lambda c: sorted(i["name"] for i in c.list()),
                        lambda names: None if isinstance(names, Exception) else self.console.names.setStringList(names))
+        def got_view(r):
+            if isinstance(r, Exception):
+                return
+            self.view.update(r)
+            self.show_view()
+        self.game.call(lambda c: {n: c.get(n).get("value") or "" for n in ("viewmode", "viewsite")}, got_view)
 
 
 def main(argv):

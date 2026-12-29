@@ -693,8 +693,71 @@ namespace view
 		return true;
 	}
 
+	// --- The view's mode -------------------------------------------------
+	// Which kind of view the player is in (see the design, claude/modos-vista
+	// in the project; docs/view-modes.md when it's done): side (a street, seen
+	// from the side, platforms), path (a path of the world, as in FF X), area
+	// (a square or a yard, free, from above, as in Zelda), interior (a
+	// building, by storeys), map (the whole world from high up), and the
+	// engine's own (fps, tps) or the chase camera (chase). And where the
+	// player is that says so: the site (a path, a node or a zone).
+	// Step 1: worked out from what there is, and shown; nothing goes by it
+	// yet. viewmode and viewsite, read only (and so on the control channel,
+	// as any variable, when they change).
+	enum { VIEW_NONE = 0, VIEW_FPS, VIEW_TPS, VIEW_CHASE, VIEW_SIDE, VIEW_PATH, VIEW_AREA, VIEW_INTERIOR, VIEW_MAP, NUMVIEWS };
+	static const char * const viewnames[NUMVIEWS] = { "none", "fps", "tps", "chase", "side", "path", "area", "interior", "map" };
+	SVARO(viewmode, "none");
+	SVARO(viewsite, "");
+	static int curview = VIEW_NONE;
+
+	static int pickview()
+	{
+		if(!game::player1 || !game::connected) return VIEW_NONE;
+		if(camprofile != 1) return isthirdperson() ? VIEW_TPS : VIEW_FPS;
+		switch(moveprofile)
+		{
+			case 3:
+				if(zones.inrange(curzone)) return zones[curzone].storey > 0 ? VIEW_INTERIOR : VIEW_AREA;
+				if(nodes.inrange(curnode)) return nodes[curnode].level ? VIEW_SIDE : VIEW_AREA;
+				// a path seen from the side (a street's, in the world), or one
+				// alone, with no nodes (a street, a level of its own): side.
+				// Until the map says which (step 5)
+				if(edges.inrange(curedge)) return edges[curedge].side || movecamleft || nodes.empty() ? VIEW_SIDE : VIEW_PATH;
+				// no paths: the player goes as on screen (effectivemove); a
+				// building of its own, by storeys (camstorey): interior
+				return camstorey > 0 ? VIEW_INTERIOR : VIEW_AREA;
+			case 2: return VIEW_SIDE;
+			case 1: return camturnspeed > 0 ? VIEW_CHASE : VIEW_AREA;
+			default: return VIEW_CHASE;
+		}
+	}
+
+	static void updateview()
+	{
+		int mode = pickview();
+		string site = "";
+		if(mode != VIEW_NONE && camprofile == 1 && moveprofile == 3)
+		{
+			if(zones.inrange(curzone)) formatstring(site, "zone %d", curzone);
+			else if(nodes.inrange(curnode)) formatstring(site, "node %d", nodes[curnode].id);
+			else if(edges.inrange(curedge)) formatstring(site, "path %d", curedge);
+		}
+		if(mode != curview)
+		{
+			curview = mode;
+			delete[] viewmode;
+			viewmode = newstring(viewnames[mode]);
+		}
+		if(strcmp(site, viewsite))
+		{
+			delete[] viewsite;
+			viewsite = newstring(site);
+		}
+	}
+
 	bool recomputecamera(physent *&camera1, physent &tempcamera, bool &detachedcamera)
 	{
+		updateview();
 		rpgent *d = game::player1;
 		viewcut = modelcut = 0;
 		viewcutfloor = -1e6f;
@@ -1155,7 +1218,7 @@ namespace view
 		}
 		else { storeyz = -1e6f; storeyopen = 1; storeyseen = 0; }
 
-		if(camtrace) conoutf("camtrace %d p %.0f %.0f %.0f cam %.0f %.0f %.0f yaw %.0f pitch %.0f zone %d node %d edge %d free %.2f nodeblend %.2f cut %.0f", lastmillis, d->o.x, d->o.y, d->o.z, campos.x, campos.y, campos.z, camyawnow, campitchnow, curzone, curnode, curedge, freeblend, nodeblend, viewcut);
+		if(camtrace) conoutf("camtrace %s %d p %.0f %.0f %.0f cam %.0f %.0f %.0f yaw %.0f pitch %.0f zone %d node %d edge %d free %.2f nodeblend %.2f cut %.0f", viewmode, lastmillis, d->o.x, d->o.y, d->o.z, campos.x, campos.y, campos.z, camyawnow, campitchnow, curzone, curnode, curedge, freeblend, nodeblend, viewcut);
 		tempcamera = *d;
 		tempcamera.reset();
 		tempcamera.type = ENT_CAMERA;
