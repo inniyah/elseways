@@ -135,7 +135,7 @@ fails stops for good (until the types are loaded again).
 ## What an actor reads
 
 - `self.id`, `self.type`, `self.mem` (its memory: data only, and saved)
-- `self:pos()` → `{x, y, z}`, `self:name()`, `self:health()`, `self:state()`
+- `self:pos()` → `{x, y, z}`, `self:yaw()`, `self:name()`, `self:health()`, `self:state()`
   ("alive", "dead"), `self:alive()`, `self:intent()` (the goal it follows now:
   "go", "patrol", "attack"...), `self:relation(id)` ("hostile", "wary",
   "friendly", "like")
@@ -167,10 +167,20 @@ point `{x, y, z}`, or anything with an `id` (an entity, such as an entry of
 - `self:patrol({place, ...}, { wait = ms })`
 - `self:follow(id, dist)`, `self:wander(place, radius)`, `self:watch(id)`
 - `self:attack(id)`, which ends with `lost` when the target is gone or dead
+- `self:flee(id, safe)`, away from it until `safe` units off (256), which
+  ends with `safe`
 - `self:stop()`; `self:animate(anim, ms)`, alongside the goal
 - `self:say(text)`, `self:tell(id, data)` (a `message` for another actor),
   `self:emit(name, data)` (for the game's rules), `self:after(ms, name)` (a
   `timer` event later), `world.change_relation(a, b, delta)`
+
+Platforms: `self:start()` (along their routes), `self:stop()`,
+`self:move_to(tag)` (to the route point with that tag, where it waits: an
+`arrived` event). Any entity: `self:spin(rate)` (turning round, degrees a
+second: a gear, a fan; 0 stops it), `self:noise(radius, data)` (the actors
+within radius hear it: a `noise` event), `self:hurt(id, amount)` (a
+character loses health, and hears of it as a hit: a trap),
+`self:place(id, pos)` (puts something there: a teleporter).
 
 For any actor: `self:give(item, n, to)` (to itself by default),
 `self:take(item, n, from)`, `self:pickup(by)` (an item in the world, picked
@@ -198,13 +208,16 @@ The rules, dialogue, map scripts and items in an inventory change the game
 at once, with the `game` table (done by the engine itself, no CubeScript
 in between): `game.give`, `game.take`, `game.amount`,
 `game.pickup`, `game.loot`, `game.trade`, `game.fire`, `game.chat`,
-`game.get`, `game.set`, `game.var` and `game.setvar` (locals, as CubeScript
+`game.get`, `game.set`, `game.hurt`, `game.place`, `game.noise(pos,
+radius, from, data)`, `game.var` and `game.setvar` (locals, as CubeScript
 keeps them), `game.signal`, `game.hud`. Actors ask instead, and their
 requests are applied in their turn.
 
 ## Events
 
-`spawn`, `hit {from, amount, friendly}`, `collide {with}`, `interact {by}`,
+`spawn`, `hit {from, amount, friendly}`, `collide {with}`, `step {by}`
+(someone is on top of it: a trap, a pressure plate), `noise {pos, from,
+dist, data}`, `safe` (fled far enough), `interact {by}`,
 `death {by}`, `arrived`, `lost {id}`, `failed {intent, reason}`,
 `message {from, data}`, `timer` (its `ev.name` is the timer's name).
 

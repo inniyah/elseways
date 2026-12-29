@@ -113,6 +113,15 @@ namespace actors
 		return 1;
 	}
 
+	// yaw(id) -> where it faces, in degrees
+	static int api_yaw(lua_State *L)
+	{
+		rpgent *d = checkent(L, 1);
+		if(!d) return 0;
+		lua_pushnumber(L, d->yaw);
+		return 1;
+	}
+
 	static int api_kind(lua_State *L)
 	{
 		rpgent *d = checkent(L, 1);
@@ -339,6 +348,31 @@ namespace actors
 		rpgent *d = checkent(L, 1);
 		const char *verb = luaL_checkstring(L, 2);
 		if(!d) return refuse(L, "gone");
+
+		// any entity: turn round, so many degrees a second (a gear, a fan)
+		if(!strcmp(verb, "spin")) { d->spin = float(luaL_checknumber(L, 3)); lua_pushboolean(L, 1); return 1; }
+
+		// platforms: along their routes (start), stopped (stop), or to a
+		// route point where they wait (move_to tag), with an arrived event
+		if(d->type() == ENT_PLATFORM)
+		{
+			rpgplatform *p = (rpgplatform *) d;
+			if(!strcmp(verb, "start")) { p->holdtag = -1; p->flags |= rpgplatform::F_ACTIVE; }
+			else if(!strcmp(verb, "stop")) p->flags &= ~rpgplatform::F_ACTIVE;
+			else if(!strcmp(verb, "move_to"))
+			{
+				int tag = int(luaL_checkinteger(L, 3)), found = -1;
+				loopv(entities::ents) if(entities::ents[i]->type == PLATFORMROUTE && entities::ents[i]->attr[0] == tag) { found = i; break; }
+				if(found < 0) return refuse(L, "no route point with that tag");
+				p->target = found;
+				p->holdtag = tag;
+				p->flags |= rpgplatform::F_ACTIVE;
+			}
+			else return refuse(L, "not for a platform");
+			lua_pushboolean(L, 1);
+			return 1;
+		}
+
 		rpgchar *c = tochar(d);
 		if(!c) return refuse(L, "not a character");
 		if(c->state == CS_DEAD && strcmp(verb, "stop")) return refuse(L, "dead");
@@ -372,6 +406,12 @@ namespace actors
 				if(tc->state == CS_DEAD) return refuse(L, "target is dead");
 				ai::intent_attack(c, tc);
 			}
+		}
+		else if(!strcmp(verb, "flee"))
+		{
+			rpgent *t = checkent(L, 3);
+			if(!t) return refuse(L, "no such target");
+			ai::intent_flee(c, t, float(luaL_optnumber(L, 4, 256)));
 		}
 		else if(!strcmp(verb, "wander")) ai::intent_wander(c, checkvec(L, 3), int(luaL_checkinteger(L, 6)));
 		else if(!strcmp(verb, "animate")) ai::intent_animate(c, int(luaL_checkinteger(L, 3)), int(luaL_checkinteger(L, 4)));
@@ -607,6 +647,39 @@ namespace actors
 		return 1;
 	}
 
+	// hurt(id, amount, by): a character loses health (a trap, a fall); it
+	// hears of it as a hit, and dies at 0
+	static int api_hurt(lua_State *L)
+	{
+		rpgchar *c = tochar(checkent(L, 1));
+		float amount = float(luaL_checknumber(L, 2));
+		rpgent *by = lua_isnoneornil(L, 3) ? NULL : checkent(L, 3);
+		if(!c) return refuse(L, "not a character");
+		if(c->state == CS_DEAD) return refuse(L, "dead");
+		c->health -= amount;
+		hit_friendly = amount < 0 ? 1 : 0;
+		hit_total = int(amount);
+		c->getsignal("hit", false, by);
+		if(c->health <= 0) c->die(by);
+		lua_pushboolean(L, 1);
+		return 1;
+	}
+
+	// place(id, x, y, z): puts it there, standing (a teleporter, a scene)
+	static int api_place(lua_State *L)
+	{
+		rpgent *d = checkent(L, 1);
+		vec to = checkvec(L, 2);
+		if(!d) return refuse(L, "gone");
+		d->o = to;
+		d->o.z += d->eyeheight;
+		d->vel = vec(0, 0, 0);
+		d->falling = vec(0, 0, 0);
+		d->resetinterp();
+		lua_pushboolean(L, 1);
+		return 1;
+	}
+
 	// signal(id, name, sender, prop): a signal of its own
 	static int api_signal(lua_State *L)
 	{
@@ -747,7 +820,7 @@ namespace actors
 	{
 		static const luaL_Reg api[] =
 		{
-			{ "info", api_info }, { "pos", api_pos }, { "kind", api_kind }, { "state", api_state },
+			{ "info", api_info }, { "pos", api_pos }, { "yaw", api_yaw }, { "kind", api_kind }, { "state", api_state },
 			{ "player", api_player }, { "relation", api_relation }, { "faction", api_faction },
 			{ "intent", api_intent }, { "sees", api_sees }, { "near", api_near }, { "location", api_location },
 			{ "nearest_location", api_nearest_location }, { "talker", api_talker },
@@ -757,7 +830,7 @@ namespace actors
 			{ "find", api_find }, { "locals", api_locals }, { "import", api_import }, { "ref", api_ref }, { "here", api_here },
 			{ "give", api_give }, { "take", api_take }, { "pickup", api_pickup }, { "loot", api_loot },
 			{ "trade", api_trade }, { "fire", api_fire }, { "chat", api_chat }, { "signal", api_signal },
-			{ "var", api_var }, { "field", api_field },
+			{ "var", api_var }, { "field", api_field }, { "hurt", api_hurt }, { "place", api_place },
 			{ "metering", api_metering }, { "clock", api_clock }, { "meter", api_meter },
 			{ NULL, NULL }
 		};

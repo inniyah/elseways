@@ -791,6 +791,7 @@ namespace game
 			d->temp.mdloverride = NULL;
 			d->temp.alpha = d->temp.scale = 1;
 			d->temp.light = vec4(0, 0, 0, 0);
+			if(d->spin) { d->yaw += d->spin * curtime / 1000.f; d->yaw -= 360 * floorf(d->yaw / 360); }
 			d->update();
 			loopvj(d->seffects)
 			{
@@ -826,6 +827,9 @@ namespace game
 			collision &c = colcache[i];
 			c.o->getsignal("collide", false, c.d);
 			c.d->getsignal("collide", false, c.o);
+			// one on top of the other: the one below is stepped on (a trap, a
+			// pressure plate, a platform)
+			if(c.dir.z) (c.dir.z > 0 ? c.o : c.d)->getsignal("step", false, c.dir.z > 0 ? c.d : c.o);
 
 			//first parse platforms - no discrimination
 			rpgplatform *lower = (rpgplatform *) (c.dir.z > 0 ? c.o : c.d);

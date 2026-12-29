@@ -227,10 +227,40 @@ namespace ai
 		~interact() {}
 	};
 
+	// away from someone until it's safe distance off (on the ground), or it's dead or gone
 	struct flee : directive
 	{
-		flee(int p) : directive(p) {}
+		int from; // its uid: it may be gone by the time we look
+		float safe;
+
+		flee(rpgent *f, float s, int p) : directive(p), from(f ? f->uid : 0), safe(s) {}
 		~flee() {}
+
+		int type() const { return D_FLEE; }
+		bool update(rpgchar *d)
+		{
+			rpgent *f = actors::find(from);
+			if(!f || f->state == CS_DEAD) return false;
+			vec away = vec(d->feetpos()).sub(f->feetpos());
+			away.z = 0;
+			float dist = away.magnitude();
+			if(dist >= safe) return false;
+			d->aiflags |= AI_ALERT;
+			if(d->aiflags & AI_MOVE) return true;
+			if(dist < 1) away = vec(d->yaw * RAD, 0);
+			away.z = 0;
+			away.normalize().mul(96);
+			d->aiflags |= AI_MOVE;
+			d->dest = vec(d->feetpos()).add(away);
+			return true;
+		}
+		bool match(directive *action)
+		{
+			if(action->type() != D_FLEE || ((flee *) action)->from != from) return false;
+			safe = ((flee *) action)->safe;
+			priority = action->priority;
+			return true;
+		}
 	};
 
 	struct follow : directive
@@ -549,6 +579,7 @@ namespace ai
 	void intent_attack(rpgchar *d, rpgchar *target) { setgoal(d, new attack(target, 1)); }
 	void intent_animate(rpgchar *d, int anim, int duration) { setgoal(d, new animation(anim, duration, 2), true); }
 	void intent_stop(rpgchar *d) { d->directives.deletecontents(); }
+	void intent_flee(rpgchar *d, rpgent *from, float safe) { setgoal(d, new flee(from, safe, 1)); }
 
 	static const char *const intentnames[] = { "animate", "patrol", "attack", "go", "interact", "flee", "follow", "guard", "wander", "watch" };
 
@@ -570,6 +601,7 @@ namespace ai
 		{
 			case D_MOVE: return "arrived";
 			case D_ATTACK: return "lost";
+			case D_FLEE: return "safe";
 			default: return NULL;
 		}
 	}

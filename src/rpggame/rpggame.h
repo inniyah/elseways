@@ -151,6 +151,7 @@ namespace ai
 	extern void intent_attack(rpgchar *d, rpgchar *target);
 	extern void intent_animate(rpgchar *d, int anim, int duration);
 	extern void intent_stop(rpgchar *d);
+	extern void intent_flee(rpgchar *d, rpgent *from, float safe);
 	extern const char *intent_current(rpgchar *d);
 	extern const char *intent_endevent(directive *dir);
 }
@@ -936,6 +937,7 @@ struct rpgent : dynent
 	vector<victimeffect *> seffects;
 	int locals;
 	int uid; // the entity's id for Lua actors (self.id), never reused in a session
+	float spin; // degrees a second it turns round (a Lua actor's spin), 0 still
 
 	///global
 	virtual void update()=0;
@@ -968,7 +970,7 @@ struct rpgent : dynent
 	virtual ::inventory *getinventory() { return NULL; }
 
 	///{de,con}structors
-	rpgent() : lasttouch(0), locals(-1), uid(actors::newuid(this))
+	rpgent() : lasttouch(0), locals(-1), uid(actors::newuid(this)), spin(0)
 	{
 		temp.mdloverride = NULL;
 		temp.light = vec4(0, 0, 0, 0);
@@ -1552,6 +1554,7 @@ struct rpgplatform : rpgent
 
 	vector<rpgent *> stack;
 	int target;
+	int holdtag; // a route point to stop at (a Lua actor's move_to), -1 none
 
 	void update();
 	void render(int flags);
@@ -1567,7 +1570,7 @@ struct rpgplatform : rpgent
 	///character/AI
 	void die(rpgent *killer = NULL) {}
 
-	rpgplatform() : mdl(newstring(DEFAULTMODEL)), script(DEFAULTPLATSCR), colour(1, 1, 1), speed(100), flags(0), scale(1), routes(hashtable<int, vector<int> >(16)), target(-1) {physent::type = ENT_INANIMATE;}
+	rpgplatform() : mdl(newstring(DEFAULTMODEL)), script(DEFAULTPLATSCR), colour(1, 1, 1), speed(100), flags(0), scale(1), routes(hashtable<int, vector<int> >(16)), target(-1), holdtag(-1) {physent::type = ENT_INANIMATE;}
 	~rpgplatform() { delete[] mdl; }
 };
 

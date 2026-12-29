@@ -426,6 +426,7 @@ end
 
 -- reads (the world as it is now)
 function Actor:pos() return api.pos(self.id) end
+function Actor:yaw() return api.yaw(self.id) end
 function Actor:name() return select(3, api.info(self.id)) end
 function Actor:health() return select(2, api.state(self.id)) end
 function Actor:state() return (api.state(self.id)) end
@@ -459,6 +460,19 @@ function Actor:wander(center, radius) ask(self.id, "wander", center, radius or 6
 function Actor:watch(id) ask(self.id, "watch", id) end
 function Actor:attack(id) ask(self.id, "attack", id) end
 function Actor:stop() ask(self.id, "stop") end
+function Actor:flee(from, safe) ask(self.id, "flee", from, safe or 256) end
+-- platforms: along their routes, or to a route point where they wait
+-- (an arrived event); stop() stops them
+function Actor:start() ask(self.id, "start") end
+function Actor:move_to(tag) ask(self.id, "move_to", tag) end
+-- any entity: turning round, so many degrees a second (0 stops it)
+function Actor:spin(rate) ask(self.id, "spin", rate) end
+-- a noise, heard by the actors within radius (a noise event)
+function Actor:noise(radius, data) ask(self.id, "noise", radius, data) end
+-- a character loses health (a trap): it hears of it as a hit
+function Actor:hurt(target, amount) ask(self.id, "hurt", target, amount) end
+-- puts something somewhere (a teleporter): place(target, pos)
+function Actor:place(target, pos) ask(self.id, "place", target, pos) end
 function Actor:animate(anim, ms) ask(self.id, "animate", anim, ms) end
 function Actor:say(text) ask(self.id, "say", tostring(text)) end
 function Actor:tell(id, data) ask(self.id, "tell", id, data) end
@@ -486,6 +500,7 @@ function wait(seconds) return coroutine.yield(seconds or 0) end
 
 world = {}
 function world.pos(id) return api.pos(id) end
+function world.yaw(id) return api.yaw(id) end
 function world.kind(id) return api.kind(id) end
 function world.name(id) return select(3, api.info(id)) end
 function world.alive(id) return api.state(id) == "alive" end
@@ -549,6 +564,12 @@ function game.trade(id) return done(api.trade(id)) end
 function game.fire(id) return done(api.fire(id)) end
 function game.chat(id, node) return done(api.chat(id, node or "main")) end
 function game.hud(text) engine.hudline(tostring(text)) end
+function game.hurt(id, amount, by) return done(api.hurt(id, amount, by)) end
+-- puts an entity at a point, standing on it: game.place(id, {x, y, z})
+function game.place(id, pos)
+	local x, y, z = pos.x or pos[1], pos.y or pos[2], pos.z or pos[3]
+	return done(api.place(id, x, y, z))
+end
 -- an entity's locals, which the definitions' locals = {...} set (the
 -- player's experience...); saved with the game
 function game.var(id, name) return num(api.var(id, name)) end
@@ -576,8 +597,9 @@ end
 local function post(a, ev)
 	local box = a.box
 	-- touching lasts: one collide with each thing a tick is enough
-	if ev.name == "collide" then
-		for _, e in ipairs(box) do if e.name == "collide" and e.with == ev.with then return end end
+	if ev.name == "collide" or ev.name == "step" then
+		local who = ev.with or ev.by
+		for _, e in ipairs(box) do if e.name == ev.name and (e.with or e.by) == who then return end end
 	end
 	if #box >= 64 then table.remove(box, 1) end
 	box[#box + 1] = ev
@@ -599,6 +621,17 @@ local function fire(name, ev)
 end
 
 H.fire = fire
+
+-- a noise at pos: every actor within radius hears it (a noise event, with
+-- pos, from, dist and data), on its next tick
+function game.noise(pos, radius, from, data)
+	for _, e in ipairs(api.near(pos.x, pos.y, pos.z, radius)) do
+		if e.id ~= from then
+			local a = ensure(e.id)
+			if a then post(a, { name = "noise", pos = pos, from = from, dist = e.dist, data = data }) end
+		end
+	end
+end
 
 
 -- the node its dialogue starts at when the player interacts: talk = false
@@ -623,7 +656,7 @@ function __actors_event(id, sig, sender, amount, friendly)
 	local ev = { name = sig }
 	if sig == "hit" then ev.from, ev.amount, ev.friendly = sender, amount or 0, friendly or false
 	elseif sig == "collide" then ev.with = sender
-	elseif sig == "interact" then ev.by = sender
+	elseif sig == "interact" or sig == "step" then ev.by = sender
 	elseif sig == "death" then ev.by = sender
 	elseif sig == "lost" then ev.id = sender
 	else ev.from = sender end
@@ -699,6 +732,18 @@ function apply.emit(id, name, data)
 	fire(name, { from = id, data = data })
 	return true
 end
+function apply.flee(id, from, safe) return api.apply(id, "flee", from, safe) end
+function apply.start(id) return api.apply(id, "start") end
+function apply.move_to(id, tag) return api.apply(id, "move_to", math.floor(tag)) end
+function apply.spin(id, rate) return api.apply(id, "spin", rate) end
+function apply.noise(id, radius, data)
+	local p = api.pos(id)
+	if not p then return false, "gone" end
+	game.noise(p, radius, id, data)
+	return true
+end
+function apply.hurt(id, target, amount) return game.hurt(target, amount, id) end
+function apply.place(id, target, pos) return game.place(target, pos) end
 function apply.give(id, to, base, n, equip) return game.give(to, base, n, equip) end
 function apply.take(id, from, base, n) return game.take(from, base, n) end
 function apply.pickup(id, by) return game.pickup(by, id) end

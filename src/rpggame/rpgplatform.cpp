@@ -42,6 +42,15 @@ void rpgplatform::update()
 		if(delta < 0) break;
 		route_tag = entities::ents[target]->attr[0];
 
+		// asked to stop here (move_to): it waits, its target where it is
+		if(holdtag >= 0 && route_tag == holdtag)
+		{
+			holdtag = -1;
+			flags &= ~F_ACTIVE;
+			getsignal("arrived", true, this);
+			break;
+		}
+
 		vector<int> &detours = *routes.access(entities::ents[target]->attr[0]);
 		target = -1;
 
