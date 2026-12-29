@@ -1232,6 +1232,7 @@ void gl_init()
     gl_resize();
 }
 
+// the world in lines, playing too (a debug action, dev_wireframe), not only editing
 VAR(wireframe, 0, 0, 1);
 
 ICOMMAND(getcamyaw, "", (), floatret(camera1->yaw));
@@ -2576,12 +2577,12 @@ void gl_drawview()
 
     visiblecubes();
 
-    if(wireframe && editmode) glPolygonMode(GL_FRONT_AND_BACK, GL_LINE);
+    if(wireframe) glPolygonMode(GL_FRONT_AND_BACK, GL_LINE);
 
     rendergbuffer();
 
     extern int showsky;
-    if(wireframe && editmode) glPolygonMode(GL_FRONT_AND_BACK, GL_FILL);
+    if(wireframe) glPolygonMode(GL_FRONT_AND_BACK, GL_FILL);
     else if(limitsky() && editmode && showsky) renderexplicitsky(true);
 
     renderao();

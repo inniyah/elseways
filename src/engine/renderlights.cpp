@@ -3747,7 +3747,7 @@ VAR(rhinoq, 0, 1, 1);
 
 static inline bool shouldworkinoq()
 {
-    return !drawtex && oqfrags && (!wireframe || !editmode);
+    return !drawtex && oqfrags && !wireframe;
 }
 
 struct batchrect : lightrect
@@ -5079,7 +5079,7 @@ void rendertransparent()
         }
         maskgbuffer("cndg");
 
-        if(wireframe && editmode) glPolygonMode(GL_FRONT_AND_BACK, GL_LINE);
+        if(wireframe) glPolygonMode(GL_FRONT_AND_BACK, GL_LINE);
 
         switch(layer)
         {
@@ -5099,7 +5099,7 @@ void rendertransparent()
             break;
         }
 
-        if(wireframe && editmode) glPolygonMode(GL_FRONT_AND_BACK, GL_FILL);
+        if(wireframe) glPolygonMode(GL_FRONT_AND_BACK, GL_FILL);
 
         if(msaalight)
         {
