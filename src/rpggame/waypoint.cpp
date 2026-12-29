@@ -17,6 +17,7 @@ namespace ai
 
 	void clearwaypoints()
 	{
+		waypointschanged();
 		waypoints.setsize(0);
 		prev = NULL;
 	}
@@ -43,6 +44,7 @@ namespace ai
 
 	void dropwaypoint(const vec &o)
 	{
+		waypointschanged();
 		int p = prev ? prev - waypoints.getbuf() : -1;
 		waypoint &wp = waypoints.add(waypoint(o));
 		prev = &wp;
@@ -97,6 +99,7 @@ namespace ai
 	//note, single direction link.
 	void linkwaypoint(waypoint &from, waypoint &to)
 	{
+		waypointschanged();
 		int id = &to - waypoints.getbuf();
 		if(from.links.find(id) == -1)
 			from.links.add(id);
@@ -135,6 +138,7 @@ namespace ai
 
 	void removewaypoint(int ind)
 	{
+		waypointschanged();
 		if(!waypoints.inrange(ind))
 		{
 			ERRORF("Waypoint %i not inrange", ind);
@@ -164,6 +168,7 @@ namespace ai
 
 	void removelink(int a, int b)
 	{
+		waypointschanged();
 		if(!waypoints.inrange(a) || !waypoints.inrange(b))
 		{
 			ERRORF("%i or %i is not inrange", a, b);
@@ -182,6 +187,7 @@ namespace ai
 
 	void mergewaypoints(int first, int second)
 	{
+		waypointschanged();
 		waypoint &f = waypoints[first];
 		waypoint &s = waypoints[second];
 
@@ -217,6 +223,7 @@ namespace ai
 
 	void optimisewaypoints()
 	{
+		waypointschanged();
 		loopi(waypointmergepasses)
 		{
 			loopvj(waypoints)
@@ -285,6 +292,7 @@ namespace ai
 
 	void loadwaypoints(const char *name, bool msg)
 	{
+		waypointschanged();
 		if(name && *name)
 			getmapfilenames(name);
 
@@ -372,111 +380,6 @@ namespace ai
 
 	//this is an attempt at an A-STAR search algorithm
 	//note that waypoints are considered equidistant; this is sort of true
-
-	void findroute(int from, int to, vector<ushort> &route)
-	{
-		if(!waypoints.length() || !waypoints.inrange(from) || !waypoints.inrange(to) || from == to)
-			return;
-
-		//determine scores
-		loopv(waypoints)
-		{
-			waypoints[i].score = waypoints[i].o.dist(waypoints[to].o);
-			waypoints[i].parent = NULL;
-		}
-
-		//recurse
-		waypoint *cur = &waypoints[from],
-		         *first = cur;
-
-		while(true)
-		{
-			int lowest = -1;
-			//try the "series of low scores" method
-			loopv(cur->links)
-			{
-				waypoint &l = waypoints[cur->links[i]];
-				if(cur->links[i] == to ||
-					( !l.parent && &l != first &&
-						(lowest < 0 || l.score < waypoints[lowest].score) &&
-						(l.links.length() > 1 || (l.links.length() && !waypoints[l.links[0]].parent))
-					)
-				)
-				{
-					lowest = cur->links[i];
-				}
-			}
-
-			if(lowest == -1 && cur == first)
-				return;
-			else if (lowest == -1)
-			{
-				cur = cur->parent;
-			}
-			else
-			{
-				waypoints[lowest].parent = cur;
-				cur = &waypoints[lowest];
-			}
-
-			if(lowest == to)
-				break;
-		}
-
-		//cur should still be the destination
-		int i = route.length();
-		while(true)
-		{
-			route.add(cur - waypoints.getbuf());
-
-			if(cur == first)
-				break;
-
-			cur = cur->parent;
-		}
-
-		//now we optimise the route, we start at the back and check the latter nodes for common nodes
-		//common nodes include unused nodes between two nodes in the route (a shortcut)
-		//             as well as nodes which have a link to one of the nodes later in the vector
-		///just remember the vector is in reverse
-		///we also start at the end of the prior movement vector; we don't want to miss out critical destinations.
-
-		for( ; i < route.length(); i++)
-		{
-			//don't bother checking i + 1
-			for(int j = route.length() - 1; j > i + 1; j--)
-			{
-				waypoint &chk = waypoints[route[j]];
-
-				//see if there are shortcuts available; take them!
-				if(chk.links.find(route[i]) >= 0)
-				{
-					route.remove(i + 1, j - i - 1);
-					break;
-				}
-				//see if a shortcut can be taken by using 1 intermediary node
-				//we don't check for more
-				if(i + 2 <= j)
-				{
-					int found = -1;
-					loopvk(chk.links)
-					{
-						if(waypoints[chk.links[k]].links.find(route[i]) >= 0)
-						{
-							found = k;
-							break;
-						}
-					}
-					if(found >= 0)
-					{
-						route[i + 1] = chk.links[found];
-						route.remove(i + 2, j - i - 2);
-						break;
-					}
-				}
-			}
-		}
-	}
 
 	#ifndef NO_DEBUG
 	vector<ushort> testroute;

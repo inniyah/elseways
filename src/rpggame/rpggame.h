@@ -141,6 +141,10 @@ namespace ai
 	extern void renderwaypoints();
 	extern void trydrop();
 	extern void clearwaypoints();
+	// routes found off the main thread (rpgroutes.cpp)
+	extern void requestroute(rpgchar *d, int from, int to);
+	extern void applyroutes();
+	extern void waypointschanged();
 
 	// intents of Lua actors (see rpgactors.cpp)
 	extern void intent_go(rpgchar *d, const vec &o);
@@ -1744,6 +1748,7 @@ struct rpgchar : rpgent
 	int forceanim;
 	vec dest, lastknown;
 	vector<ushort> route; //reversed
+	int routewant; // the waypoint a route was last asked for to (rpgroutes.cpp), -1 none
 	vec stuckpos; int stuckmillis; // where it last made headway while walking, and when
 	vector<directive *> directives;
 
@@ -1781,7 +1786,7 @@ struct rpgchar : rpgent
 
 	void cleanup();
 
-	rpgchar() : name(NULL), mdl(newstring(DEFAULTMODEL)), portrait(NULL), colour(1, 1, 1), script(DEFAULTCHARSCR), faction(DEFAULTFACTION), merchant(NULL), base(stats(this)), inventory(this, &equipped), scale(1), movespeed(40), jumpspeed(80), movestats(true), lastaction(0), lastai(0), lastpain(0), charge(0), primary(false), secondary(false), lastprimary(false), lastsecondary(false), attack(NULL), aiflags(0), target(NULL), forceanim(0), stuckpos(0, 0, 0), stuckmillis(0)
+	rpgchar() : name(NULL), mdl(newstring(DEFAULTMODEL)), portrait(NULL), colour(1, 1, 1), script(DEFAULTCHARSCR), faction(DEFAULTFACTION), merchant(NULL), base(stats(this)), inventory(this, &equipped), scale(1), movespeed(40), jumpspeed(80), movestats(true), lastaction(0), lastai(0), lastpain(0), charge(0), primary(false), secondary(false), lastprimary(false), lastsecondary(false), attack(NULL), aiflags(0), target(NULL), forceanim(0), stuckpos(0, 0, 0), stuckmillis(0), routewant(-1)
 	{
 		health = base.getmaxhp();
 		mana = base.getmaxmp();

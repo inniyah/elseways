@@ -175,4 +175,13 @@ states run in parallel. So:
 3. The pool of worker threads, the NPCs' AI on worker states, and
    `simthreads`.
 4. Then other systems: paths, loading resources and generating the world
-   in the background.
+   in the background. Routes: done (`src/rpggame/rpgroutes.cpp`). A
+   character asks for a route when where it goes changes; a worker thread
+   finds it with A* over a copy of the waypoints as they were then (made
+   again only when they change); the main thread gives it to the character
+   at the start of the world's update (the meter's `world/routes`), if it
+   is still there, still wants it, and the waypoints are the same. Until
+   then it goes on as it was. `asyncroutes 0` finds them there and then;
+   `routespending` and `routesfound` say how many. The first code with the
+   standard library's threads: `tools.h` uses the standard's placement
+   `new` for it.

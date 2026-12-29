@@ -173,7 +173,7 @@ set(ENGINE_SOURCES
     engine/worldio.cpp
 )
 set(RPG_SOURCES
-    rpggame/rpg.cpp rpggame/rpgaction.cpp rpggame/rpgactors.cpp rpggame/rpgai.cpp rpggame/rpgcamera.cpp
+    rpggame/rpg.cpp rpggame/rpgaction.cpp rpggame/rpgactors.cpp rpggame/rpgroutes.cpp rpggame/rpgai.cpp rpggame/rpgcamera.cpp
     rpggame/rpgchar.cpp rpggame/rpgconfig.cpp rpggame/rpgcontainer.cpp
     rpggame/rpgeffect.cpp rpggame/rpgentities.cpp rpggame/rpginventory.cpp rpggame/rpggui.cpp
     rpggame/rpghud.cpp rpggame/rpgio.cpp rpggame/rpgitem.cpp rpggame/rpgobstacle.cpp

@@ -782,6 +782,10 @@ namespace game
 		}
 		if(rpggui::open()) return;
 
+		// the routes found off the main thread since the last frame
+		meterbegin("world/routes");
+		ai::applyroutes();
+		meterend("world/routes");
 		meterbegin("world/entities");
 		loopv(curmap->objs)
 		{

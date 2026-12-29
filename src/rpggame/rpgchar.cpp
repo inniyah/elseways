@@ -361,12 +361,12 @@ void rpgchar::doai(equipment *eleft, equipment *eright, equipment *quiver)
 	{
 		waypoint *endwp = ai::closestwaypoint(dest), *startwp = endwp ? ai::closestwaypoint(feetpos()) : NULL;
 		int end = endwp ? int(endwp - ai::waypoints.getbuf()) : -1;
-		if(end < 0) route.setsize(0);
-		else if(!route.length() || route[0] != end)
-		{
-			route.setsize(0);
-			ai::findroute(int(startwp - ai::waypoints.getbuf()), end, route);
-		}
+		if(end < 0) { route.setsize(0); routewant = -1; }
+		// a route there, asked for once for each place (rpgroutes.cpp): it
+		// comes at the next frame's apply, found off the main thread; until
+		// then it goes on as it was
+		else if((!route.length() || route[0] != end) && routewant != end)
+			ai::requestroute(this, int(startwp - ai::waypoints.getbuf()), end);
 
 		if(route.length())
 		{
