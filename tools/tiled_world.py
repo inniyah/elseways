@@ -45,7 +45,10 @@ tools/README.md):
                   ground there; its buildings with it, behind it
   objects         points and shapes by their class: start (a point), tree
                   (a point), forest (a rectangle or polygon), coin (a
-                  point)
+                  point), building (a point where its door is: plan, the
+                  building's .tmx of tools/tiled_building.py; door, which
+                  of its doors, 0; it faces the square or path nearest,
+                  by a path with a doorstep, a little square, to it)
 
 1 pixel in Tiled is scale units in the game (1 by default); the world is
 the smallest the engine has that holds it (1024, 2048, ... 65536 a side),
@@ -367,6 +370,144 @@ def build(path, root, name=None, out=print):
     if not squares and not edges:
         raise Problem("no squares ('squares') and no paths ('paths')")
 
+    # --- buildings, off the squares and the paths --------------------------
+    # each a point in 'objects' where its door is: its door faces the
+    # square or the path nearest to it, north, south, east or west, its
+    # outer face a little into it (so that one walks from it through the
+    # door), its floor 0 as high as the ground there, the ground under it
+    # and in front of it flattened to that
+    import tiled_building
+    import tiled_side as ts
+    houses = []      # (building, which door, frame, base, its box)
+    ol = src.layer("objects")
+    for o in (ol.objects if isinstance(ol, tiled.ObjectLayer) else []):
+        if norm(o.kind or o.name) != "building":
+            continue
+        f = str(prop(o.properties, "plan", "") or "")
+        if not f:
+            raise Problem("building %d at %s needs its plan: the building's .tmx" % (o.id, where(o.x, o.y)))
+        if not f.endswith(".tmx"):
+            f += ".tmx"
+        bpath = os.path.join(here, f)
+        if not os.path.exists(bpath):
+            raise Problem("building %d at %s: no %s" % (o.id, where(o.x, o.y), bpath))
+        which = int(prop(o.properties, "door", 0))
+        px, py = world(*o.points()[0])
+        # the nearest edge of a square, or of a path (not one with a level)
+        best = None
+        for x, y, r, cut, label, _ in squares:
+            d = math.hypot(px - x, py - y)
+            if best is None or d - r < best[0]:
+                best = (d - r, (x, y), r, "the square %s" % label)
+        for a, b, curve, w, cut, wantcoins, lvl in edges:
+            if lvl:
+                continue
+            for (ax, ay), (bx, by) in zip(curve, curve[1:]):
+                seg = math.hypot(bx - ax, by - ay) or 1.0
+                t = max(0.0, min(1.0, ((px - ax) * (bx - ax) + (py - ay) * (by - ay)) / (seg * seg)))
+                mx, my = ax + (bx - ax) * t, ay + (by - ay) * t
+                if any(math.hypot(mx - x, my - y) < r + 4 for x, y, r, _, _, _ in squares):
+                    continue        # the part of it in a square: the square
+                d = math.hypot(px - mx, py - my)
+                if best is None or d - w / 2 < best[0]:
+                    best = (d - w / 2, (mx, my), w / 2, "a path")
+        if best is None:
+            raise Problem("building %d at %s: no square or path for its door to face" % (o.id, where(o.x, o.y)))
+        gap, (cx, cy), r, what = best
+        if gap > 160:
+            out("aviso: building %d at %s is %d units from %s, the nearest: it is moved up to it"
+                % (o.id, where(o.x, o.y), gap, what))
+        vx, vy = cx - px, cy - py
+        if abs(vx) >= abs(vy):
+            fx, fy = (1 if vx > 0 else -1), 0
+        else:
+            fx, fy = 0, (1 if vy > 0 else -1)
+        # across the way it faces, where it is; along it, its face that far
+        # into the square or the path (from its middle, there)
+        lat = (px - cx) * -fy + (py - cy) * fx
+        if what != "a path" and abs(lat) > r - 12:
+            raise Problem("building %d at %s is too far to the side of %s for its door to face it: move it in front of it"
+                          % (o.id, where(o.x, o.y), what))
+        if what == "a path":
+            # across the path: where it is nearest, its face a little into it
+            lat, into = 0.0, r - 4
+        else:
+            into = math.sqrt(r * r - lat * lat) - 8
+        b = tiled_building.Building(bpath)
+        cell = b.cell
+        g = lambda v: int(round(v / float(cell))) * cell
+
+        def placed(back):
+            """Its frame, its face back units back from where it'd be."""
+            dxw, dyw = cx + -fy * lat - fx * (into + back), cy + fx * lat - fy * (into + back)
+            # on the grid of its tiles, its face rounded into the square or path
+            along = dxw * fx + dyw * fy
+            along = int(math.ceil(along / float(cell))) * cell if (fx + fy) > 0 \
+                else int(math.floor(along / float(cell))) * cell
+            if fx:
+                dxw, dyw = along * fx, g(dyw)
+            else:
+                dxw, dyw = g(dxw), along * fy
+            frame = ts.Frame(dxw, dyw, fy, -fx)      # +y: out of its door, to the square or path
+            got = ts.building_frame(frame, 0, 0, b, which)
+            return frame, got[2], got[3]
+
+        def crosses(lo, hi):
+            """A path (or a square, but the one it faces) goes over the box."""
+            for a, bb, curve, w, cut, wantcoins, lvl in edges:
+                for (ax, ay), (bx, by) in zip(curve, curve[1:]):
+                    n = max(1, int(math.hypot(bx - ax, by - ay) // 4))
+                    for k in range(n + 1):
+                        x, y = ax + (bx - ax) * k / n, ay + (by - ay) * k / n
+                        if any(math.hypot(x - sx, y - sy) < sr for sx, sy, sr, _, _, _ in squares):
+                            continue
+                        e = w / 2 + 4
+                        if lo[0] - e < x < hi[0] + e and lo[1] - e < y < hi[1] + e:
+                            return True
+            # a level along a path, with its buildings, or another building
+            for (alo, ahi) in [l["box"] for l in levels] + [h[4] for h in houses]:
+                if lo[0] < ahi[0] + 8 and alo[0] < hi[0] + 8 and lo[1] < ahi[1] + 8 and alo[1] < hi[1] + 8:
+                    raise Problem("building %d at %s would be over a level or another building: move it"
+                                  % (o.id, where(o.x, o.y)))
+            for sx, sy, sr, _, label, _ in squares:
+                if (sx, sy) == (cx, cy):
+                    continue
+                if math.hypot(sx - min(max(sx, lo[0]), hi[0]), sy - min(max(sy, lo[1]), hi[1])) < sr:
+                    return True
+            return False
+
+        # back from the path, if it'd be over it (a path that isn't straight
+        # north, south, east or west): a way of its own from the path to
+        # its door, then
+        back = 0
+        frame, (lo, hi), door = placed(0)
+        while crosses(lo, hi):
+            back += cell
+            if back > 256:
+                raise Problem("building %d at %s: there is no room for it by %s: it would be over a path or a "
+                              "square" % (o.id, where(o.x, o.y), what))
+            frame, (lo, hi), door = placed(back)
+        if back:
+            if what != "a path":
+                raise Problem("building %d at %s: by %s, it would be over a path: move it" % (o.id, where(o.x, o.y), what))
+            # a doorstep: a little square from the path's middle to a
+            # little inside the door, walked across freely, the camera up
+            dx0, dy0 = frame.pt(door[0], door[1] - 8)
+            sx0, sy0 = (cx, dy0) if fx else (dx0, cy)
+            rr = math.hypot(dx0 - sx0, dy0 - sy0) / 2.0
+            sx, sy = (sx0 + dx0) / 2.0, (sy0 + dy0) / 2.0
+            squares.append((sx, sy, max(rr, 24.0), "", "doorstep %d" % o.id, False))
+            terrain.flatten((sx - rr, sy - rr), (sx + rr, sy + rr), terrain.height(cx, cy), margin=24)
+        # as high as the square or the path there, as flattened
+        z = terrain.height(cx, cy)
+        base = int(round(max(z, water + 8) / 4.0)) * 4
+        b = tiled_building.Building(bpath, base=base)
+        for x, y in (lo, hi):
+            if not (0 <= x <= W and 0 <= y <= H):
+                raise Problem("building %d at %s goes out of the map" % (o.id, where(o.x, o.y)))
+        terrain.flatten(lo, hi, base - 1, margin=40)
+        houses.append((b, which, frame, base, (lo, hi), o.id))
+
     # how steep the paths are, once the ground is cut level across them
     for a, b, curve, w, cut, coins, lvl in edges:
         steep = None
@@ -415,7 +556,6 @@ def build(path, root, name=None, out=print):
     # the world's
     with open(os.path.join(HERE, "..", "games", "platformer", "maps", "side-art.cfg")) as f:
         sideart = f.read()
-    import tiled_building
     pal, material = tiled_building.palette(sideart)
     props = lm.Props(seed=7)
     lctx = {"out": out, "root": root, "name": name, "map": m, "props": props, "material": material,
@@ -423,13 +563,14 @@ def build(path, root, name=None, out=print):
             "lights": 0, "built": 0, "ext": (EXT_FRONT, EXT_BACK)}
     zones = []
     for lvl in levels:
-        import tiled_side as ts
         lctx["base"] = lvl["base"]
         got = ts.build_level(lvl["lv"], lctx, lvl["frame"], 0)
         for bx, b, which in lvl["lv"].buildings:
             bbase = got["ground"](bx)
             b = tiled_building.Building(b.path, base=bbase)
             zones.append(ts.build_building(lvl["lv"], lctx, lvl["frame"], 0, bx, b, which, bbase))
+    for b, which, frame, base, box, oid in houses:
+        zones.append(ts.place_building(lctx, frame, 0, 0, b, which, base))
 
     # special materials (the layer special, tiles of specials.tsx), each
     # tile over its cell of the terrain: kinds of water (a river, a swamp)
@@ -474,6 +615,8 @@ def build(path, root, name=None, out=print):
         elif tiled_actors.is_actor(kind):
             x, y = world(*o.points()[0])
             actors.place(o, kind, (x, y, terrain.height(x, y) + (6 if kind == "item" else 0)))
+        elif kind == "building":
+            pass        # above, with the squares and the paths
         elif kind == "start":
             start = world(*o.points()[0])
         elif kind == "tree":
@@ -481,6 +624,9 @@ def build(path, root, name=None, out=print):
             if any(lo[0] <= x <= hi[0] and lo[1] <= y <= hi[1] for lo, hi in views):
                 out("aviso: the tree at %s stands in front of a level, where the camera is: it will rise over it"
                     % where(o.x, o.y))
+            if any(lo[0] - 16 <= x <= hi[0] + 16 and lo[1] - 16 <= y <= hi[1] + 16 for lo, hi, st in zones):
+                out("aviso: the tree at %s stands on a building: left out" % where(o.x, o.y))
+                continue
             props.place(prop(o.properties, "model", "") or TREES[len(props.placed) % len(TREES)],
                         x, y, terrain.height(x, y) - 1, scale=prop(o.properties, "scale", 100), room=24)
         elif kind == "coin":
@@ -643,8 +789,9 @@ def build(path, root, name=None, out=print):
             os.remove(p)
 
     register(root, name, out)
-    out("wrote %s: %d squares, %d paths, %d coins, %d actors, %d trees and plants" % (
-        os.path.join(mapdir, name + ".ogz"), len(squares), len(edges), len(coins), actors.count, len(props.placed)))
+    out("wrote %s: %d squares, %d paths, %d buildings, %d coins, %d actors, %d trees and plants" % (
+        os.path.join(mapdir, name + ".ogz"), len(squares), len(edges), len(houses), len(coins),
+        actors.count + lctx.get("actors", 0), len(props.placed)))
     return name
 
 

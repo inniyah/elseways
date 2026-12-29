@@ -289,7 +289,8 @@ their properties. `tools/tiled/world.tmx` is an example to start from.
 * **`objects`**, by class: `start` a point, where the player starts (in
   the first square otherwise); `tree` a point, a tree (`model`,
   `scale`); `forest` a rectangle or polygon full of trees; `coin` a
-  point.
+  point; `building` a point, a building of `tiled_building.py` (see
+  "Buildings in a world map" below).
 
 It warns about what it leaves out, and where a path is too steep to walk,
 with the place in Tiled's pixels. `tiled.py` reads
@@ -470,6 +471,32 @@ two of them:
 From the square where the player starts, east: the street, seen from the
 side; halfway along, up into the castle's gate, seen from above by
 storeys; out again, on along the street to the next square.
+
+## Buildings in a world map
+
+A building of `tiled_building.py` can stand in the world on its own, by a
+square or a path: an object `building` in `objects`, a point where its
+door goes, with `plan` (the building's `.tmx`) and `door` (which of its
+doors to the outside on floor 0, the one nearest the middle of its
+bottom edge in Tiled first, 0). Its door faces the square or path
+nearest to the point, north, south, east or west, its floor 0 as high as
+the ground there; the world is flattened under it and round it.
+
+* By a **square**: its door's face a little into the square, so the
+  player walks from the square straight in.
+* By a **path**: it is set back from the path, as far as it takes for the
+  path not to go over it (a path that isn't straight north, south, east
+  or west), and the tool makes a doorstep: a little square from the
+  middle of the path to inside the door, walked across freely, the
+  camera up, as in any square. From the path, towards the building, onto
+  it; on to the door.
+
+In it, as in a building in a street: by storeys, with the chase camera
+(`movezone`). A building over a path, a square (but the one it faces), a
+level along a path or another building is an error, with its place in
+Tiled. `tools/tiled/county.tmx` has the inn (`inn.tmx`, two floors) by
+the village square, a cottage (`cottage.tmx`) by the market and another
+by the path south of the village.
 
 ## Floors, for the view cut
 

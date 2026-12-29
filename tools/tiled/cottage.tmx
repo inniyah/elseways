@@ -1,0 +1,54 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<map version="1.10" tiledversion="1.10.2" orientation="orthogonal" renderorder="right-down" width="12" height="10" tilewidth="32" tileheight="32" infinite="0" nextlayerid="5" nextobjectid="2">
+ <properties>
+  <property name="name" value="cottage"/>
+  <property name="wall" value="wall"/>
+ </properties>
+ <tileset firstgid="1" source="materials.tsx"/>
+ <tileset firstgid="33" source="plan.tsx"/>
+ <layer id="1" name="floor_0" width="12" height="10">
+  <data encoding="csv">
+0,0,0,0,0,0,0,0,0,0,0,0,
+0,9,9,9,9,9,9,9,9,9,9,0,
+0,9,9,9,9,9,9,9,9,9,9,0,
+0,9,9,9,9,9,9,9,9,9,9,0,
+0,9,9,9,9,9,9,9,9,9,9,0,
+0,9,9,9,9,9,9,9,9,9,9,0,
+0,9,9,9,9,9,9,9,9,9,9,0,
+0,9,9,9,9,9,9,9,9,9,9,0,
+0,9,9,9,9,9,9,9,9,9,9,0,
+0,0,0,0,0,0,0,0,0,0,0,0
+</data>
+ </layer>
+ <layer id="2" name="storey_0" width="12" height="10">
+  <data encoding="csv">
+0,0,0,0,0,0,0,0,0,0,0,0,
+0,2,2,34,2,2,2,2,34,2,2,0,
+0,2,0,0,0,0,0,0,0,0,2,0,
+0,2,0,0,0,0,0,0,0,0,2,0,
+0,34,0,0,0,0,0,0,0,0,34,0,
+0,2,0,0,0,0,0,0,0,0,2,0,
+0,2,0,0,0,0,0,0,0,0,2,0,
+0,2,0,0,0,0,0,0,0,0,2,0,
+0,2,34,2,2,33,33,2,2,34,2,0,
+0,0,0,0,0,0,0,0,0,0,0,0
+</data>
+ </layer>
+ <layer id="3" name="floor_1" width="12" height="10">
+  <data encoding="csv">
+0,0,0,0,0,0,0,0,0,0,0,0,
+0,13,13,13,13,13,13,13,13,13,13,0,
+0,13,13,13,13,13,13,13,13,13,13,0,
+0,13,13,13,13,13,13,13,13,13,13,0,
+0,13,13,13,13,13,13,13,13,13,13,0,
+0,13,13,13,13,13,13,13,13,13,13,0,
+0,13,13,13,13,13,13,13,13,13,13,0,
+0,13,13,13,13,13,13,13,13,13,13,0,
+0,13,13,13,13,13,13,13,13,13,13,0,
+0,0,0,0,0,0,0,0,0,0,0,0
+</data>
+ </layer>
+ <objectgroup id="4" name="objects">
+  <object id="1" type="light" x="176" y="128"><properties><property name="storey" type="int" value="0"/><property name="radius" type="int" value="96"/></properties><point/></object>
+ </objectgroup>
+</map>

@@ -713,14 +713,16 @@ def build_level(lv, ctx, frame, Y):
             "to": frame.pt(xof(W) - cell // 2, Y), "ground": column_ground}
 
 
-def build_building(lv, ctx, frame, Y, x, b, which, base):
-    """A building of tools/tiled_building.py behind lv's path (in its frame,
-    the path along x at y = Y), its door which (of b.outer_doors()) at x on
-    the back of the path, facing it, its floor 0 at base; and the place it
-    is, off the path (movezone): returns that place's box in the world."""
-    import tiled_building
+def building_frame(frame, back, x, b, which):
+    """Where a building of tools/tiled_building.py goes, its door which (of
+    b.outer_doors()) at x along the line y = back of frame, facing +y (the
+    way out of the door): its own frame in frame's, the tiles it takes up
+    in its own (x0, y0, x1, y1), and that box in the world."""
     cell, H = b.cell, b.src.height
-    (i0, j0, i1, j1), (di, dj) = b.outer_doors()[which]
+    doors = b.outer_doors()
+    if not 0 <= which < len(doors):
+        raise Problem("%s: no door %d to the outside on floor 0 (it has %d)" % (b.path, which, len(doors)))
+    (i0, j0, i1, j1), (di, dj) = doors[which]
     ei0, ej0, ei1, ej1 = b.extent()
     # in the building's own frame, as tiled_building builds it from (0, 0):
     # tile (i, j) from x = i * cell, y = (H - 1 - j) * cell; the middle of
@@ -732,19 +734,37 @@ def build_building(lv, ctx, frame, Y, x, b, which, base):
         fy = (H - (j0 + j1) / 2.0) * cell
         fx = i1 * cell if di > 0 else i0 * cell
     ux, uy = di, -dj
-    # turned so that it faces the path (+y in the level's frame)
+    # turned so that it faces +y
     a = math.radians(90 - math.degrees(math.atan2(uy, ux)))
     dx, dy = int(round(math.cos(a))), int(round(math.sin(a)))
-    BACK = Y - lv.width // 2
     # on the grid of its tiles, the door's middle as near x as that lets it
     ox = int(round((x - (fx * dx - fy * dy)) / float(cell))) * cell
-    bf = Frame(ox, BACK - (fx * dy + fy * dx), dx, dy)
+    bf = Frame(ox, back - (fx * dy + fy * dx), dx, dy)
+    x0, x1 = ei0 * cell, ei1 * cell
+    y0, y1 = (H - ej1) * cell, (H - ej0) * cell
+    (ax, ay), (bx, by) = frame.pt(*bf.pt(x0, y0)), frame.pt(*bf.pt(x1, y1))
+    return bf, (x0, y0, x1, y1), ((min(ax, bx), min(ay, by)), (max(ax, bx), max(ay, by))), bf.pt(fx, fy)
+
+
+def build_building(lv, ctx, frame, Y, x, b, which, base):
+    """A building of tools/tiled_building.py behind lv's path (in its frame,
+    the path along x at y = Y), its door which (of b.outer_doors()) at x on
+    the back of the path, facing it, its floor 0 at base; and the place it
+    is, off the path (movezone): returns that place's box in the world."""
+    return place_building(ctx, frame, Y - lv.width // 2, x, b, which, base)
+
+
+def place_building(ctx, frame, back, x, b, which, base):
+    """A building, its door which at x along the line y = back of frame,
+    facing +y (building_frame), its floor 0 at base, its ground up to that;
+    returns the place it is (movezone): its box in the world, and its
+    storey."""
+    import tiled_building
+    bf, (x0, y0, x1, y1), _, _ = building_frame(frame, back, x, b, which)
     inner = FrameMap(FrameMap(ctx["map"], frame), bf)
     props = FrameProps(FrameProps(ctx["props"], frame), bf)
     world = lambda px, py: frame.pt(*bf.pt(px, py))
     # its ground: up to its floor 0, and nothing of the level's over it
-    x0, x1 = ei0 * cell, ei1 * cell
-    y0, y1 = (H - ej1) * cell, (H - ej0) * cell
     material = ctx["material"]
     fill = material(nprop(b.src.properties, "fill", "rock") or "rock", "fill")
     top = material(nprop(b.src.properties, "terrain", "grass") or "grass", "terrain")

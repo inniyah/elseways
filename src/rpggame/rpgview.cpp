@@ -1256,12 +1256,17 @@ namespace view
 			const pathnode &n = nodes[curnode];
 			float dist = p.dist(n.o);
 			if(dist <= n.radius) return;
-			// out of the node: onto one of its paths, if it is on one
-			loopv(edges) if(edges[i].from == n.id || edges[i].to == n.id)
+			// out of the node: onto one of its paths, if it is on one, or
+			// onto one it is by (a building's doorstep by a path)
+			loopk(2) loopv(edges) if((edges[i].from == n.id || edges[i].to == n.id) == !k)
 			{
 				float across, at = edges[i].project(p, -1, across);
 				if(across <= edges[i].half()) { enteredge(i, at); return; }
 			}
+			// out of it into a place off the paths, through its door (a
+			// building by a square)
+			vec feet = vec(d->o).sub(vec(0, 0, d->eyeheight));
+			loopv(zones) if(zones[i].inside(feet, 0)) return;
 			vec2 back = vec2(n.o).sub(p).mul((dist - n.radius) / dist);
 			pushback(d, vec(back.x, back.y, 0));
 			return;
@@ -1297,6 +1302,13 @@ namespace view
 		{
 			float dist, at = edges[i].project(p, -1, dist);
 			if(dist <= edges[i].half()) { enteredge(i, at); return; }
+		}
+		// or in a node it doesn't go to, by it (a building's doorstep)
+		loopv(nodes) if(p.dist(nodes[i].o) < nodes[i].radius - 4)
+		{
+			curnode = i;
+			curedge = -1;
+			return;
 		}
 		// out of it into a place off the paths: through its door, as walls
 		// keep the player out of it elsewhere (into it, a little further on)
