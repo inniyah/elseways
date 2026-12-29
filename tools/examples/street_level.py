@@ -3,7 +3,7 @@
 can walk is wide (mappathwidth 128), so there is room in depth for things at
 different heights in front and behind: a wooden dock whose steps climb towards
 the back, a raised walkway behind crates, and a warehouse with a roof, where
-the view is cut open (camcut 1 cuts only indoors, under a roof).
+the view is cut open (sidecut 1 cuts only indoors, under a roof).
 
     python3 tools/examples/street_level.py ROOT [mapname]
 

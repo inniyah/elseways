@@ -20,6 +20,7 @@ namespace view
 {
 	static void resetstate();
 	static void resetview();
+	static bool squareview();
 
 	// Camera profiles
 	//   0: engine camera, first or third person (see thirdperson)
@@ -34,38 +35,76 @@ namespace view
 	FVAR(camradius, 0, 4, 64);         // with camcollide, how far it keeps from them
 	FVAR(camturnspeed, 0, 0, 10);      // mouse turns the follow camera around the player; 0 keeps it fixed
 	FVAR(camfov, 0, 0, 150);           // the follow camera's field of view; 0: the player's own (fov)
-	VAR(camcut, 0, 0, 2);              // on paths (moveprofile 3), don't draw what stands between the camera and the strip:
-	                                   // 1 when walls (not the ground's mesh, nor trees) hide the player, 2 always
+	// (with moveprofile 3, the view's modes have their own: see below)
+
+	// The view's modes, with moveprofile 3 (see "The view's mode" below):
+	// each its own camera, from its own variables, so that one is tuned
+	// without the others changing. pitch: how far it looks down; dist: how
+	// far it keeps from the point it looks at; height: that point is this
+	// far above the player's eyes (on a path, over its middle); fov: its
+	// field of view (0: the player's own). A long lens, narrow and from far
+	// away, makes the view nearly flat, as a drawing.
+	// side: a street, seen from the side (platforms)
+	FVAR(sidepitch, -90, -5, 90);
+	FVAR(sidedist, 0, 520, 4096);
+	FVAR(sideheight, -1024, 12, 1024);
+	FVAR(sidefov, 0, 35, 150);
+	VAR(sidecut, 0, 1, 2);             // don't draw what stands between the camera and the strip, cut upright at
+	                                   // its near edge: 1 when walls (not the ground's mesh, nor trees) hide the
+	                                   // player, indoors; 2 always
+	VAR(sidelift, 0, 1, 1);            // where nothing is cut: raise the camera over what hides the player
+	// path: a path of the world, from beside it, turning with it (as in FF X)
+	FVAR(pathpitch, -90, -5, 90);
+	FVAR(pathdist, 0, 520, 4096);
+	FVAR(pathheight, -1024, 12, 1024);
+	FVAR(pathfov, 0, 35, 150);
+	VAR(pathlift, 0, 1, 1);
+	// area: a square, from higher up, to show the ways out; the mouse, the
+	// shoulder buttons, Z and X turn it round the player (areaturn: how fast)
+	FVAR(areapitch, -90, -35, 90);
+	FVAR(areadist, 0, 380, 4096);
+	FVAR(areaheight, -1024, 12, 1024);
+	FVAR(areafov, 0, 35, 150);
+	FVAR(areaturn, 0, 1, 10);
+	VAR(arealift, 0, 1, 1);
+	// an area off the paths (a yard, a map with none): the chase camera
+	FVAR(yardpitch, -90, -25, 90);
+	FVAR(yarddist, 32, 220, 4096);
+	FVAR(yardheight, -1024, 6, 1024);
+	FVAR(yardfov, 0, 75, 150);
+	// interior: a building by storeys, the chase camera looking down on the
+	// storey the player is on as on a plan; everything higher than
+	// interiorstorey over its floor is cut away (the storeys above, the
+	// roof, the tops of the walls). A building in the map (movezone) has its
+	// own storey, pitch and dist; these are for a map that is all one
+	// building (no paths; interiorstorey 0: none, an area)
+	FVAR(interiorpitch, -90, -60, 90);
+	FVAR(interiordist, 32, 190, 4096);
+	FVAR(interiorheight, -1024, 6, 1024);
+	FVAR(interiorfov, 0, 75, 150);
+	FVAR(interiorstorey, 0, 0, 1024);
+	FVAR(interiorstoreytime, 1, 250, 10000); // how quickly the cut follows the player up and down stairs
+	FVAR(interiorstoreyopen, 0, 256, 4096);  // from how high above it the cut comes down, going in under a roof
+
+	// how the upright cut of a street goes (side)
 	FVAR(camcutmargin, 0, 8, 1024);    // how far in front of the strip the cut is (upright): walls further than
 	                                   // that in front of it go
 	VAR(camcuttime, 0, 250, 10000);    // milliseconds the cut takes to come in from the camera, or go back
 	FVAR(camcutfloor, 0, 2, 64);       // with the cut: what is lower than the floor under the player and this stays (0: everything is cut)
 	VAR(movecamleft, 0, 0, 1);         // on paths: the camera always on the left of a path, as the path goes: levels made so (tiled_side.py)
-	FVAR(camcutwall, 0, 48, 1024);     // with camcut 1: how far in front of the strip a front wall makes it indoors too
-	FVAR(camcutroof, 0, 256, 4096);    // with camcut 1: how high above the player a roof makes a place indoors
-	VAR(camlift, 0, 1, 1);             // on paths, where nothing is cut: raise the camera over what hides the player
-	FVAR(camliftmax, 0, 40, 80);       // how many degrees at most
+	FVAR(camcutwall, 0, 48, 1024);     // with sidecut 1: how far in front of the strip a front wall makes it indoors too
+	FVAR(camcutroof, 0, 256, 4096);    // with sidecut 1: how high above the player a roof makes a place indoors
+	FVAR(camliftmax, 0, 40, 80);       // the camera raised over what hides the player (sidelift, pathlift): how many degrees at most
 	FVAR(camliftwide, 0, 32, 256);
-	// with moveprofile 3, off the paths and squares: a chase camera, behind
-	// the player, the mouse turning it, kept in front of walls; back on a
-	// path, the path's camera again, the change smooth both ways
+	// with moveprofile 3, off the paths and squares (yard, interior): a
+	// chase camera, the mouse turning it round the player and up and down,
+	// kept in front of walls; its pitch, dist, height and fov are the mode's
 	VAR(freecam, 0, 1, 1);
-	FVAR(freecampitch, -90, -25, 90);  // how far it looks down
-	// Buildings by storeys: with camstorey, off the paths, everything higher
-	// than this over the floor the player is on is cut away (the storeys
-	// above, the roof, the tops of the walls), and the chase camera looks
-	// down on the storey as on a plan, the same way round as it goes
-	// (the shoulder buttons and Z and X turn it, freecamround)
-	FVAR(camstorey, 0, 0, 1024);
-	FVAR(camstoreytime, 1, 250, 10000); // how quickly the cut follows the player up and down stairs
-	FVAR(camstoreyopen, 0, 256, 4096);  // from how high above it the cut comes down, going in under a roof
-	FVAR(freecamdist, 32, 220, 4096);   // how far it keeps (the wheel and the triggers change it)
-	FVAR(freecamheight, -1024, 6, 1024);
 	FVAR(freecamslack, 0, 0.25f, 1);    // the leash: the player goes this much nearer or further before it pulls
 	VAR(freecampull, 1, 250, 10000);    // milliseconds to take up most of the slack
-	FVAR(freecamturn, 0, 1, 10);       // how fast the mouse turns it round the player
-	FVAR(freecamfov, 10, 75, 150);     // its field of view, rather than camfov's long lens
+	FVAR(freecamturn, 0, 1, 10);        // how fast the mouse turns it round the player
 	VAR(freecamzoomtime, 1, 600, 10000); // a trigger held: milliseconds to go twice as near, or as far
+	static float chasezoom = 1;         // nearer or further than the mode's dist (the wheel and the triggers)
 
 	// Movement profiles
 	//   0: free; the mouse turns the player and keys move relative to the view
@@ -78,8 +117,6 @@ namespace view
 	// 1 to 3 need the follow camera; with the engine camera they behave as 0.
 	VARF(moveprofile, 0, 0, 3, resetstate());
 	FVAR(movepathwidth, 0, 32, 4096);  // for 3: how wide the strip along the path is
-	FVAR(movenodepitch, -90, -35, 90); // for 3: in a node the camera looks down this much more steeply,
-	FVAR(movenodedist, 0, 110, 4096);  // and from this far, to show the ways out
 	VAR(airjumps, 0, 0, 100);          // extra jumps allowed before landing again
 
 	// What the player uses (the "hover" reference, see worlduse)
@@ -106,7 +143,7 @@ namespace view
 		vector<float> len;
 		int from, to; // ids of the nodes at its ends; -1: a dead end
 		float width;  // how wide the strip along it is; 0: movepathwidth
-		int cut;      // the view cut on it: -1 never, 0 as camcut says, 1 always
+		int cut;      // the view cut on it: -1 never, 0 as sidecut says, 1 always
 		int side;     // the camera: 1 always on its left as it goes, -1 on its right, 0 as movecamleft says
 
 		pathedge() : from(-1), to(-1), width(0), cut(0), side(0) {}
@@ -212,12 +249,12 @@ namespace view
 	static hashtable<int, vector<int> > floorgrid; // floorpts by squares of 64
 
 	// Places off the paths, in a map that has paths: a building, walked
-	// freely with the chase camera, by storeys if storey is over 0 (as
-	// camstorey), as it looks down (freecampitch) and from how far
-	// (freecamdist). A path goes into it, through its door: along the path
-	// into the box, the player is in it, free; out of the box, back on the
-	// path. While in it, the map's camstorey, freecampitch and freecamdist
-	// are its own, and the map's again out of it.
+	// freely with the chase camera, by storeys if storey is over 0 (the
+	// interior view, as interiorstorey), as it looks down (pitch) and from
+	// how far (dist; 0 for both: the mode's); with no storeys, a yard (the
+	// area view, off the paths). A path goes into it, through its door:
+	// along the path into the box, the player is in it, free; out of the
+	// box, back on the path.
 	struct movezone
 	{
 		vec lo, hi;
@@ -231,7 +268,6 @@ namespace view
 	};
 	static vector<movezone> zones;
 	static int curzone = -1;
-	static float mapstorey = 0, mappitch = -25, mapdist = 220; // the map's, while in a zone
 
 	// whether a building (a place off the paths, a zone) stands between two
 	// points, seen from above
@@ -260,9 +296,6 @@ namespace view
 	{
 		if(curzone < 0) return;
 		curzone = -1;
-		camstorey = mapstorey;
-		freecampitch = mappitch;
-		freecamdist = mapdist;
 		curedge = curnode = -1; // onto the path the player is at, then
 		storeyz = -1e6f;
 		storeyopen = 1;
@@ -286,7 +319,7 @@ namespace view
 		floorgrid.clear();
 	}
 
-	// "never" (or "no", "0"): -1; "always" ("yes", "1"): 1; anything else, as camcut says: 0
+	// "never" (or "no", "0"): -1; "always" ("yes", "1"): 1; anything else, as sidecut says: 0
 	static int parsecut(const char *s)
 	{
 		if(!strcmp(s, "never") || !strcmp(s, "no") || !strcmp(s, "0")) return -1;
@@ -328,9 +361,9 @@ namespace view
 	}
 
 	// movenode id x y radius [cut] [level]: a place where paths meet, round,
-	// free to walk across. cut: "never", "always", or as camcut says (left
+	// free to walk across. cut: "never", "always", or as sidecut says (left
 	// out). In it the camera rises to look down and show the ways out
-	// (movenodepitch, movenodedist), or, with level 1, stays as on the paths,
+	// (areapitch, areadist), or, with level 1, stays as on the paths,
 	// level, from the side, as in a square of a street
 	ICOMMAND(movenode, "ifffsi", (int *id, float *x, float *y, float *radius, const char *cut, int *level),
 	{
@@ -347,7 +380,7 @@ namespace view
 	// moveedge from to "x1 y1 x2 y2 ..." [width] [cut] [side]: a path between
 	// two nodes (-1 for a dead end), from the middle of one to the middle of
 	// the other; width: of the strip along it (movepathwidth if left out or
-	// 0); cut: "never", "always", or as camcut says (left out); side: the
+	// 0); cut: "never", "always", or as sidecut says (left out); side: the
 	// camera always on its left as it goes (1), on its right (-1), or as
 	// movecamleft says (0, left out), as for a level seen from the side
 	ICOMMAND(moveedge, "iisfsi", (int *from, int *to, const char *points, float *width, const char *cut, int *side),
@@ -364,16 +397,16 @@ namespace view
 	});
 
 	// movezone x1 y1 z1 x2 y2 z2 [storey] [pitch] [dist]: a place off the
-	// paths (see movezone above): storey as camstorey (0, or left out: not
-	// by storeys), pitch as freecampitch (-25), dist as freecamdist (220)
+	// paths (see movezone above): storey as interiorstorey (0, or left out:
+	// not by storeys, a yard), pitch and dist (0, or left out: the mode's)
 	ICOMMAND(movezone, "fffffffff", (float *x1, float *y1, float *z1, float *x2, float *y2, float *z2, float *storey, float *pitch, float *dist),
 	{
 		movezone &z = zones.add();
 		z.lo = vec(min(*x1, *x2), min(*y1, *y2), min(*z1, *z2));
 		z.hi = vec(max(*x1, *x2), max(*y1, *y2), max(*z1, *z2));
 		z.storey = max(*storey, 0.0f);
-		z.pitch = *pitch ? *pitch : -25;
-		z.dist = *dist > 0 ? *dist : 220;
+		z.pitch = *pitch;
+		z.dist = max(*dist, 0.0f);
 	});
 
 	// movezonecur: which zone the player is in, counting from 0, -1 none
@@ -411,12 +444,6 @@ namespace view
 		loopv(zones) if(zones[i].inside(feet, 2))
 		{
 			curzone = i;
-			mapstorey = camstorey;
-			mappitch = freecampitch;
-			mapdist = freecamdist;
-			camstorey = zones[i].storey;
-			freecampitch = zones[i].pitch;
-			freecamdist = zones[i].dist;
 			curedge = curnode = -1;
 			storeyz = -1e6f;
 			return;
@@ -504,7 +531,7 @@ namespace view
 	// the chase camera's buttons: round the player by 45 degrees; nearer or
 	// further, a step (the wheel) or while held (the triggers)
 	ICOMMAND(freecamround, "f", (float *deg), freeturn += *deg);
-	ICOMMAND(freecamzoom, "f", (float *steps), freecamdist = clamp(freecamdist * powf(1.15f, *steps), 48.0f, 1024.0f));
+	ICOMMAND(freecamzoom, "f", (float *steps), chasezoom = clamp(chasezoom * powf(1.15f, *steps), 0.2f, 5.0f));
 	ICOMMAND(freecamnearer, "D", (int *down), freezoom = *down ? -1 : (freezoom < 0 ? 0 : freezoom));
 	ICOMMAND(freecamfurther, "D", (int *down), freezoom = *down ? 1 : (freezoom > 0 ? 0 : freezoom));
 
@@ -525,6 +552,13 @@ namespace view
 			freepitch = clamp(freepitch - dy * cursens * freecamturn, -80.0f, 10.0f);
 			// by storeys, let go of it, it goes back to its slope
 			if(dy) freepitchmillis = lastmillis;
+			return true;
+		}
+
+		// in a square (the area view on the paths): round the player
+		if(squareview() && areaturn > 0)
+		{
+			freeturn += dx * cursens * areaturn;
 			return true;
 		}
 
@@ -721,6 +755,7 @@ namespace view
 	VARP(viewmovedist, 0, 32, 1024);
 	VARP(viewblendtime, 0, 600, 5000); // ms from one view's camera to the next's
 	static int curview = VIEW_NONE, nextview = VIEW_NONE, nextmillis = 0;
+	static int viewzone = -1;    // the building the view is in: the player's, and a moment longer going out
 	static vec nextfrom(0, 0, 0);
 
 	// the camera of a view: what it looks at, which way and how steeply,
@@ -741,12 +776,12 @@ namespace view
 	static bool lastposeset = false;
 	static int viewcam = -1;     // which camera the view had, last frame: 0 the path's, 1 the chase one
 	static int lastview = VIEW_NONE;
-	static int viewzone = -1;    // the building the view is in: the player's, and a moment longer going out
 
 	static void resetview()
 	{
 		curview = nextview = lastview = VIEW_NONE;
 		viewzone = -1;
+		chasezoom = 1;
 		blendmillis = -1;
 		lastposeset = false;
 		viewcam = -1;
@@ -766,8 +801,8 @@ namespace view
 				// Until the map says which (step 5)
 				if(edges.inrange(curedge)) return edges[curedge].side || movecamleft || nodes.empty() ? VIEW_SIDE : VIEW_PATH;
 				// no paths: the player goes as on screen (effectivemove); a
-				// building of its own, by storeys (camstorey): interior
-				return camstorey > 0 ? VIEW_INTERIOR : VIEW_AREA;
+				// building of its own, by storeys (interiorstorey): interior
+				return interiorstorey > 0 ? VIEW_INTERIOR : VIEW_AREA;
 			case 2: return VIEW_SIDE;
 			case 1: return camturnspeed > 0 ? VIEW_CHASE : VIEW_AREA;
 			default: return VIEW_CHASE;
@@ -822,10 +857,60 @@ namespace view
 
 	// whether the view's camera is the chase one: in a building, and in an
 	// area off the paths (a yard, a map with none); the path's camera
-	// otherwise, in a square too (from higher up: movenodepitch, movenodedist)
+	// otherwise, in a square too (from higher up: areapitch, areadist)
 	static bool chaseview()
 	{
 		return curview == VIEW_INTERIOR || (curview == VIEW_AREA && !onpath());
+	}
+
+	// The camera of each mode, from its variables: how far it looks down,
+	// from how far, how high over the player's eyes it looks, its field of
+	// view; and for the interior, how high a storey is (0: not by storeys).
+	// Each mode reads only its own (with moveprofile 3; the other games'
+	// cameras, the cam* variables of profiles.cfg)
+	struct viewset { float pitch, dist, height, fov, storey; };
+	static viewset viewparams(int view)
+	{
+		viewset v = { campitch, camdist, camheight, camfov, 0 };
+		if(moveprofile != 3 || camprofile != 1) return v;
+		switch(view)
+		{
+			case VIEW_SIDE: v = { sidepitch, sidedist, sideheight, sidefov, 0 }; break;
+			case VIEW_PATH: v = { pathpitch, pathdist, pathheight, pathfov, 0 }; break;
+			case VIEW_AREA:
+				if(onpath()) v = { areapitch, areadist, areaheight, areafov, 0 };
+				else
+				{
+					v = { yardpitch, yarddist, yardheight, yardfov, 0 };
+					if(zones.inrange(curzone))
+					{
+						if(zones[curzone].pitch) v.pitch = zones[curzone].pitch;
+						if(zones[curzone].dist > 0) v.dist = zones[curzone].dist;
+					}
+					v.dist = clamp(v.dist * chasezoom, 32.0f, 4096.0f);
+				}
+				break;
+			case VIEW_INTERIOR:
+				v = { interiorpitch, interiordist, interiorheight, interiorfov, interiorstorey };
+				// the building's own (the one the view is in: a moment
+				// longer than the player, going out)
+				if(zones.inrange(viewzone))
+				{
+					const movezone &z = zones[viewzone];
+					if(z.storey > 0) v.storey = z.storey;
+					if(z.pitch) v.pitch = z.pitch;
+					if(z.dist > 0) v.dist = z.dist;
+				}
+				v.dist = clamp(v.dist * chasezoom, 32.0f, 4096.0f);
+				break;
+		}
+		return v;
+	}
+
+	// the area view in a square, on the paths: the path's camera, from higher up
+	static bool squareview()
+	{
+		return moveprofile == 3 && camprofile == 1 && curview == VIEW_AREA && onpath();
 	}
 
 	static float angleto(float from, float to)
@@ -865,10 +950,14 @@ namespace view
 		shadowfocus = 0;
 		followyawset = false;
 		if(!active() || camprofile != 1 || !d) return false;
-		viewfov = camfov; // narrow, from far away, flattens the view like a long lens
+		if(zones.inrange(curzone)) viewzone = curzone;
+		else if(curview != VIEW_INTERIOR) viewzone = -1;
+		// the mode's own camera
+		viewset vs = viewparams(curview);
+		viewfov = vs.fov; // narrow, from far away, flattens the view like a long lens
 
 		float yawnow = camyaw;
-		vec target = vec(d->o).add(vec(0, 0, camheight));
+		vec target = vec(d->o).add(vec(0, 0, vs.height));
 		if(effectivemove() == 3)
 		{
 			if(curedge < 0 && curnode < 0) locate(vec2(d->o));
@@ -879,7 +968,7 @@ namespace view
 				pathedge &e = edges[curedge];
 				vec2 mid = e.point(pathat);
 				want = edgecamyaw(e, pathat, camside);
-				target = vec(mid.x, mid.y, d->o.z + camheight);
+				target = vec(mid.x, mid.y, d->o.z + vs.height);
 			}
 			// in a node it keeps looking the way it was, at the player
 			if(!pathcamset || camsmooth <= 0) { pathcamyaw = want; pathcamset = true; }
@@ -890,6 +979,18 @@ namespace view
 				while(diff < -180) diff += 360;
 				pathcamyaw += diff * (1 - expf(-float(curtime) / (camsmooth * 3)));
 			}
+			// in a square, turned by hand round the player (areaturn, and
+			// freecamround's buttons: 45 degrees over a moment)
+			if(freeturn && curview == VIEW_AREA && onpath())
+			{
+				float step = freeturn;
+				if(fabs(freeturn) > 30) step = freeturn * min(1.0f, float(curtime) / 120.0f);
+				pathcamyaw -= step;
+				while(pathcamyaw > 180) pathcamyaw -= 360;
+				while(pathcamyaw < -180) pathcamyaw += 360;
+				freeturn -= step;
+				if(fabs(freeturn) < 0.01f) freeturn = 0;
+			}
 			yawnow = pathcamyaw;
 		}
 		// the chase camera, in a building or a yard (chaseview): it starts
@@ -899,19 +1000,19 @@ namespace view
 		bool free = chaseview();
 		if(free && !wasfree)
 		{
-			vec focus = vec(d->o).add(vec(0, 0, freecamheight));
+			vec focus = vec(d->o).add(vec(0, 0, vs.height));
 			vec2 off = camera1 ? vec2(camera1->o).sub(vec2(focus)) : vec2(0, 0);
 			if(off.iszero()) off = vec2(sinf(yawnow * RAD), -cosf(yawnow * RAD));
-			freepitch = freecampitch;
+			freepitch = vs.pitch;
 			freeturn = freeup = 0;
 			storeyset = false;
-			float flat = freecamdist * cosf(freepitch * RAD);
+			float flat = vs.dist * cosf(freepitch * RAD);
 			off.normalize().mul(flat);
 			freepos = vec(focus.x + off.x, focus.y + off.y, focus.z + flat * tanf(-freepitch * RAD));
 		}
 		if(!free && wasfree && lastposeset) { pathcamyaw = yawnow = lastpose.yaw; pathcamset = true; }
 		wasfree = free;
-		if(!camset || camsmooth <= 0 || camfocus.dist(target) > max(camdist * 4, 256.0f))
+		if(!camset || camsmooth <= 0 || camfocus.dist(target) > max(vs.dist * 4, 256.0f))
 		{
 			camfocus = target;
 			camset = true;
@@ -922,20 +1023,14 @@ namespace view
 			camfocus.add(vec(target).sub(camfocus).mul(t));
 		}
 
-		float pitchnow = campitch, dist = camdist;
-		// in a square: from higher up
-		if(effectivemove() == 3 && curview == VIEW_AREA && !free)
-		{
-			pitchnow = movenodepitch;
-			dist = movenodedist;
-		}
+		float pitchnow = vs.pitch, dist = vs.dist;
 		// far away: spend the sun's shadow maps around the player
 		// (in steps, so that the maps don't change size, and shadows shimmer,
 		// as the camera goes up and down a little)
 		if(dist >= 192) shadowfocus = ceilf(dist / 64) * 64;
 		vec dir(yawnow * RAD, pitchnow * RAD);
 		int place = effectivemove() == 3 ? placecut() : -1;
-		bool cutting = (camcut || place > 0) && place >= 0 && effectivemove() == 3;
+		bool cutting = (sidecut || place > 0) && place >= 0 && effectivemove() == 3;
 		if(!cutting) cutamount = 0;
 		vec side = vec(dir.y, -dir.x, 0);
 		if(!side.iszero()) side.normalize();
@@ -953,7 +1048,8 @@ namespace view
 		// the player, rather than in close to it; quickly up, slowly down.
 		// Not indoors where the view is cut: the cut shows the player there
 		float wantlift = 0;
-		if(effectivemove() == 3 && camlift && cutamount <= 0 && dist > 0 && !(cutting && indoors) && !zones.inrange(curzone))
+		int lift = curview == VIEW_SIDE ? sidelift : curview == VIEW_PATH ? pathlift : curview == VIEW_AREA && !free ? arealift : 0;
+		if(effectivemove() == 3 && lift && cutamount <= 0 && dist > 0 && !(cutting && indoors) && !zones.inrange(curzone))
 		{
 			// only what stands in front of the strip (or the node): what is in
 			// it (crates, steps) is where the player plays, and the player may
@@ -1060,12 +1156,12 @@ namespace view
 		{
 			// a cut through everything nearer than the strip along the path, or
 			// than the near side of a node: walls and rocks in front go, and the
-			// camera stays where it is. Always with camcut 2, or where the path
-			// says so; with camcut 1, only indoors (under a roof) while walls
+			// camera stays where it is. Always with sidecut 2, or where the path
+			// says so; with sidecut 1, only indoors (under a roof) while walls
 			// hide the player (the world's cubes: the ground's mesh and trees
 			// don't count), and a little longer, so that it doesn't flicker
 			vec cam = vec(camfocus).sub(vec(dir).mul(dist));
-			bool want = camcut >= 2 || place > 0;
+			bool want = sidecut >= 2 || place > 0;
 			if(!want)
 			{
 				vec feet = vec(d->o).sub(vec(0, 0, d->eyeheight - 4));
@@ -1133,15 +1229,15 @@ namespace view
 			// dragged round behind. The mouse and the right stick move it
 			// round the player and up and down; the wheel and the triggers
 			// bring it nearer or further
-			if(freezoom) freecamdist = clamp(freecamdist * powf(2.0f, freezoom * float(curtime) / freecamzoomtime), 48.0f, 1024.0f);
-			vec focus = vec(d->o).add(vec(0, 0, freecamheight));
+			if(freezoom) chasezoom = clamp(chasezoom * powf(2.0f, freezoom * float(curtime) / freecamzoomtime), 0.2f, 5.0f);
+			vec focus = vec(d->o).add(vec(0, 0, vs.height));
 			lookat = focus;
 			vec2 off = vec2(freepos).sub(vec2(focus));
 			if(off.iszero()) off = vec2(0, -1);
 			// by storeys, the camera keeps the way round it was, as over a
 			// plan: it isn't dragged round behind the player
 			static vec2 storeyoff(0, -1);
-			if(camstorey > 0)
+			if(vs.storey > 0)
 			{
 				if(!storeyset) { storeyoff = vec2(off).normalize(); storeyset = true; }
 				off = vec2(storeyoff).mul(off.magnitude());
@@ -1153,19 +1249,19 @@ namespace view
 				float step = freeturn;
 				if(fabs(freeturn) >= 45 - 1e-3f || fabs(freeturn) > 30) step = freeturn * min(1.0f, float(curtime) / 120.0f);
 				off.rotate_around_z(-step * RAD);
-				if(camstorey > 0) storeyoff = vec2(off).normalize();
+				if(vs.storey > 0) storeyoff = vec2(off).normalize();
 				freeturn -= step;
 				if(fabs(freeturn) < 0.01f) freeturn = 0;
 			}
 			// by storeys, a moment after the player lets go of it, the
 			// camera goes back slowly to its slope
-			if(camstorey > 0 && lastmillis - freepitchmillis > 700)
-				freepitch += (freecampitch - freepitch) * (1 - expf(-float(curtime) / 900.0f));
+			if(vs.storey > 0 && lastmillis - freepitchmillis > 700)
+				freepitch += (vs.pitch - freepitch) * (1 - expf(-float(curtime) / 900.0f));
 			float tilt = max(freepitch - freeup, -80.0f);
-			float flat = off.magnitude(), want = freecamdist * cosf(tilt * RAD);
+			float flat = off.magnitude(), want = vs.dist * cosf(tilt * RAD);
 			// by storeys, no slack: the plan stays put round the player,
 			// rather than the camera coming nearer and going further
-			float slack = camstorey > 0 ? 0.0f : freecamslack;
+			float slack = vs.storey > 0 ? 0.0f : freecamslack;
 			float lo = want * (1 - slack), hi = want * (1 + slack);
 			float to = flat < lo ? lo : (flat > hi ? hi : flat);
 			float pull = 1 - expf(-float(curtime) / freecampull);
@@ -1183,7 +1279,7 @@ namespace view
 				return len <= 0 || (raycube(focus, vec(ray).div(len), len, RAY_CLIPMAT|RAY_POLY) >= len && !between(at, waist));
 			};
 			float wantup = freeup;
-			bool storeycut = camstorey > 0;
+			bool storeycut = vs.storey > 0;
 			if(storeycut) wantup = 0; // by storeys, what hides the player is cut away: nothing to look over
 			else if(!clear(tilt, flat)) wantup = min(freeup + 15, 60.0f);
 			else if(freeup > 0 && clear(max(freepitch - max(freeup - 10, 0.0f), -80.0f), flat)) wantup = max(freeup - 10, 0.0f);
@@ -1213,14 +1309,14 @@ namespace view
 			// in to the player's side, and out again
 			if(storeycut && storeyz < -1e5f)
 			{
-				storeyz = cutfloor(d, 24, 2) + camstorey;
+				storeyz = cutfloor(d, 24, 2) + vs.storey;
 				if(raycube(d->o, vec(0, 0, 1), camcutroof, 0) < camcutroof) storeyseen = lastmillis;
 			}
 			bool goingin = storeyseen && lastmillis - storeyseen < 400;
 			if(storeycut && storeyz > -1e5f && (storeyopen < 1 || goingin))
 			{
 				float k = goingin ? 0.0f : storeyopen * storeyopen * (3 - 2 * storeyopen);
-				cutz = storeyz + k * camstoreyopen;
+				cutz = storeyz + k * interiorstoreyopen;
 			}
 			if(len > 0 && (!storeycut || freepos.z < cutz + 8))
 			{
@@ -1250,8 +1346,6 @@ namespace view
 			camyawnow = fyaw;
 			campitchnow = fpitch;
 			shadowfocus = len >= 192 ? ceilf(len / 64) * 64 : 0;
-			// the player's own field of view, not the paths' long lens
-			if(camfov > 0) viewfov = freecamfov;
 		}
 
 		// from the old view's camera to this one's (blendview), when the
@@ -1283,12 +1377,10 @@ namespace view
 			// the keys go as the camera looks, off the paths (premove)
 			freeyaw = camyawnow;
 		}
-		// by storeys: all of the view higher than camstorey over the
+		// by storeys: all of the view higher than the storey over the
 		// player's floor is cut away (viewcut everywhere); the cut follows
 		// the player up and down the stairs, a moment after
-		if(zones.inrange(curzone)) viewzone = curzone;
-		else if(curview != VIEW_INTERIOR) viewzone = -1;
-		if(camstorey > 0 && curview == VIEW_INTERIOR)
+		if(vs.storey > 0 && curview == VIEW_INTERIOR)
 		{
 			// only indoors, under a roof, as on the paths: outdoors (the
 			// courtyard, the walk on the walls) nothing is cut. The cut comes
@@ -1302,7 +1394,7 @@ namespace view
 			}
 			if(hidden || raycube(d->o, vec(0, 0, 1), camcutroof, 0) < camcutroof) storeyseen = lastmillis;
 			bool inside = storeyseen && lastmillis - storeyseen < 400;
-			float step = camstoreytime > 0 ? float(curtime) / (camstoreytime * 2) : 1;
+			float step = interiorstoreytime > 0 ? float(curtime) / (interiorstoreytime * 2) : 1;
 			storeyopen = inside ? max(storeyopen - step, 0.0f) : min(storeyopen + step, 1.0f);
 			// the floor of the storey, or of the stairs as the player goes
 			// up and down them (their steps are floors too: the cut goes up
@@ -1310,9 +1402,9 @@ namespace view
 			// (only what is right under the player: a step a little further
 			// on, or the foot of the stairs, isn't the floor yet, or the cut
 			// would go up and down by the stairs as the player goes by)
-			float want = cutfloor(d, 24, 2) + camstorey;
+			float want = cutfloor(d, 24, 2) + vs.storey;
 			if(storeyz < -1e5f || fabs(want - storeyz) > 512) storeyz = want;
-			else storeyz += (want - storeyz) * (1 - expf(-float(curtime) / camstoreytime));
+			else storeyz += (want - storeyz) * (1 - expf(-float(curtime) / interiorstoreytime));
 			if(storeyopen < 1)
 			{
 				float k = storeyopen * storeyopen * (3 - 2 * storeyopen);
@@ -1340,7 +1432,7 @@ namespace view
 					// frames, which would hang in the air over the cut)
 					viewcutbox = vec4(z.lo.x - 12, z.lo.y - 12, z.hi.x + 12, z.hi.y + 12);
 				}
-				viewcutfloor = storeyz + k * camstoreyopen;
+				viewcutfloor = storeyz + k * interiorstoreyopen;
 				viewcutsection = 1;
 			}
 		}
@@ -1420,8 +1512,11 @@ namespace view
 			}
 			else
 			{
-				// in a node, as on screen
-				forward = vec(pathcamyaw * RAD, 0.0f);
+				// in a node, as on screen: as the camera looked when the keys
+				// were pressed, while they are held (turned by hand meanwhile,
+				// the player goes on the same way)
+				if(fwd != freefwd || side != freeside) { freemoveyaw = pathcamyaw; freefwd = fwd; freeside = side; }
+				forward = vec(freemoveyaw * RAD, 0.0f);
 				right = vec(-forward.y, forward.x, 0);
 			}
 		}

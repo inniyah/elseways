@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """A path through a cave and a castle, seen from the side with the view cut
-open (camcut): whatever stands between the camera and the path is not drawn,
+open (sidecut): whatever stands between the camera and the path is not drawn,
 and what the cut goes through shows dark, in section. Inside, platforms at
 different heights: rock ledges in the cave, steps up to an upper floor in
 the castle.

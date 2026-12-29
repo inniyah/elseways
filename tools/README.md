@@ -216,7 +216,7 @@ Examples:
   `moveedge`, in the map's `mapgraph`).
 * `examples/cave_castle.py` makes a path through a cave and a castle,
   with platforms at different heights inside, seen with the view cut open
-  (`camcut`): what stands in front isn't drawn and shows dark where cut.
+  (`sidecut`): what stands in front isn't drawn and shows dark where cut.
   For that, the ground has to be solid: `terrain.write(..., bottom=...)`
   closes it underneath, and `m.flood(terrain.height, level)` puts water
   only where the ground is low, not under the hills. The cut is made only
@@ -289,7 +289,7 @@ their properties. `tools/tiled/world.tmx` is an example to start from.
   together; with more, it says which.
 * **`squares`**: ellipses, squares where paths meet, as big as drawn, or
   `radius` units if set (handy with `scale`); `cut` `auto`, `never` or
-  `always` (the view cut, `camcut`).
+  `always` (the view cut, `sidecut`).
 * **`paths`**: polylines, drawn with a few points and made into curves.
   An end on (or near) a square joins it; an end elsewhere is a dead end.
   `width`, `cut`, `coins` (coins along it, true).
@@ -428,13 +428,13 @@ higher than `mapstorey` (the storey's height less 20, or the map's
 property `cut`) over the floor right under the player is cut away, the
 storeys above, the roof, the tops of the walls, and what the cut opens is
 flat black, as the walls of a plan; going in, the cut comes down from
-above (`camstoreyopen`), and going out it goes up again. Outdoors (the
+above (`interiorstoreyopen`), and going out it goes up again. Outdoors (the
 courtyard, the walk on the walls) nothing is cut. On the stairs the cut
 goes up and down step by step: the steps are floors too (`mapfloor`),
 crates are not. The flames and smoke of the storeys cut away aren't made.
 The camera keeps its distance, the same way round as it goes; the mouse
 and the right stick turn it round and tilt it, and a moment after they
-let go it goes back slowly to its slope (`camstorey`; the wheel or the
+let go it goes back slowly to its slope (`interiorstorey`; the wheel or the
 triggers bring it nearer). Doors (`door`) lead to other levels: a
 street seen from the side, a world map. `make_tileset.py` makes `plan.tsx`.
 

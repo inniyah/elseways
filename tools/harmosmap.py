@@ -1469,7 +1469,7 @@ class TerrainMesh:
         list of (model name, x, y) for Map.add_models() and mapmodel_cfg().
         With bottom, the ground is closed underneath at that height, and
         down to it at the edges of the area: a solid, which a cut view
-        (camcut) shows in section, dark, rather than what lies under it."""
+        (sidecut) shows in section, dark, rather than what lies under it."""
         if not self.materials:
             raise MapError("a terrain mesh needs at least one material")
         x0, y0, x1, y1 = self.area

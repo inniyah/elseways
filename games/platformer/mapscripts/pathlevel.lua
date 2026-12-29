@@ -42,25 +42,19 @@ local function onpath()
 		view_by_map[e.r_mapname()] = view
 		e.mapview = ""
 	end
+	-- (the interior view, with no paths: the map is all one building; its
+	-- buildings in a map with paths, movezone, say their own storeys)
 	if view_by_map[e.r_mapname()] == "storey" then
-		e.camstorey = tonumber(e.getalias("mapstorey")) or 44
-		e.freecampitch = -60
-		e.freecamdist = 190
+		e.interiorstorey = tonumber(e.getalias("mapstorey")) or 44
 	else
-		e.camstorey = 0
-		e.freecampitch = -25
-		e.freecamdist = 220
+		e.interiorstorey = 0
 	end
-	-- a long lens: narrow and from far away, the view is nearly flat, as a
-	-- drawing, and walls cut open by camcut show square sections
-	e.camfov = 35
-	e.campitch = -5
-	e.camdist = 520
-	e.movenodedist = 380
-	e.camheight = 12
+	-- each of the view's modes has its own camera (side*, path*, area*,
+	-- yard*, interior*: src/rpggame/rpgview.cpp). Their defaults are a long
+	-- lens on the paths: narrow and from far away, the view is nearly flat,
+	-- as a drawing, and walls cut open (sidecut) show square sections
 	e.airjumps = 1
 	e.camcollide = 1
-	e.camcut = 1 -- walls between the camera and the path don't hide the player: indoors only
 	-- maphour in the -art.cfg: day and night go by, from that hour; street
 	-- lamps (light group 1) and windows (group 2) are lit at night, and so
 	-- are the lit windows and lamps of config/materials.cfg
