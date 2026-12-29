@@ -212,6 +212,8 @@ void item::getsignal(const char *sig, bool prop, rpgent *sender, int use)
 	if(DEBUG_VSCRIPT)
 		DEBUGF("item %p received signal %s with sender %p and use %i; propagating: %s", this, sig, sender, use, prop ? "yes" : "no");
 
+	::script *scr = getscript(use);
+	if(scr->lua || (!scr->listeners.access(sig) && getscript()->lua)) actors::itemsignal(this, sig, sender, use);
 	signal *listen = getscript(use)->listeners.access(sig);
 	if(!listen) listen = getscript()->listeners.access(sig);
 
@@ -255,6 +257,7 @@ void mapinfo::getsignal(const char *sig, bool prop, rpgent *sender)
 	if(DEBUG_VSCRIPT)
 		DEBUGF("map %p received signal %s with sender %p; propagating: %s", this, sig, sender, prop ? "yes" : "no");
 
+	if(script->lua) actors::mapsignal(this, sig, sender);
 	signal *listen = script->listeners.access(sig);
 	if(listen) loopv(listen->code)
 		rpgscript::domapscript(this, sender, listen->code[i]);
@@ -682,6 +685,20 @@ namespace rpgscript
 		popstack();
 	}
 
+	// CubeScript with self and actor set, giving back its result (delete[] it)
+	char *evalentscript(rpgent *invokee, rpgent *invoker, const char *code)
+	{
+		pushstack();
+		if(invokee) registertemp("self", invokee)->immutable = true;
+		if(invoker) registertemp("actor", invoker)->immutable = true;
+		int lastflags = identflags;
+		identflags &= ~IDF_PERSIST;
+		char *ret = executestr(code);
+		identflags = lastflags;
+		popstack();
+		return ret;
+	}
+
 	void domapscript(mapinfo *invokee, rpgent *invoker, uint *code)
 	{
 		if(!invokee || !code) return;
@@ -1012,6 +1029,8 @@ namespace rpgscript
 		if(in != *i || *n != num) WARNINGF("r_ref_remove, arguments clamped to %s: %i %i --> %i %i", ref, *i, *n, in, num);
 		r->list.remove(in, num);
 	)
+
+	ICOMMAND(r_global_exists, "s", (const char *n), intret(variables.access(n) ? 1 : 0));
 
 	ICOMMAND(r_global_get, "s", (const char *n),
 		rpgvar *var = variables.access(n);

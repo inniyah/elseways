@@ -129,5 +129,4 @@ function doors_check()
 	return true
 end
 
-e.r_mapscript_signal("enter", handler(onpath))
-e.r_mapscript_signal("load", handler(onpath))
+return mapscript { on = { enter = onpath, load = onpath } }

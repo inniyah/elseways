@@ -27,7 +27,7 @@ local api = __actorapi
 -- what lives on across reloads of this file (r_rehash) lives here
 local H = rawget(_G, "__actors_host") or { inst = {}, tick = 0, now = 0, queue = {}, seq = 0 }
 __actors_host = H
-H.types, H.resolved, H.rules = {}, {}, {}
+H.types, H.resolved, H.rules, H.maps, H.imports, H.categories = {}, {}, {}, {}, {}, {}
 
 local function report(fmt, ...) print(string.format("^f3actors: " .. fmt, ...)) end
 
@@ -203,9 +203,145 @@ local function resolve(name, depth)
 	return r
 end
 
-function __actors_deftype(name, def)
-	if type(def) ~= "table" then report("scripts/%s.lua must return actor { ... }", name) return end
-	H.types[name] = def
+------------------------------------------------------------------------------
+-- the game's files in Lua: a file NAME.lua stands in for NAME.cfg, and what
+-- it returns is applied as what is being loaded
+
+-- the engine's constants (config/rpg/enums.cfg): C.ATTACK_SLASH, C.SLOT_LHAND...
+C = setmetatable({}, { __index = function(t, k)
+	local v = tonumber(engine.getalias(k))
+	if v == nil then
+		local ev = engine[k]
+		if type(ev) == "number" then v = ev end
+	end
+	if v == nil then error("no constant " .. tostring(k), 2) end
+	t[k] = v
+	return v
+end })
+
+-- import("includes/edible food"): what the game's file returns, loaded once
+function import(name)
+	local v = H.imports[name]
+	if v == nil then
+		v = api.import(name)
+		if v == nil then v = false end
+		H.imports[name] = v
+	end
+	return v or nil
+end
+
+-- definitions: each kind is the prefix of its commands, r_item_name and such
+local function kind(k)
+	return function(t)
+		if type(t) ~= "table" then error(k .. "{...} takes a table", 2) end
+		t.__kind = k
+		return t
+	end
+end
+for _, k in ipairs({ "item", "char", "container", "obstacle", "platform", "trigger",
+	"ammo", "status", "effect", "faction", "merchant", "recipe" }) do _G[k] = kind(k) end
+-- an item's uses: r_item_use_new_weapon, ..._consumable, ..._armour
+for _, k in ipairs({ "weapon", "consumable", "armour" }) do _G[k] = kind(k) end
+categories = kind("categories") -- { {"food", "Food"}, ... }: r_cat_new, by key
+tips = kind("tips")             -- { "text", ... }: r_tip_new
+globals = kind("globals")       -- { name = value, ... }: r_global_new
+mapscript = kind("mapscript")   -- { on = { load = function(ev) ... end } }
+
+local function category(v)
+	if type(v) ~= "string" then return v end
+	local c = H.categories[v]
+	if not c then error("no category \"" .. v .. "\" (categories.lua)") end
+	return c
+end
+
+local function arg(v)
+	if v == true then return 1 elseif v == false then return 0 end
+	return v
+end
+
+local function call(cmd, ...)
+	local f = engine[cmd]
+	if type(f) ~= "function" then error("there's no " .. cmd) end
+	local args = table.pack(...)
+	for i = 1, args.n do args[i] = arg(args[i]) end
+	return f(table.unpack(args, 1, args.n))
+end
+
+-- not commands: what the host or the scripts use
+local special = { __kind = true, uses = true, locals = true, data = true, statuses = true }
+
+-- each field is a command of the kind: name = "Apple" is r_item_name "Apple";
+-- a list gives the arguments (spin = {0, 50, 4}); a field whose name
+-- starts with add, or a list of lists, is called once for each entry
+local function fields(prefix, def)
+	local keys = {}
+	for k in pairs(def) do
+		if type(k) ~= "string" then error("a field without a name in a definition") end
+		if not special[k] then keys[#keys + 1] = k end
+	end
+	table.sort(keys)
+	for _, k in ipairs(keys) do
+		local v, cmd = def[k], prefix .. k
+		if k == "category" then v = category(v) end
+		if type(v) == "table" then
+			local each = k:sub(1, 3) == "add" or type(v[1]) == "table"
+			if each then
+				for _, e in ipairs(v) do
+					if type(e) == "table" then
+						if k == "setrate" then e = { category(e[1]), table.unpack(e, 2) } end
+						call(cmd, table.unpack(e))
+					else call(cmd, e) end
+				end
+			else call(cmd, table.unpack(v)) end
+		elseif type(v) == "function" then error(k .. " is a function")
+		else call(cmd, v) end
+	end
+end
+
+local apply_kind = {}
+function apply_kind.categories(def)
+	for _, c in ipairs(def) do
+		local key, name = c[1], c[2] or c[1]
+		H.categories[key] = engine.r_cat_new(name)
+	end
+end
+function apply_kind.tips(def) for _, t in ipairs(def) do engine.r_tip_new(t) end end
+function apply_kind.globals(def)
+	local names = {}
+	for k in pairs(def) do if k ~= "__kind" then names[#names + 1] = k end end
+	table.sort(names)
+	for _, k in ipairs(names) do engine.r_global_new(k, tostring(arg(def[k]))) end
+end
+
+local function applydef(def, file)
+	local k = def.__kind
+	local f = apply_kind[k]
+	if f then return f(def) end
+	local prefix = "r_" .. k .. "_"
+	fields(prefix, def)
+	for _, use in ipairs(def.uses or {}) do
+		call("r_item_use_new_" .. tostring(use.__kind))
+		fields("r_item_use_", use)
+		for _, st in ipairs(use.statuses or {}) do call("r_item_use_new_status", table.unpack(st)) end
+	end
+	for name, v in pairs(def.locals or {}) do engine.r_local_set("config", name, tostring(arg(v))) end
+end
+
+-- what a game file in Lua returned (src/rpggame/rpgactors.cpp)
+function __defs_apply(v, context, key, file)
+	if context == "script" then
+		if type(v) ~= "table" then report("%s must return actor { ... }", file) return end
+		H.types[key] = v
+		H.resolved = {}
+	elseif context == "mapscript" then
+		if v == nil then return end -- it set its signals itself
+		if type(v) ~= "table" or v.__kind ~= "mapscript" then report("%s must return mapscript { ... }", file) return end
+		H.maps[key] = v
+	elseif v ~= nil then
+		if type(v) ~= "table" or not v.__kind then report("%s returned something that isn't a definition", file) return end
+		local ok, err = pcall(applydef, v, file)
+		if not ok then report("%s: %s", file, tostring(err)) end
+	end
 end
 
 -- after all the types: their dialogue becomes nodes of the game's chat
@@ -251,6 +387,9 @@ local function ensure(id)
 				a.timers[#a.timers + 1] = { at = H.now + (tonumber(t[2]) or 0), name = tostring(t[1]) }
 			end
 		else report("actor %d (%s): its saved memory can't be read: %s", id, tname, tostring(rec)) end
+	else
+		-- the first time: its definition's locals (locals = {...}) start its memory
+		for k, v in pairs(api.locals(id)) do a.mem[k] = math.tointeger(tonumber(v)) or tonumber(v) or v end
 	end
 	a.rng = a.rng or seed(id, tname)
 	H.inst[id] = a
@@ -304,6 +443,20 @@ function Actor:animate(anim, ms) ask(self.id, "animate", anim, ms) end
 function Actor:say(text) ask(self.id, "say", tostring(text)) end
 function Actor:tell(id, data) ask(self.id, "tell", id, data) end
 function Actor:emit(name, data) ask(self.id, "emit", name, data) end
+-- the game's changes: give(item, n, to), take(item, n, from), pickup(by)
+-- (an item in the world), loot() and trade() (their window, for the player),
+-- fire() (a trigger), set(field, value), chat(node, with)
+function Actor:give(base, n, to, equip) ask(self.id, "give", to or self.id, base, n or 1, equip) end
+function Actor:take(base, n, from) ask(self.id, "take", from or self.id, base, n or 1) end
+function Actor:pickup(by) ask(self.id, "pickup", by) end
+function Actor:loot() ask(self.id, "loot") end
+function Actor:trade() ask(self.id, "trade") end
+function Actor:fire() ask(self.id, "fire") end
+function Actor:set(field, value) ask(self.id, "set", field, value) end
+function Actor:get(field) return game.get(self.id, field) end
+function Actor:chat(node, with) ask(self.id, "chat", node, with) end
+function Actor:amount(base) return world.amount(self.id, base) end
+
 function Actor:after(ms, name)
 	self.timers[#self.timers + 1] = { at = H.now + ms, name = name or "timer" }
 end
@@ -323,6 +476,82 @@ function world.nearest_location(pos) return api.nearest_location(pos.x, pos.y, p
 function world.player() return api.player() end
 function world.time() return H.now end
 function world.change_relation(a, b, delta) ask(a, "change_relation", b, delta) end
+function world.sees(id) return api.sees(id) end
+function world.inventory(id) return api.inventory(id) end
+function world.amount(id, base)
+	local n = 0
+	for _, it in ipairs(api.inventory(id)) do if it.base == base then n = n + it.quantity end end
+	return n
+end
+function world.locals(id) return api.locals(id) end
+-- the entity a CubeScript reference names ("player", "talker"...)
+function world.ref(name) return api.ref(name) end
+-- the entities on this map whose script is type: world.find("blacksmith stash")
+function world.find(type) return api.find(type)[1] end
+function world.find_all(type) return api.find(type) end
+-- what is on this map: world.here("char"), or everything
+function world.here(kind) return api.here(kind) end
+
+------------------------------------------------------------------------------
+-- game: the game's changes, at once. Only for the main state: the rules,
+-- dialogue, map scripts, items in an inventory, and applying what actors
+-- ask for. An actor asks for them instead (self:give(...)), and its request
+-- is applied in its turn.
+
+game = {}
+
+local function q(v) return engine.escape(tostring(v)) end
+local selects = { char = "char", item = "item", obstacle = "obstacle", container = "container", platform = "platform", trigger = "trigger" }
+
+-- a field of an entity's definition, as it is now: game.get(id, "scale")
+function game.get(id, field)
+	local k = selects[api.kind(id) or ""]
+	if not k then return nil end
+	-- the select runs its code without giving back a result: through an alias
+	api.run(id, nil, string.format("r_select_%s self [__actors_get = $r_%s_%s]", k, k, field))
+	local v = engine.getalias("__actors_get")
+	return math.tointeger(tonumber(v)) or tonumber(v) or v
+end
+world.get = game.get
+
+-- changes it: game.set(id, "scale", 0.5)
+function game.set(id, field, value)
+	local k = selects[api.kind(id) or ""]
+	if not k then return false, "has no fields" end
+	api.run(id, nil, string.format("r_select_%s self [r_%s_%s %s]", k, k, field, q(arg(value))))
+	return true
+end
+
+function game.give(id, base, n, equip)
+	api.run(id, nil, string.format("r_additem self %s %d%s", q(base), math.floor(n or 1), equip and " [r_equip actor self 0]" or ""))
+	return true
+end
+function game.take(id, base, n) api.run(id, nil, string.format("r_remove_generic self %s %d", q(base), math.floor(n or 1))) return true end
+function game.amount(id, base) return world.amount(id, base) end
+function game.loot(id) api.run(id, nil, "r_loot self") return true end
+function game.trade(id) api.run(id, nil, "r_trade self") return true end
+function game.fire(id) api.run(id, nil, "r_trigger self") return true end
+function game.chat(id, node, player) api.run(id, player, "r_chat self " .. q(node or "main")) return true end
+function game.hud(text) engine.hudline(tostring(text)) end
+-- an entity's locals, as CubeScript keeps them (the player's experience...)
+function game.var(id, name) local v = api.eval(id, nil, "r_local_get self " .. q(name)) return math.tointeger(tonumber(v)) or tonumber(v) or v end
+function game.setvar(id, name, value) api.run(id, nil, string.format("r_local_set self %s %s", q(name), q(arg(value)))) end
+function game.signal(id, name, sender) api.run(id, sender, string.format("r_signal %s actor self 1", q(name))) end
+
+function game.pickup(by, itemid)
+	if not api.pos(itemid) then return false, "gone" end
+	local base = select(4, api.info(itemid))
+	local before = world.amount(by, base)
+	api.run(by, itemid, "r_pickup self actor")
+	local got = world.amount(by, base) - before
+	if got > 0 then
+		local a = H.inst[itemid]
+		local f = a and a.def.on.pickup
+		if f then local ok, err = pcall(f, a, { name = "pickup", by = by, amount = got }) if not ok then report("actor %d (%s), on.pickup: %s", a.id, a.type, tostring(err)) end end
+		H.fire("item_pickup", { by = by, item = base, amount = got })
+	end
+	return true
+end
 
 ------------------------------------------------------------------------------
 -- events
@@ -352,12 +581,24 @@ local function fire(name, ev)
 	end
 end
 
+H.fire = fire
+
 -- CubeScript with self and actor set, for the rules: run_as(self, actor, code)
 function run_as(self, other, code) return api.run(self, other, code) end
 
-local function dialoguefor(a)
-	local main = a.def.dialogue.main
-	return main and a.def.talk ~= false
+-- the node its dialogue starts at when the player interacts: talk = false
+-- for none, a node's name, or function(self, player) giving one; "main"
+-- by default, if there is one
+local function dialoguefor(a, player)
+	local talk = a.def.talk
+	if talk == false then return nil end
+	if type(talk) == "function" then
+		local ok, node = pcall(talk, a, player)
+		if not ok then report("actor %d (%s), talk: %s", a.id, a.type, tostring(node)) return nil end
+		return node
+	end
+	if type(talk) == "string" then return talk end
+	return a.def.dialogue.main and "main"
 end
 
 -- a signal of an actor's entity; it reaches the actor on its next tick
@@ -374,9 +615,10 @@ function __actors_event(id, sig, sender, amount, friendly)
 	post(a, ev)
 
 	-- the main state's part: talking, and the rules
-	if sig == "interact" and sender == api.player() and dialoguefor(a) and a:alive() then
+	if sig == "interact" and sender == api.player() and a:alive() then
 		local _, rel = api.relation(id, sender)
-		if rel ~= "hostile" then api.run(id, sender, "r_chat self main") end
+		local node = rel ~= "hostile" and dialoguefor(a, sender)
+		if node then game.chat(id, node, sender) end
 	elseif sig == "death" then
 		a.co = nil
 		fire("actor_death", { id = id, by = sender, type = a.type, def = a.def, mem = a.mem })
@@ -442,6 +684,14 @@ function apply.emit(id, name, data)
 	fire(name, { from = id, data = data })
 	return true
 end
+function apply.give(id, to, base, n, equip) return game.give(to, base, n, equip) end
+function apply.take(id, from, base, n) return game.take(from, base, n) end
+function apply.pickup(id, by) return game.pickup(by, id) end
+function apply.loot(id) return game.loot(id) end
+function apply.trade(id) return game.trade(id) end
+function apply.fire(id) return game.fire(id) end
+function apply.set(id, field, value) return game.set(id, field, value) end
+function apply.chat(id, node, with) return game.chat(id, node, with or api.player()) end
 function apply.change_relation(id, other, delta)
 	api.change_relation(id, other, math.floor(delta))
 	return true
@@ -574,7 +824,14 @@ end
 function __actors_dialogue_open(tname, node)
 	local a, n = talking(tname, node)
 	if not n then return end
-	for i, reply in ipairs(n.replies or {}) do
+	local replies = n.replies or {}
+	if type(replies) == "function" then
+		local ok, r = pcall(replies, a, api.player())
+		if not ok then report("%s dialogue %s: %s", tname, node, tostring(r)) r = {} end
+		replies = r
+		n.__replies = r -- what the player chooses from, for the reply
+	end
+	for i, reply in ipairs(replies) do
 		local show = true
 		if reply.when then
 			local ok, s = pcall(reply.when, a, api.player())
@@ -589,9 +846,39 @@ end
 
 function __actors_dialogue_reply(tname, node, i)
 	local a, n = talking(tname, tostring(node))
-	local reply = n and n.replies and n.replies[tonumber(i)]
+	local list = n and (type(n.replies) == "function" and n.__replies or n.replies)
+	local reply = list and list[tonumber(i)]
 	if reply and reply.action then
 		local ok, err = pcall(reply.action, a, api.player())
 		if not ok then report("%s dialogue %s: %s", tname, tostring(node), tostring(err)) end
 	end
+end
+
+------------------------------------------------------------------------------
+-- maps: mapscripts/NAME.lua returns mapscript { on = { load = function(ev) ... } };
+-- ev has name, map (the map's name) and from (who sent it, if anyone).
+-- They run in the main state: a map's rules may change the game at once.
+
+function __maps_event(key, sig, sender, mapname)
+	local m = H.maps[key]
+	local f = m and m.on and m.on[sig]
+	if not f then return end
+	local ok, err = pcall(f, { name = sig, map = mapname, from = sender })
+	if not ok then report("mapscripts/%s.lua, on.%s: %s", key, sig, tostring(err)) end
+end
+
+------------------------------------------------------------------------------
+-- items in an inventory: their type's on answers too, with an item for self:
+-- { base, owner (who carries it, or who uses it), use, charges, quantity,
+--   data (the data table of items/BASE.lua) }. In the main state, at once.
+
+function __items_event(key, base, sig, sender, use, charges, quantity)
+	local def = resolve(key)
+	local f = def and def.on[sig]
+	if not f then return end
+	local idef = base ~= "" and import("items/" .. base)
+	local it = { base = base, owner = sender, use = use, charges = charges, quantity = quantity,
+		data = type(idef) == "table" and idef.data or {}, type = key }
+	local ok, err = pcall(f, it, { name = sig, by = sender })
+	if not ok then report("%s (%s), on.%s: %s", key, base, sig, tostring(err)) end
 end

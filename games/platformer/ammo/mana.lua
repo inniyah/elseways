@@ -1,0 +1,1 @@
+return ammo { name = "Mana" }

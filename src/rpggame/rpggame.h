@@ -231,14 +231,9 @@ namespace game
 	extern int compatversion;
 }
 
-static inline bool rpgexecfile(const char *cfgfile, bool msg = true)
-{
-	int lastflags = identflags;
-	identflags &= ~IDF_PERSIST;
-	bool ret = execfile(cfgfile, msg);
-	identflags = lastflags;
-	return ret;
-}
+// runs a file of the game: NAME.cfg, or NAME.lua in its place when there is
+// one (rpgactors.cpp); a Lua file may return a definition, which is applied
+extern bool rpgexecfile(const char *cfgfile, bool msg = true);
 
 static inline void rpgexecuteret(const uint *code, tagval &result)
 {
@@ -299,7 +294,12 @@ namespace actors
 	extern int newuid(rpgent *d);
 	extern void gone(rpgent *d);
 	extern rpgent *find(int uid);
-	extern void loadtypes(const char *dir);
+	extern void init();
+	extern void loaded(const char *dir);
+	extern bool runfile(const char *luafile, bool msg = true);
+	extern bool gamefileexists(const char *file);
+	extern void mapsignal(mapinfo *m, const char *sig, rpgent *sender);
+	extern void itemsignal(item *it, const char *sig, rpgent *sender, int use);
 	extern void reset();
 	extern void update();
 	extern void signal(rpgent *d, const char *sig, rpgent *sender);
@@ -331,6 +331,7 @@ namespace rpgscript
 	extern void changemap();
 	extern void doitemscript(item *invokee, rpgent *invoker, uint *code);
 	extern void doentscript(rpgent *invokee, rpgent *invoker, uint *code);
+	extern char *evalentscript(rpgent *invokee, rpgent *invoker, const char *code);
 	extern void domapscript(mapinfo *invokee, rpgent *invoker, uint *code);
 	extern bool setglobal(const char *n, const char *v, bool dup = true);
 
@@ -633,8 +634,9 @@ struct mapscript
 {
 	const char *key;
 	hashnameset<signal> listeners;
+	bool lua; // mapscripts/NAME.lua: signals go to its on table
 
-	mapscript() : key(NULL), listeners(64) {}
+	mapscript() : key(NULL), listeners(64), lua(false) {}
 	~mapscript() {}
 };
 template<typename T>

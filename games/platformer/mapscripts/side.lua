@@ -5,14 +5,16 @@
 -- The rules are this level's: away from it (in the village, say) its clock
 -- stops, the water doesn't count and the hud doesn't show them.
 --
--- Every CubeScript command is reachable through the engine table, so the
--- game rules and the RPG commands (r_*) are called like Lua functions.
--- handler(f) turns a Lua function into the CubeScript code that runs it,
--- which is what the RPG expects for a signal.
+-- A map's script returns mapscript { on = { signal = function(ev) ... } }:
+-- the map's signals (load, enter, leave, and those of the game rules) are
+-- answered in the main state, so they may change the game at once. Every
+-- CubeScript command is reachable through the engine table, so the game
+-- rules (r_counter_*, r_clock_*...) are called like Lua functions.
 
 local e = engine
+local on = {}
 
-e.r_mapscript_signal("load", handler(function()
+function on.load()
 	e.r_counter_new("coins", 0, 0, 7)
 	e.r_counter_new("lives", 3, 0, 3)
 	e.r_clock_new("time", 120000, -1)
@@ -23,16 +25,16 @@ e.r_mapscript_signal("load", handler(function()
 	-- while the game is on, check every 200 ms whether the player fell in;
 	-- saved games keep the timer as text, so it calls a named function
 	e.r_timer("water", 200, "luacall side_water", "")
-end))
+end
 
 -- leaving the level stops its clock, which also hides the rules (hud_rules.cfg)
-e.r_mapscript_signal("leave", handler(function()
+function on.leave()
 	if e.r_clock_exists("time") ~= 0 then e.r_clock_pause("time", 1) end
-end))
+end
 
-e.r_mapscript_signal("enter", handler(function()
+function on.enter()
 	if e.r_clock_exists("time") ~= 0 then e.r_clock_pause("time", 0) end
-end))
+end
 
 function side_water()
 	if e.r_gamestate() ~= 0 then return false end -- stops the timer
@@ -48,25 +50,27 @@ function side_water()
 	return true
 end
 
-e.r_mapscript_signal("counter_coins_max", handler(function()
+function on.counter_coins_max()
 	for _, name in ipairs({ "coins", "time", "lives" }) do e.r_objective_set(name, 1) end
 	e.r_win()
-end))
+end
 
-e.r_mapscript_signal("clock_time_done", handler(function()
+function on.clock_time_done()
 	e.r_objective_set("time", 2)
 	e.r_lose()
-end))
+end
 
-e.r_mapscript_signal("counter_lives_min", handler(function()
+function on.counter_lives_min()
 	e.r_objective_set("lives", 2)
 	e.r_lose()
-end))
+end
 
-e.r_mapscript_signal("win", handler(function()
+function on.win()
 	e.hudline("\f0You got every coin with " .. e.r_clock_text("time") .. " to spare!")
-end))
+end
 
-e.r_mapscript_signal("lose", handler(function()
+function on.lose()
 	e.hudline("\f3Game over. Type /newgame platformer to try again.")
-end))
+end
+
+return mapscript { on = on }

@@ -4,10 +4,12 @@
 -- six in the morning. See daynight.lua in config/rpg/utilities;
 -- luacall daynight_set 19 jumps to the evening.
 
-local e = engine
-
-e.r_mapscript_signal("load", handler(function()
-	daynight_lights(1, 96, 0xFFC070, 18.5, 6.5)
-	daynight_glow("lit_window", 1.6, 1.15, 0.6, 18.5, 6.5)
-	daynight_start(600000, 8)
-end))
+return mapscript {
+	on = {
+		load = function()
+			daynight_lights(1, 96, 0xFFC070, 18.5, 6.5)
+			daynight_glow("lit_window", 1.6, 1.15, 0.6, 18.5, 6.5)
+			daynight_start(600000, 8)
+		end,
+	},
+}

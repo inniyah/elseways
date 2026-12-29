@@ -88,7 +88,7 @@ namespace actors
 
 	/// the __actorapi functions: reads
 
-	// info(id) -> type, saved record, name; nothing when the entity is gone
+	// info(id) -> type, saved record, name, item base; nothing when it's gone
 	static int api_info(lua_State *L)
 	{
 		rpgent *d = checkent(L, 1);
@@ -98,7 +98,10 @@ namespace actors
 		const char *saved = getlocal(d, "__actor");
 		if(saved) lua_pushstring(L, saved); else lua_pushnil(L);
 		lua_pushstring(L, d->getname() ? d->getname() : "");
-		return 3;
+		// what it was made from: critters/NAME, items/NAME...
+		if(d->type() == ENT_ITEM) lua_pushstring(L, ((rpgitem *) d)->base ? ((rpgitem *) d)->base : "");
+		else lua_pushnil(L);
+		return 4;
 	}
 
 	static int api_pos(lua_State *L)
@@ -354,6 +357,113 @@ namespace actors
 		return 0;
 	}
 
+	/// more reads, and the main state's way to the game's commands
+
+	// eval(self, actor, code) -> the result of CubeScript run with self and
+	// actor set; for the host's game.* functions, in the main state
+	static int api_eval(lua_State *L)
+	{
+		rpgent *self = lua_isnoneornil(L, 1) ? NULL : checkent(L, 1);
+		rpgent *other = lua_isnoneornil(L, 2) ? NULL : checkent(L, 2);
+		const char *code = luaL_checkstring(L, 3);
+		if(!lua_isnoneornil(L, 1) && !self) return 0;
+		char *ret = rpgscript::evalentscript(self, other, code);
+		lua_pushstring(L, ret ? ret : "");
+		delete[] ret;
+		return 1;
+	}
+
+	// inventory(id) -> { {base, name, quantity, value, category, charges}, ... }
+	static int api_inventory(lua_State *L)
+	{
+		rpgent *d = checkent(L, 1);
+		lua_newtable(L);
+		::inventory *inv = d ? d->getinventory() : NULL;
+		if(!inv) return 1;
+		int n = 0;
+		enumerate(inv->stacks, vector<item *>, stack,
+			loopv(stack) if(stack[i]->quantity > 0)
+			{
+				item *it = stack[i];
+				lua_createtable(L, 0, 6);
+				lua_pushstring(L, it->base ? it->base : ""); lua_setfield(L, -2, "base");
+				lua_pushstring(L, it->name ? it->name : ""); lua_setfield(L, -2, "name");
+				lua_pushinteger(L, it->quantity); lua_setfield(L, -2, "quantity");
+				lua_pushinteger(L, it->value); lua_setfield(L, -2, "value");
+				lua_pushinteger(L, it->category); lua_setfield(L, -2, "category");
+				lua_pushinteger(L, it->charges); lua_setfield(L, -2, "charges");
+				lua_rawseti(L, -2, ++n);
+			}
+		);
+		return 1;
+	}
+
+	// find(type) -> the ids of the entities on this map whose script is type
+	static int api_find(lua_State *L)
+	{
+		const char *type = luaL_checkstring(L, 1);
+		lua_newtable(L);
+		if(!game::curmap) return 1;
+		int n = 0;
+		loopv(game::curmap->objs)
+		{
+			script *s = game::curmap->objs[i]->getscript();
+			if(s && s->key && !strcmp(s->key, type)) { lua_pushinteger(L, game::curmap->objs[i]->uid); lua_rawseti(L, -2, ++n); }
+		}
+		return 1;
+	}
+
+	// here(kind) -> the ids of what is on this map, of a kind if given
+	static int api_here(lua_State *L)
+	{
+		const char *kind = luaL_optstring(L, 1, NULL);
+		lua_newtable(L);
+		if(!game::curmap) return 1;
+		int n = 0;
+		loopv(game::curmap->objs)
+		{
+			rpgent *d = game::curmap->objs[i];
+			if(kind && strcmp(kindname(d), kind)) continue;
+			lua_pushinteger(L, d->uid); lua_rawseti(L, -2, ++n);
+		}
+		return 1;
+	}
+
+	// locals(id) -> its locals as a table (its definition's config locals)
+	static int api_locals(lua_State *L)
+	{
+		rpgent *d = checkent(L, 1);
+		lua_newtable(L);
+		if(!d || !rpgscript::locals.inrange(d->locals) || !rpgscript::locals[d->locals]) return 1;
+		enumerate(rpgscript::locals[d->locals]->variables, rpgvar, var,
+			if(!var.name || !var.value || !strncmp(var.name, "__", 2)) continue;
+			lua_pushstring(L, var.value);
+			lua_setfield(L, -2, var.name);
+		);
+		return 1;
+	}
+
+	// ref(name) -> the id of the entity a reference names ("player"...)
+	static int api_ref(lua_State *L)
+	{
+		reference *r = rpgscript::searchstack(luaL_checkstring(L, 1));
+		rpgent *d = r ? r->getent(0) : NULL;
+		if(!d) return 0;
+		lua_pushinteger(L, d->uid);
+		return 1;
+	}
+
+	static bool runfile(lua_State *L, const char *file, bool quiet);
+
+	// import(path) -> what the game's file PATH.lua returns (includes/...)
+	static int api_import(lua_State *L)
+	{
+		const char *name = luaL_checkstring(L, 1);
+		defformatstring(file, "%s.lua", game::datapath(name));
+		if(!runfile(L, file, false)) return luaL_error(L, "can't import \"%s\"", name);
+		return 1;
+	}
+
 	/// the instruction budget
 
 	static void budgethook(lua_State *L, lua_Debug *)
@@ -382,7 +492,8 @@ namespace actors
 			{ "nearest_location", api_nearest_location }, { "talker", api_talker },
 			{ "apply", api_apply }, { "change_relation", api_change_relation }, { "say", api_say },
 			{ "save", api_save }, { "run", api_run }, { "define_node", api_define_node },
-			{ "budget", api_budget },
+			{ "budget", api_budget }, { "eval", api_eval }, { "inventory", api_inventory },
+			{ "find", api_find }, { "locals", api_locals }, { "import", api_import }, { "ref", api_ref }, { "here", api_here },
 			{ NULL, NULL }
 		};
 		luaL_newlib(L, api);
@@ -404,7 +515,7 @@ namespace actors
 	}
 
 	// loads a Lua file and leaves what it returns on the stack
-	static bool runfile(lua_State *L, const char *file, bool quiet = false)
+	static bool runfile(lua_State *L, const char *file, bool quiet)
 	{
 		size_t len;
 		char *buf = loadfile(path(file, true), &len, false);
@@ -425,43 +536,88 @@ namespace actors
 		return luacallprotected(L, 0, file);
 	}
 
-	// with the game's other assets (rpg.cpp's loadassets): the host, the
-	// actor types in DIR/scripts, and the game's rules in DIR/rules.lua
-	void loadtypes(const char *dir)
+	bool gamefileexists(const char *file)
+	{
+		string name;
+		copystring(name, file);
+		path(name);
+		return fileexists(findfile(name, "r"), "r");
+	}
+
+	// first thing as the game's files are loaded (rpg.cpp's loadassets): the host
+	void init()
 	{
 		lua_State *L = luastate();
 		registerapi(L);
-		if(!runfile(L, HOST)) return;
-		lua_pop(L, 1);
+		if(runfile(L, HOST, false)) lua_pop(L, 1);
+	}
 
-		vector<char *> files;
-		defformatstring(scriptdir, "%s/scripts", dir);
-		listfiles(scriptdir, "lua", files);
-		files.sort();
-		loopv(files)
-		{
-			const char *key = game::queryhashpool(files[i]);
-			script *s = game::scripts.access(key);
-			if(s && !s->lua && (s->listeners.numelems || s->chat.numelems))
-			{
-				ERRORF("actor type \"%s\": there's both %s.cfg and %s.lua; using the .cfg", files[i], files[i], files[i]);
-				continue;
-			}
-			if(!s) { s = &game::scripts[key]; s->key = key; }
-			s->lua = true;
-
-			defformatstring(file, "%s/%s.lua", scriptdir, files[i]);
-			if(!gethost(L, "__actors_deftype")) break;
-			lua_pushstring(L, key);
-			if(!runfile(L, file)) { lua_pop(L, 2); continue; }
-			callhost(L, 2, file);
-		}
-		files.deletearrays();
-
+	// last thing as they're loaded: the game's rules (DIR/rules.lua), then
+	// what the host does once every type is known (dialogue)
+	void loaded(const char *dir)
+	{
+		lua_State *L = luastate();
 		defformatstring(rules, "%s/rules.lua", dir);
-		if(fileexists(path(rules, true), "r") && runfile(L, rules)) lua_pop(L, 1);
-
+		if(gamefileexists(rules) && runfile(L, rules, false)) lua_pop(L, 1);
 		if(gethost(L, "__actors_loaded")) callhost(L, 0, "actors loaded");
+	}
+
+	// a game file in Lua, in place of a .cfg. What it returns, if anything,
+	// goes to the host with what is being loaded: an actor type (scripts), a
+	// map's script (mapscripts), or a definition (an item, a character...),
+	// whose fields are the r_* commands of what is being loaded
+	bool runfile(const char *file, bool msg)
+	{
+		lua_State *L = luastate();
+		if(!gethost(L, "__defs_apply")) return false;
+		if(!runfile(L, file, !msg)) { lua_pop(L, 1); return false; }
+
+		const char *context = "", *key = "";
+		if(game::loadingscript) { context = "script"; key = game::loadingscript->key; game::loadingscript->lua = true; }
+		else if(game::loadingmapscript) { context = "mapscript"; key = game::loadingmapscript->key; game::loadingmapscript->lua = true; }
+		// the file's name, without folder or extension, names a definition
+		string name;
+		const char *base = strrchr(file, '/');
+		copystring(name, base ? base + 1 : file);
+		char *ext = strrchr(name, '.');
+		if(ext) *ext = '\0';
+		lua_pushstring(L, context);
+		lua_pushstring(L, *key ? key : name);
+		lua_pushstring(L, file);
+		callhost(L, 4, file);
+		return true;
+	}
+
+	// a map's signal, for its script in Lua: in the main state, at once
+	void mapsignal(mapinfo *m, const char *sig, rpgent *sender)
+	{
+		lua_State *L = luastate();
+		if(!gethost(L, "__maps_event")) return;
+		lua_pushstring(L, m->script->key);
+		lua_pushstring(L, sig);
+		if(sender) lua_pushinteger(L, sender->uid); else lua_pushnil(L);
+		lua_pushstring(L, m->name ? m->name : "");
+		callhost(L, 4, "map event");
+	}
+
+	// a signal of an item in an inventory (used, equipped...): it belongs to
+	// its owner, so it's answered in the main state, at once
+	void itemsignal(item *it, const char *sig, rpgent *sender, int use)
+	{
+		static const char *const skip[] = { "attacksound", "update" };
+		loopi(sizeof(skip) / sizeof(skip[0])) if(!strcmp(sig, skip[i])) return;
+		script *s = it->getscript(use);
+		if(!s->lua) s = it->getscript();
+		lua_State *L = luastate();
+		if(!gethost(L, "__items_event")) return;
+		lua_pushstring(L, s->key);
+		lua_pushstring(L, it->base ? it->base : "");
+		lua_pushstring(L, sig);
+		if(sender) lua_pushinteger(L, sender->uid); else lua_pushnil(L);
+		lua_pushinteger(L, use);
+		lua_pushinteger(L, it->charges);
+		lua_pushinteger(L, it->quantity);
+		callhost(L, 7, "item event");
 	}
 
 	static int simtick = 0, simacc = 0;
@@ -545,4 +701,24 @@ namespace actors
 		lua_State *L = luastate();
 		if(gethost(L, "__actors_save")) callhost(L, 0, "actors save");
 	}
+}
+
+bool rpgexecfile(const char *cfgfile, bool msg)
+{
+	int lastflags = identflags;
+	identflags &= ~IDF_PERSIST;
+	bool ret;
+	size_t len = strlen(cfgfile);
+	string lua;
+	if(len > 4 && len < sizeof(lua) && !strcmp(cfgfile + len - 4, ".cfg"))
+	{
+		copystring(lua, cfgfile);
+		strcpy(&lua[len - 4], ".lua");
+	}
+	else lua[0] = '\0';
+	// NAME.lua is used in place of NAME.cfg
+	if(lua[0] && actors::gamefileexists(lua)) ret = actors::runfile(lua, msg);
+	else ret = execfile(cfgfile, msg);
+	identflags = lastflags;
+	return ret;
 }

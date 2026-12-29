@@ -278,6 +278,21 @@ namespace game
 		hashpool.clear();
 	}
 
+	// the names of a folder's game files, NAME.cfg or NAME.lua, each once
+	static void listgamefiles(const char *dir, vector<char *> &files)
+	{
+		listfiles(dir, "cfg", files);
+		vector<char *> lua;
+		listfiles(dir, "lua", lua);
+		loopv(lua)
+		{
+			bool dup = false;
+			loopvj(files) if(!strcmp(files[j], lua[i])) { dup = true; break; }
+			if(dup) delete[] lua[i]; else files.add(lua[i]);
+		}
+		files.sort();
+	}
+
 	template<class T>
 	static inline void loadassets(const char *dir, T *&var, hashset<T> &objects, bool clear = true)
 	{
@@ -285,7 +300,7 @@ namespace game
 		vector<char *> files;
 		string file;
 
-		listfiles(dir, "cfg", files);
+		listgamefiles(dir, files);
 		loopv(files)
 		{
 			const char *hash = queryhashpool(files[i]);
@@ -321,7 +336,7 @@ namespace game
 		vector<char *> files;
 		string file;
 
-		listfiles(dir, "cfg", files);
+		listgamefiles(dir, files);
 
 		if(clear) loopv(files)
 		{
@@ -377,6 +392,8 @@ namespace game
 		forceverbose++;
 		string pth;
 
+		actors::init(); // the Lua host, before any game file in Lua
+
 		if(!definitions)
 		{
 			if(DEBUG_WORLD) DEBUGF("loading variables");
@@ -411,8 +428,6 @@ namespace game
 		if(DEBUG_WORLD) DEBUGF("loading scripts");
 		formatstring(pth, "%s/scripts", dir);
 		loadassets(pth, loadingscript, scripts, clear);
-		if(DEBUG_WORLD) DEBUGF("loading Lua actor types");
-		actors::loadtypes(dir);
 		RANGECHECK(scripts);
 
 		if(DEBUG_WORLD) DEBUGF("loading particle effects");
@@ -442,6 +457,7 @@ namespace game
 		loadassets(pth, loadingrecipe, recipes, clear);
 
 		reserved::load();
+		actors::loaded(dir); // the game's rules, and the actor types' dialogue
 
 		if(!definitions)
 		{
