@@ -224,7 +224,9 @@ void rpgent::getsignal(const char *sig, bool prop, rpgent *sender)
 	if(DEBUG_VSCRIPT)
 		DEBUGF("entity %p received signal %s with sender %p; propagating: %s", this, sig, sender, prop ? "yes" : "no");
 
-	signal *listen = getscript()->listeners.access(sig);
+	script *scr = getscript();
+	if(scr->lua) actors::signal(this, sig, sender);
+	signal *listen = scr->listeners.access(sig);
 	if(listen) loopv(listen->code)
 		rpgscript::doentscript(this, sender, listen->code[i]);
 
@@ -2299,4 +2301,31 @@ namespace rpgscript
 
 		loopend(id, stack);
 	)
+}
+
+// an entity's locals, for the actor host: it keeps an actor's memory there,
+// so it's saved with the game like any other local
+namespace actors
+{
+	const char *getlocal(rpgent *d, const char *name)
+	{
+		if(!d || !rpgscript::locals.inrange(d->locals) || !rpgscript::locals[d->locals]) return NULL;
+		rpgvar *var = rpgscript::locals[d->locals]->variables.access(name);
+		return var ? var->value : NULL;
+	}
+
+	void setlocal(rpgent *d, const char *name, const char *val)
+	{
+		if(!d) return;
+		if(d->locals == -1) d->locals = rpgscript::alloclocal();
+		else if(rpgscript::locals[d->locals]->refs >= 2)
+		{
+			rpgscript::freelocal(d->locals);
+			d->locals = rpgscript::copylocal(d->locals);
+		}
+		rpgvar &var = rpgscript::locals[d->locals]->variables[name];
+		if(!var.name) var.name = game::queryhashpool(name);
+		delete[] var.value;
+		var.value = newstring(val);
+	}
 }

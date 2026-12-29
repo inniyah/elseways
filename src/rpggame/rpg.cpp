@@ -206,6 +206,7 @@ namespace game
 		camera::cleanup(true);
 		view::defaults();
 		rules::clear();
+		actors::reset();
 		DELETEA(cpmap); cpnum = -1;
 		extern void clearhuds();
 		clearhuds();
@@ -410,6 +411,8 @@ namespace game
 		if(DEBUG_WORLD) DEBUGF("loading scripts");
 		formatstring(pth, "%s/scripts", dir);
 		loadassets(pth, loadingscript, scripts, clear);
+		if(DEBUG_WORLD) DEBUGF("loading Lua actor types");
+		actors::loadtypes(dir);
 		RANGECHECK(scripts);
 
 		if(DEBUG_WORLD) DEBUGF("loading particle effects");
@@ -792,6 +795,8 @@ namespace game
 				d->newpos.z += eye;
 			}
 		}
+
+		actors::update(); // the Lua actors' fixed simulation tick
 
 		loopv(colcache)
 		{

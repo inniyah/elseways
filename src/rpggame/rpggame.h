@@ -85,6 +85,7 @@ struct recipe;
 struct reference;
 struct rpgent;
 struct rpgchar;
+struct directive;
 struct rpgcontainer;
 struct rpgentity;
 struct rpgitem;
@@ -140,6 +141,18 @@ namespace ai
 	extern void renderwaypoints();
 	extern void trydrop();
 	extern void clearwaypoints();
+
+	// intents of Lua actors (see rpgactors.cpp)
+	extern void intent_go(rpgchar *d, const vec &o);
+	extern void intent_patrol(rpgchar *d, const vector<vec> &points, const vector<float> &radii, int wait);
+	extern void intent_follow(rpgchar *d, rpgent *target, float dist);
+	extern void intent_wander(rpgchar *d, const vec &centre, int radius);
+	extern void intent_watch(rpgchar *d, rpgent *target);
+	extern void intent_attack(rpgchar *d, rpgchar *target);
+	extern void intent_animate(rpgchar *d, int anim, int duration);
+	extern void intent_stop(rpgchar *d);
+	extern const char *intent_current(rpgchar *d);
+	extern const char *intent_endevent(directive *dir);
 }
 
 namespace reserved
@@ -277,6 +290,22 @@ static inline int rpgexecute(const char *p)
 	int ret = ::execute(p);
 	identflags = lastflags;
 	return ret;
+}
+
+// Lua actors (rpgactors.cpp, config/rpg/actors.lua): entities whose script is
+// a scripts/NAME.lua file; see docs/architecture.md
+namespace actors
+{
+	extern int newuid(rpgent *d);
+	extern void gone(rpgent *d);
+	extern rpgent *find(int uid);
+	extern void loadtypes(const char *dir);
+	extern void reset();
+	extern void update();
+	extern void signal(rpgent *d, const char *sig, rpgent *sender);
+	extern void save();
+	extern const char *getlocal(rpgent *d, const char *name);
+	extern void setlocal(rpgent *d, const char *name, const char *val);
 }
 
 namespace rpgscript
@@ -592,8 +621,9 @@ struct script
 	hashnameset<signal> listeners;
 	hashset<dialogue> chat;
 	dialogue *curnode;
+	bool lua; // a Lua actor type (scripts/NAME.lua): signals go to the actor host
 
-	script() : key(NULL), listeners(64), chat(64), curnode(NULL) {}
+	script() : key(NULL), listeners(64), chat(64), curnode(NULL), lua(false) {}
 	~script() {}
 };
 template<typename T>
@@ -900,6 +930,7 @@ struct rpgent : dynent
 	///everything can suffer some status effects, whether this is just invisibility or something more sinister is up for debate
 	vector<victimeffect *> seffects;
 	int locals;
+	int uid; // the entity's id for Lua actors (self.id), never reused in a session
 
 	///global
 	virtual void update()=0;
@@ -932,7 +963,7 @@ struct rpgent : dynent
 	virtual ::inventory *getinventory() { return NULL; }
 
 	///{de,con}structors
-	rpgent() : lasttouch(0), locals(-1)
+	rpgent() : lasttouch(0), locals(-1), uid(actors::newuid(this))
 	{
 		temp.mdloverride = NULL;
 		temp.light = vec4(0, 0, 0, 0);
@@ -943,6 +974,7 @@ struct rpgent : dynent
 	{
 		seffects.deletecontents();
 		rpgscript::freelocal(locals);
+		actors::gone(this);
 	}
 };
 

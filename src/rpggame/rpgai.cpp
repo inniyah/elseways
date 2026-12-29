@@ -526,4 +526,51 @@ namespace ai
 		if(DEBUG_AI) DEBUGF("adding watch directive to entity %p; target %p priority %i", ent->getchar(entidx), vic->getchar(vicidx), *p);
 		ent->getchar(entidx)->directives.add(new watch(action));
 	)
+
+	// Intents of Lua actors (rpgactors.cpp). A goal lasts until another one
+	// replaces it; asking again for the one it already has keeps it as it is,
+	// so a script may repeat its wishes every time it thinks. Animations go
+	// alongside whatever goal there is.
+	static void setgoal(rpgchar *d, directive *dir, bool alongside = false)
+	{
+		if(isduplicate(d, dir)) { delete dir; return; }
+		if(!alongside) loopv(d->directives) if(d->directives[i]->type() != D_ANIMATION)
+		{
+			delete d->directives.remove(i--);
+		}
+		d->directives.add(dir);
+	}
+
+	void intent_go(rpgchar *d, const vec &o) { vec p = o; setgoal(d, new move(p, 1)); }
+	void intent_patrol(rpgchar *d, const vector<vec> &points, const vector<float> &radii, int wait) { setgoal(d, new patrol(points, radii, wait, 1)); }
+	void intent_follow(rpgchar *d, rpgent *target, float dist) { setgoal(d, new follow(target, dist, 1)); }
+	void intent_wander(rpgchar *d, const vec &centre, int radius) { vec c = centre; setgoal(d, new wander(c, max(0, radius), 1)); }
+	void intent_watch(rpgchar *d, rpgent *target) { setgoal(d, new watch(target, 1)); }
+	void intent_attack(rpgchar *d, rpgchar *target) { setgoal(d, new attack(target, 1)); }
+	void intent_animate(rpgchar *d, int anim, int duration) { setgoal(d, new animation(anim, duration, 2), true); }
+	void intent_stop(rpgchar *d) { d->directives.deletecontents(); }
+
+	static const char *const intentnames[] = { "animate", "patrol", "attack", "go", "interact", "flee", "follow", "guard", "wander", "watch" };
+
+	// the goal the character follows now, "" with none
+	const char *intent_current(rpgchar *d)
+	{
+		directive *best = NULL;
+		loopv(d->directives) if(d->directives[i]->type() != D_ANIMATION)
+		{
+			if(!best || d->directives[i]->priority > best->priority) best = d->directives[i];
+		}
+		return best ? intentnames[best->type()] : "";
+	}
+
+	// the event a Lua actor gets when this directive comes to its end
+	const char *intent_endevent(directive *dir)
+	{
+		switch(dir->type())
+		{
+			case D_MOVE: return "arrived";
+			case D_ATTACK: return "lost";
+			default: return NULL;
+		}
+	}
 }

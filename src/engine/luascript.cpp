@@ -238,6 +238,9 @@ static lua_State *getlua()
     return lstate;
 }
 
+// the game's state, for the parts of the game written against Lua (actors)
+lua_State *luastate() { return getlua(); }
+
 // hands the value on top of the stack back to CubeScript and pops it
 static void returnvalue(lua_State *L)
 {
@@ -270,6 +273,9 @@ static bool callprotected(lua_State *L, int nargs, const char *what)
     }
     return true;
 }
+
+// for the game: calls the function below its nargs arguments, one result
+bool luacallprotected(lua_State *L, int nargs, const char *what) { return callprotected(L, nargs, what); }
 
 static void runlua(const char *code, size_t len, const char *chunkname)
 {

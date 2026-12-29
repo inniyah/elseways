@@ -1942,6 +1942,7 @@ namespace rpgio
 			conoutf("You may not save at this time");
 			return;
 		}
+		actors::save(); // each Lua actor's memory into its locals
 
 		defformatstring(file, "%s/%s.sgz.tmp", game::datapath("saves"), name);
 		stream *f = opengzfile(path(file), "wb");

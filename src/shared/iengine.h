@@ -178,6 +178,11 @@ extern bool executebool(const char *p);
 extern bool executebool(ident *id, tagval *args, int numargs, bool lookup = false);
 extern bool execidentbool(const char *name, bool noid = false, bool lookup = false);
 extern bool execfile(const char *cfgfile, bool msg = true);
+
+// luascript (the game's Lua state)
+struct lua_State;
+extern lua_State *luastate();
+extern bool luacallprotected(lua_State *L, int nargs, const char *what); // keeps one result
 extern void alias(const char *name, const char *action);
 extern void alias(const char *name, tagval &v);
 extern const char *getalias(const char *name);

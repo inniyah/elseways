@@ -505,7 +505,7 @@ void rpgchar::update()
 		return;
 	}
 
-	if(lastai <= lastmillis)
+	if(lastai <= lastmillis && !(script && script->lua)) // Lua actors think on their own
 	{
 		getsignal("ai update", false, this);
 		lastai = lastmillis + r_aiperiod + rnd(max(1, r_aiperiod));
@@ -543,7 +543,9 @@ void rpgchar::update()
 		{
 			if(!directives[i]->update(this))
 			{
+				const char *ev = script && script->lua ? ai::intent_endevent(directives[i]) : NULL;
 				delete directives[i]; directives.remove(i); i--;
+				if(ev) actors::signal(this, ev, NULL);
 			}
 		}
 

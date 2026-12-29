@@ -157,7 +157,9 @@ states run in parallel. So:
 ## In what order
 
 1. The actors' Lua API with intents and the fixed tick, all on the main
-   thread at first.
+   thread at first. Done: see `docs/actors.md`. What actors ask for is
+   already queued and applied once per tick in id order, so the worker
+   threads change where actors run, not what they write.
 2. The meter of time per phase.
 3. The pool of worker threads, the NPCs' AI on worker states, and
    `simthreads`.

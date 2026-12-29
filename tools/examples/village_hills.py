@@ -158,7 +158,7 @@ m.optimize()
 m.add_models(models)
 m.add_props(props, first=len(models))
 m.add_entity("playerstart", (START[0], START[1], terrain.height(*START) + 4), [0])
-# places for the villagers' rounds (games/platformer/scripts/villager.cfg): 1 is
+# places for the villagers' rounds (games/platformer/scripts/villager.lua): 1 is
 # the middle of the village, 10 and up the door of each house, where its villager lives
 m.add_entity("location", (SQUARE[0], SQUARE[1], terrain.height(*SQUARE) + 1), [1, 32])
 for i, (x0, y0, z, w, d, door, wall, (ox, oy)) in enumerate(reached):
