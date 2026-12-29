@@ -953,9 +953,12 @@ namespace game
 	VAR(gamespeed, 10, 100, 1000);
 	#endif
 
+	// paused: the game stands still (a debug action, dev_pause)
+	VAR(paused, 0, 0, 1);
+
 	bool ispaused()
 	{
-		return false;
+		return paused != 0;
 	}
 	int scaletime(int t) { return t * gamespeed; }
 

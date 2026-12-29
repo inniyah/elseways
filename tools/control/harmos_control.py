@@ -133,6 +133,15 @@ class Client:
         asked."""
         return self.request("list", what=what, prefix=prefix, values=values)["items"]
 
+    def dev_list(self):
+        """The game's debug actions: dicts with name (dev_...), group, label
+        and keys (the keys bound to it; "edit F1" for one in edit mode)."""
+        return self.request("dev.list")["items"]
+
+    def dev_run(self, name):
+        """Run a debug action: a Result, as exec gives."""
+        return Result(self._send("dev.run", {"name": name}))
+
     def subscribe(self, events, handler=None):
         """Hear of events ("console", "var", "map"): each goes to handler
         (a dict, with "event"), and to the handlers given before."""

@@ -20,6 +20,53 @@
 #include "engine.h"
 
 extern char *version;
+extern void keysrunning(const char *name, vector<char *> &keys);
+
+// Debug actions: what a developer does to the game while making it (load
+// the map again, a screenshot, the hour of the day...), each a command of
+// its own, dev_NAME, so that the keys, the panel outside the game and the
+// one in it run the same thing:
+//
+//     devaction dev_NAME GROUP LABEL CODE
+//
+// defines the alias dev_NAME (CODE) and lists it, for the tools (dev.list,
+// dev.run) to show and run. config/dev.cfg has the engine's, a game adds its
+// own (games/platformer.cfg); the keys are binds to them.
+namespace dev
+{
+    struct action { char *name, *group, *label; };
+    static vector<action> actions;
+
+    static action *find(const char *name)
+    {
+        loopv(actions) if(!strcmp(actions[i].name, name)) return &actions[i];
+        return NULL;
+    }
+
+    static void define(const char *name, const char *group, const char *label, const char *code)
+    {
+        if(strncmp(name, "dev_", 4) || !name[4]) { conoutf(CON_ERROR, "devaction: %s: a debug action's name starts with dev_", name); return; }
+        action *a = find(name);
+        if(!a)
+        {
+            a = &actions.add();
+            a->name = newstring(name);
+        }
+        else { delete[] a->group; delete[] a->label; }
+        a->group = newstring(group);
+        a->label = newstring(label[0] ? label : name + 4);
+        alias(name, code);
+    }
+}
+
+ICOMMAND(devaction, "ssss", (char *name, char *group, char *label, char *code), dev::define(name, group, label, code));
+ICOMMAND(devactions, "", (),
+{
+    vector<char> buf;
+    loopv(dev::actions) { if(i) buf.add(' '); buf.put(dev::actions[i].name, strlen(dev::actions[i].name)); }
+    buf.add('\0');
+    result(buf.getbuf());
+});
 
 namespace control
 {
@@ -279,7 +326,7 @@ namespace control
         jkraw(m, "protocol", proto);
         jkstr(m, "engine", "Harmos");
         jkstr(m, "version", version);
-        jkraw(m, "capabilities", "[\"exec\",\"get\",\"set\",\"list\",\"subscribe\",\"console\",\"var\",\"map\"]");
+        jkraw(m, "capabilities", "[\"exec\",\"get\",\"set\",\"list\",\"subscribe\",\"console\",\"var\",\"map\",\"dev\"]");
         m.add('}');
         send(c, m);
     }
@@ -582,6 +629,44 @@ namespace control
         loopv(clients) if(clients[i]->events&EV_MAP) send(*clients[i], m);
     }
 
+
+    // ---- dev.*: the debug actions ----
+
+    static void devlist(client &c, const jvalue *rid)
+    {
+        vector<char> body;
+        jstr(body, "items");
+        body.add(':');
+        body.add('[');
+        loopv(dev::actions)
+        {
+            dev::action &a = dev::actions[i];
+            if(i) body.add(',');
+            vector<char> m;
+            m.add('{');
+            jkstr(m, "name", a.name);
+            jkstr(m, "group", a.group);
+            jkstr(m, "label", a.label);
+            vector<char *> keys;
+            keysrunning(a.name, keys);
+            jkey(m, "keys");
+            m.add('[');
+            loopvj(keys) { if(j) m.add(','); jstr(m, keys[j]); }
+            m.add(']');
+            keys.deletearrays();
+            m.add('}');
+            body.put(m.getbuf(), m.length());
+        }
+        body.add(']');
+        answer(c, rid, body);
+    }
+
+    static void devrun(client &c, const jvalue *rid, const char *name)
+    {
+        if(!name || !dev::find(name)) { defformatstring(e, "no debug action %s", name ? name : "name"); error(c, rid, e); return; }
+        exec(c, rid, name);
+    }
+
     static void request(client &c, const char *line, int len)
     {
         jparser parser(line, len);
@@ -609,6 +694,8 @@ namespace control
             else exec(c, id, code->s());
         }
         else if(!strcmp(op, "list")) list(c, id, req);
+        else if(!strcmp(op, "dev.list")) devlist(c, id);
+        else if(!strcmp(op, "dev.run")) devrun(c, id, req->get("name") ? req->get("name")->s() : NULL);
         else if(!strcmp(op, "get")) get(c, id, req->get("name") ? req->get("name")->s() : NULL);
         else if(!strcmp(op, "set")) set(c, id, req->get("name") ? req->get("name")->s() : NULL, req->get("value"));
         else if(!strcmp(op, "subscribe") || !strcmp(op, "unsubscribe"))

@@ -53,7 +53,8 @@ the game for as long as it takes, as it would from the console.
 On connecting, the game sends:
 
     {"event": "hello", "protocol": 0, "engine": "Harmos", "version": "0.2.0",
-     "capabilities": ["exec", "get", "set", "list", "subscribe", "console", "var", "map"]}
+     "capabilities": ["exec", "get", "set", "list", "subscribe", "console", "var", "map",
+                      "dev"]}
 
 `capabilities` lists the ops and events it knows; tools check them before
 using anything beyond the core, and new ones are added there without
@@ -110,6 +111,24 @@ The variables (`vars`), `commands`, `aliases` or `all` (by default) whose
 names start with `prefix` (`""` by default), sorted by name, each as `get`
 gives it; with their values only if `values` is true.
 
+### dev.list, dev.run (capability `dev`)
+
+Debug actions: what one does to the game while making it (load the map
+again, a screenshot, pause, the hour of the day), each a command of its
+own named `dev_...`, defined with `devaction dev_NAME GROUP LABEL CODE`
+(`config/dev.cfg`, and the game's own: `games/platformer.cfg`). Its key,
+the panels and a tool all run the same thing.
+
+    {"id": 6, "op": "dev.list"}
+    {"id": 6, "ok": true, "items": [{"name": "dev_reload_map", "group": "map",
+     "label": "Load the map again", "keys": ["F8"]}, ...]}
+
+`keys` are the keys bound to it, `edit F1` for one bound in edit mode.
+
+    {"id": 7, "op": "dev.run", "name": "dev_pause"}
+
+runs one, and answers as `exec` does. Only debug actions run this way.
+
 ### subscribe, unsubscribe
 
     {"id": 5, "op": "subscribe", "events": ["console", "var", "map"]}
@@ -142,7 +161,6 @@ A map was loaded.
 
 ## What is coming
 
-Planned, in this order (see the design notes): debug actions as named
-commands (`dev.*`); edition (`edit.*`) and the game's state
+Planned (see the design notes): edition (`edit.*`) and the game's state
 (`game.*`) as their own namespaces, each announced in `capabilities`. A
 build of the game for players will leave the channel out.

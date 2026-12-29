@@ -12,6 +12,9 @@ console, its variables, and its maps, built from Tiled and loaded.
              and it changes in the game; what the game changes shows here
   Maps       the maps there are (load one), and the levels drawn in Tiled
              (tools/tiled/*.tmx): build one with its tool, and load it
+  Debug      the game's debug actions (config/dev.cfg and the game's own),
+             by group, each with its key: load the map again, screenshots,
+             pause, the hour of the day...
 
 It waits for the game, and connects again if the game goes and comes back.
 ROOT is the repository (where the maps are written), by default the one
@@ -34,7 +37,7 @@ import harmos_control as hc
 from PySide6.QtCore import QObject, QProcess, QSortFilterProxyModel, QStringListModel, Qt, Signal
 from PySide6.QtGui import QColor, QFont, QStandardItem, QStandardItemModel, QTextCursor
 from PySide6.QtWidgets import (QAbstractItemView, QApplication, QCheckBox, QCompleter, QDoubleSpinBox,
-                               QHBoxLayout, QHeaderView, QLabel, QLineEdit, QListWidget, QListWidgetItem,
+                               QGridLayout, QGroupBox, QHBoxLayout, QScrollArea, QHeaderView, QLabel, QLineEdit, QListWidget, QListWidgetItem,
                                QMainWindow, QPlainTextEdit, QPushButton, QSlider, QSplitter,
                                QTableView, QTabWidget, QTextEdit, QVBoxLayout, QWidget)
 
@@ -500,6 +503,78 @@ class MapsTab(QWidget):
         p.start(sys.executable, [os.path.join(self.root, "tools", tool), path, self.root])
 
 
+class DebugTab(QWidget):
+    """A button for each debug action, by group; the game's keys beside it.
+    What an action writes to the console shows below."""
+
+    GROUPS = ["map", "view", "time", "day"]
+
+    def __init__(self, game):
+        super().__init__()
+        self.game = game
+        self.inner = QWidget()
+        self.grid = QVBoxLayout(self.inner)
+        scroll = QScrollArea()
+        scroll.setWidgetResizable(True)
+        scroll.setWidget(self.inner)
+        self.out = QPlainTextEdit(readOnly=True)
+        self.out.setFont(QFont("monospace"))
+        self.out.setMaximumBlockCount(500)
+        self.out.setMaximumHeight(140)
+        again = QPushButton("Look again")
+        again.clicked.connect(self.load)
+        lay = QVBoxLayout(self)
+        lay.addWidget(scroll)
+        row = QHBoxLayout()
+        row.addStretch(1)
+        row.addWidget(again)
+        lay.addLayout(row)
+        lay.addWidget(self.out)
+        game.connected.connect(lambda hello: self.load())
+
+    def load(self):
+        self.game.call(lambda c: c.dev_list(), self.loaded)
+
+    def loaded(self, items):
+        if isinstance(items, Exception):
+            return
+        while self.grid.count():
+            w = self.grid.takeAt(0).widget()
+            if w:
+                w.deleteLater()
+        groups = {}
+        for a in items:
+            groups.setdefault(a["group"], []).append(a)
+        order = [g for g in self.GROUPS if g in groups] + sorted(g for g in groups if g not in self.GROUPS)
+        for g in order:
+            box = QGroupBox(g.capitalize())
+            grid = QGridLayout(box)
+            for i, a in enumerate(groups[g]):
+                b = QPushButton(a["label"])
+                b.setToolTip(a["name"])
+                b.clicked.connect(lambda checked=False, n=a["name"]: self.run(n))
+                keys = QLabel(", ".join(a["keys"]))
+                keys.setStyleSheet("color: #888")
+                grid.addWidget(b, i // 2, (i % 2) * 2)
+                grid.addWidget(keys, i // 2, (i % 2) * 2 + 1)
+            grid.setColumnStretch(1, 1)
+            grid.setColumnStretch(3, 1)
+            self.grid.addWidget(box)
+        self.grid.addStretch(1)
+
+    def run(self, name):
+        def done(r):
+            self.out.appendPlainText("> " + name)
+            if isinstance(r, Exception):
+                self.out.appendPlainText("-- %s" % r)
+                return
+            for line in r.output:
+                self.out.appendPlainText(line)
+            if not r.ok:
+                self.out.appendPlainText("-- %s failed" % name)
+        self.game.call(lambda c: c.dev_run(name), done)
+
+
 class Panel(QMainWindow):
     def __init__(self, game, root):
         super().__init__()
@@ -508,10 +583,12 @@ class Panel(QMainWindow):
         self.console = ConsoleTab(game)
         self.vars = VariablesTab(game)
         self.maps = MapsTab(game, root)
+        self.debug = DebugTab(game)
         tabs = QTabWidget()
         tabs.addTab(self.console, "Console")
         tabs.addTab(self.vars, "Variables")
         tabs.addTab(self.maps, "Maps")
+        tabs.addTab(self.debug, "Debug")
         self.setCentralWidget(tabs)
         self.resize(900, 700)
         self.waiting()

@@ -1110,6 +1110,10 @@ int main(int argc, char **argv)
     initing = NOT_INITING;
 
     identflags &= ~IDF_PERSIST;
+
+    // the debug actions and their keys, over the binds the configuration
+    // saved (and not saved with it)
+    execfile("config/dev.cfg", false);
     initing = INIT_GAME;
 
     formatstring(confname, "config/%s/game.cfg", game::gameident());

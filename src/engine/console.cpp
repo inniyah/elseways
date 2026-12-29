@@ -264,6 +264,29 @@ void bindkey(char *key, char *action, int state, const char *cmd)
 ICOMMAND(bind,     "ss", (char *key, char *action), bindkey(key, action, keym::ACTION_DEFAULT, "bind"));
 ICOMMAND(specbind, "ss", (char *key, char *action), bindkey(key, action, keym::ACTION_SPECTATOR, "specbind"));
 ICOMMAND(editbind, "ss", (char *key, char *action), bindkey(key, action, keym::ACTION_EDITING, "editbind"));
+// the keys whose binds (playing or editing) run name, a word in them: for
+// the debug actions' keys (control.cpp)
+void keysrunning(const char *name, vector<char *> &keys)
+{
+    int len = strlen(name);
+    enumerate(keyms, keym, km,
+    {
+        loopi(keym::NUMACTIONS) if(i != keym::ACTION_SPECTATOR)
+        {
+            bool found = false;
+            for(const char *a = km.actions[i]; (a = strstr(a, name)); a += len)
+            {
+                bool start = a == km.actions[i] || !(isalnum(a[-1]) || a[-1] == '_');
+                bool end = !(isalnum(a[len]) || a[len] == '_');
+                if(start && end) { found = true; break; }
+            }
+            if(!found) continue;
+            defformatstring(k, "%s%s", i == keym::ACTION_EDITING ? "edit " : "", km.name);
+            keys.add(newstring(k));
+        }
+    });
+}
+
 ICOMMAND(getbind,     "s", (char *key), getbind(key, keym::ACTION_DEFAULT));
 ICOMMAND(getspecbind, "s", (char *key), getbind(key, keym::ACTION_SPECTATOR));
 ICOMMAND(geteditbind, "s", (char *key), getbind(key, keym::ACTION_EDITING));
