@@ -1551,6 +1551,7 @@ FVAR(nearplane, 0.01f, 0.54f, 2.0f);
 // the main view shows nothing nearer than this, when the game sets it: a cut
 // through what stands between the camera and the player (0: off)
 float viewcut = 0, viewcutnear = 0, modelcut = 0, viewcutfloor = -1e6f;
+vec4 viewcutbox(-1e9f, -1e9f, 1e9f, 1e9f);
 bool modelcutover = false;
 vec modelcutpos(0, 0, 0);
 bool cutcaps = false; // drawing the g-buffer with back faces, for the sections of a cut
@@ -2568,6 +2569,11 @@ void gl_drawview()
     // cos pitch * tan(fovy/2), and the floor
     GLOBALPARAMF(viewcutfloor, camera1->o.z, sinf(camera1->pitch*RAD), cosf(camera1->pitch*RAD)*tanf(fovy/2*RAD),
                  viewcut > 0 ? viewcutfloor : -1e6f);
+    // and where it is, seen from above: the camera, the way it looks (level),
+    // and across the screen; the box the cut keeps to (viewcutbox)
+    GLOBALPARAMF(viewcutxy, camera1->o.x, camera1->o.y, -sinf(camera1->yaw*RAD), cosf(camera1->yaw*RAD));
+    GLOBALPARAMF(viewcutx, 2.0f/max(vieww, 1), aspect*tanf(fovy/2*RAD));
+    GLOBALPARAMF(viewcutbox, viewcutbox.x, viewcutbox.y, viewcutbox.z, viewcutbox.w);
 
     glEnable(GL_CULL_FACE);
     glEnable(GL_DEPTH_TEST);

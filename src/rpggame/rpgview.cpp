@@ -651,6 +651,9 @@ namespace view
 		return 0;
 	}
 
+	VAR(camtrace, 0, 0, 1);
+	VAR(camzonedepth, 0, 16, 256); // how far into a building before its camera takes over
+	static bool camdeep = false; // the camera, each frame, on the console: for finding where it jumps
 	static bool followyawset = false;
 	static float followyaw = 0;
 
@@ -672,6 +675,7 @@ namespace view
 		rpgent *d = game::player1;
 		viewcut = modelcut = 0;
 		viewcutfloor = -1e6f;
+		viewcutbox = vec4(-1e9f, -1e9f, 1e9f, 1e9f);
 		viewcutsection = 0;
 		modelcutover = false;
 		viewfov = 0;
@@ -714,7 +718,22 @@ namespace view
 		}
 		// off the paths: the chase camera, from where the camera is; back
 		// on one, the path's camera turns from where the chase one was
+		// in a building, the chase camera only once the player is well in
+		// (camzonedepth past its edge): going by a door in the street, along
+		// the edge of the castle's gate, it stays the street's. And once in,
+		// until the player is out
 		bool free = infree();
+		if(!free) camdeep = false;
+		else if(!camdeep && zones.inrange(curzone))
+		{
+			vec feet = vec(d->o).sub(vec(0, 0, d->eyeheight));
+			if(zones[curzone].inside(feet, camzonedepth)) camdeep = true;
+		}
+		if(free && !camdeep)
+		{
+			free = false;
+			freeyaw = yawnow; // to go as the camera looks, meanwhile
+		}
 		// going in: the chase camera starts where the camera is, looking as
 		// it looks, and takes over from it at once (nothing to blend: it is
 		// the same camera); then it comes in to its distance and its slope,
@@ -729,7 +748,10 @@ namespace view
 		}
 		if(!free && wasfree) { pathcamyaw = freeyaw; pathcamset = true; yawnow = freeyaw; }
 		wasfree = free;
-		freeblend += ((free ? 1 : 0) - freeblend) * (camsmooth > 0 ? 1 - expf(-float(curtime) / (camsmooth * 4)) : 1);
+		// (going out, the street's camera takes over in under a second: the
+		// chase camera looks down steeply, and it would go on looking down
+		// on the street a while)
+		freeblend += ((free ? 1 : 0) - freeblend) * (camsmooth > 0 ? 1 - expf(-float(curtime) / (camsmooth * (free ? 4 : 1.2f))) : 1);
 		if(freeblend < 0.001f) freeblend = 0;
 		if(!camset || camsmooth <= 0 || camfocus.dist(target) > max(camdist * 4, 256.0f))
 		{
@@ -1092,6 +1114,10 @@ namespace view
 						far = max(far, vec2(c).sub(vec2(campos)).dot(ahead));
 					}
 					viewcut = max(far + 16, 1.0f);
+					// and only the building: not what stands between it and
+					// the camera, or by it (another house, a hill: cut, they
+					// would show black)
+					viewcutbox = vec4(z.lo.x - 1, z.lo.y - 1, z.hi.x + 1, z.hi.y + 1);
 				}
 				viewcutfloor = storeyz + k * camstoreyopen;
 				viewcutsection = 1;
@@ -1099,6 +1125,7 @@ namespace view
 		}
 		else { storeyz = -1e6f; storeyopen = 1; storeyseen = 0; }
 
+		if(camtrace) conoutf("camtrace %d p %.0f %.0f %.0f cam %.0f %.0f %.0f yaw %.0f pitch %.0f zone %d node %d edge %d free %.2f nodeblend %.2f cut %.0f", lastmillis, d->o.x, d->o.y, d->o.z, campos.x, campos.y, campos.z, camyawnow, campitchnow, curzone, curnode, curedge, freeblend, nodeblend, viewcut);
 		tempcamera = *d;
 		tempcamera.reset();
 		tempcamera.type = ENT_CAMERA;
