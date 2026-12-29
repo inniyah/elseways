@@ -429,7 +429,13 @@ property `cut`) over the floor right under the player is cut away, the
 storeys above, the roof, the tops of the walls, and what the cut opens is
 flat black, as the walls of a plan; going in, the cut comes down from
 above (`interiorstoreyopen`), and going out it goes up again. Outdoors (the
-courtyard, the walk on the walls) nothing is cut. On the stairs the cut
+courtyard, the walk on the walls) nothing is cut. A rectangle of class
+`yard` in the objects (on its `storey`) marks a place open to the sky,
+a courtyard: there the view is an area, the chase camera lower and
+further, as out of doors, rather than looking down on a plan (the
+view's modes, `viewmode`). In a world map (`tiled_world.py`) a `yard`
+rectangle is an open place off the paths, seen the same way; a path's
+`view` property says how it is seen, `side` (as a street) or `path`. On the stairs the cut
 goes up and down step by step: the steps are floors too (`mapfloor`),
 crates are not. The flames and smoke of the storeys cut away aren't made.
 The camera keeps its distance, the same way round as it goes; the mouse

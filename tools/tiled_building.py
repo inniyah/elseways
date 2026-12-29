@@ -56,7 +56,10 @@ property material, or the map's wall.
                      (a street lamp), standing at the point; door, to the
                      level destination, the player going through against
                      the wall next to the point (name, width, as in
-                     tools/tiled_side.py)
+                     tools/tiled_side.py); rectangles: yard (or area), a
+                     place open to the sky on its floor, a courtyard, seen
+                     as an area (the chase camera, nothing cut) rather than
+                     by storeys
 
 For now the player walks freely in it, with a chase camera on a leash
 (freecam); paths, squares and free zones, with their heights, come later.
@@ -246,7 +249,15 @@ def build(path, root, name=None, out=print):
     art += "\n// made by tools/tiled_building.py from %s\n" % os.path.basename(path)
     art += "// no paths: the player walks freely, seen from above by storeys, cut\n"
     art += "// at mapstorey over the floor the player is on (mapscripts/pathlevel.lua)\n"
-    art += 'mapgraph = ""\nmappath = ""\nmappathwidth = 64\n'
+    if got["yards"]:
+        # its yards: areas, seen by the chase camera, nothing cut
+        graph = ["movepathclear"] + ['movezone %d %d %d %d %d %d 0 0 0 "area"' % (lo[0], lo[1], lo[2], hi[0], hi[1], hi[2])
+                                     for lo, hi in got["yards"]]
+        art += "// its yards, open to the sky, seen as areas (src/rpggame/rpgview.cpp, the view's modes)\n"
+        art += "mapgraph = [\n\t" + "\n\t".join(graph) + "\n]\n"
+    else:
+        art += 'mapgraph = ""\n'
+    art += 'mappath = ""\nmappathwidth = 64\n'
     art += 'mapview = "storey"\nmapstorey = %d\n' % got["storey"]
     art += lm.floor_cfg(got["floors"])
     from tiled_side import low_fog
@@ -528,7 +539,7 @@ def build_into(b, m, props, material, ox=0, oy=0, name=None, world=None, out=pri
             lights += 1
 
     # the objects
-    start, coins, doors = None, 0, []
+    start, coins, doors, yards = None, 0, [], []
     H_px = H * src.tileheight
     actors = tiled_actors.Actors(m, nprop, Problem)
     for o, layer_k in b.objects:
@@ -599,6 +610,15 @@ def build_into(b, m, props, material, ox=0, oy=0, name=None, world=None, out=pri
             fogs.append(lm.fog_volume(*world(x, y), b.tops[k] + h * 0.3, nprop(o.properties, "radius", 96), h,
                                       float(nprop(o.properties, "density", 2)),
                                       particle_colour(nprop(o.properties, "colour"))))
+        elif kind in ("yard", "area"):
+            # a place open to the sky on its floor (a courtyard), seen as an
+            # area: the chase camera, nothing cut (the view's modes)
+            if o.shape != "rectangle":
+                raise Problem("object %d: a yard is a rectangle" % o.id)
+            corners = [world(ox + qx * unit, oy + (H_px - qy) * unit) for qx, qy in o.points()]
+            xs, ys = [c[0] for c in corners], [c[1] for c in corners]
+            top = b.tops[k + 1] if k + 1 < len(b.tops) else z + 256
+            yards.append(((min(xs), min(ys), z - 32), (max(xs), max(ys), top - 4)))
         elif kind == "door":
             dest = str(nprop(o.properties, "destination", "") or "")
             if not dest:
@@ -618,7 +638,7 @@ def build_into(b, m, props, material, ox=0, oy=0, name=None, world=None, out=pri
             yaw = int(round(math.degrees(math.atan2(dy, dx)))) - 90
             m.add_entity("teledest", (fx + dx * 56, fy + dy * 56, z + 4), [yaw % 360, tag])
         elif kind:
-            out("aviso: %s: object %d: no class '%s' (start, coin, light, torch, lantern, streetlamp, door, particles, fog, "
+            out("aviso: %s: object %d: no class '%s' (start, coin, light, torch, lantern, streetlamp, door, yard, particles, fog, "
                 "critter, item, obstacle, container, platform, trigger)"
                 % (b.name, o.id, o.kind or o.name))
     if start is None:
@@ -650,7 +670,7 @@ def build_into(b, m, props, material, ox=0, oy=0, name=None, world=None, out=pri
     floors = [world(x, y) + (z,) for x, y, z in floors + stairfloors]
     return {"start": (world(start[0], start[1]) + (start[2],)) if start else None, "floors": floors,
             "fogs": fogs, "glows": glows, "doors": doors, "count": count, "built": built, "lights": lights,
-            "coins": coins, "actors": actors.count, "storey": int(nprop(src.properties, "cut", max(24, b.height - 20)))}
+            "coins": coins, "actors": actors.count, "yards": yards, "storey": int(nprop(src.properties, "cut", max(24, b.height - 20)))}
 
 def main(argv):
     return tw.run(build, argv, __doc__)

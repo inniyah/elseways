@@ -36,9 +36,9 @@ tools/README.md):
                   config/materials.cfg (grass, dirt, sand, rock, snow,
                   cobbles ...). The ground blends 4 materials at most
   squares         ellipses: places where paths meet, as big as drawn, or
-                  radius units; cut: auto, never, always; view: high, the
-                  camera up looking down (by default), or side, level from
-                  the side
+                  radius units; cut: auto, never, always; view: high (or
+                  area), the camera up looking down (by default), or side,
+                  level from the side
   paths           polylines, smoothed into curves; an end on a square joins
                   it. width, cut, coins: true; level: a level of
                   tools/tiled_side.py (its .tmx) along it, seen from the
@@ -46,13 +46,18 @@ tools/README.md):
                   path goes: the path is straight then, from the square at
                   one end to the square at the other, north, south, east or
                   west, the level in the middle of it, at the height of the
-                  ground there; its buildings with it, behind it
+                  ground there; its buildings with it, behind it. view:
+                  side (from the side, as a street) or path (from beside
+                  it, turning with it); left out, side along a level, path
+                  if not
   objects         points and shapes by their class: start (a point), tree
                   (a point), forest (a rectangle or polygon), coin (a
                   point), building (a point where its door is: plan, the
                   building's .tmx of tools/tiled_building.py; door, which
                   of its doors, 0; it faces the square or path nearest,
-                  by a path with a doorstep, a little square, to it)
+                  by a path with a doorstep, a little square, to it), yard
+                  (a rectangle: an open place off the paths, walked freely,
+                  seen as an area by the chase camera)
 
 1 pixel in Tiled is scale units in the game (1 by default); the world is
 the smallest the engine has that holds it (1024, 2048, ... 65536 a side),
@@ -283,8 +288,8 @@ def build(path, root, name=None, out=print):
         # the camera in it: up, looking down on it (high), or level, from
         # the side, as on the paths (lateral)
         view = norm(str(prop(o.properties, "view", "high") or "high"))
-        if view not in ("high", "side"):
-            raise Problem("square %s: view is high or side" % (o.name or o.id))
+        if view not in ("high", "area", "side"):
+            raise Problem("square %s: view is high (or area) or side" % (o.name or o.id))
         squares.append((x, y, r, cut, o.name or str(len(squares) + 1), view == "side"))
     for x, y, r, cut, label, _ in squares:
         z = sum(height(x + dx * r * 0.6, y + dy * r * 0.6) for dx in (-1, 0, 1) for dy in (-1, 0, 1)) / 9.0
@@ -292,6 +297,7 @@ def build(path, root, name=None, out=print):
 
     # --- paths ---------------------------------------------------------------
     edges = []  # (from id or -1, to id or -1, points, width, cut, coins, level or None)
+    edgeviews = []  # each one's view: "side", "path", or "" (as it is: side along a level, path if not)
     levels = []
     views = []      # in front of the levels, the camera's: no trees
     here = os.path.dirname(os.path.abspath(path))
@@ -389,6 +395,9 @@ def build(path, root, name=None, out=print):
         w = float(prop(o.properties, "width", width))
         cut = CUTS.get(norm(prop(o.properties, "cut", "")), "")
         coins = prop(o.properties, "coins", True)
+        pview = norm(str(prop(o.properties, "view", "") or ""))
+        if pview not in ("", "side", "path"):
+            raise Problem("the path at %s: view is side or path" % where(*o.points()[0]))
         if ends[0] < 0 and ends[1] < 0:
             out("aviso: the path at %s doesn't start or end on a square" % where(*o.points()[0]))
         lvfile = str(prop(o.properties, "level", "") or "")
@@ -401,12 +410,14 @@ def build(path, root, name=None, out=print):
             for seg in ([pts[0], level["from"]], [level["to"], pts[-1]]):
                 terrain.path(seg, width=w + 8, grade=24)
             edges.append((ends[0], ends[1], curve, w, cut, coins, level))
+            edgeviews.append(pview)
             continue
         curve = smooth(pts)
         for x, y in curve:
             if not (8 <= x <= W - 8 and 8 <= y <= H - 8):
                 raise Problem("the path at %s goes out of the map" % where(*o.points()[0]))
         edges.append((ends[0], ends[1], curve, w, cut, coins, None))
+        edgeviews.append(pview)
         terrain.path(curve, width=w + 8, grade=24)
     if not squares and not edges:
         raise Problem("no squares ('squares') and no paths ('paths')")
@@ -651,6 +662,7 @@ def build(path, root, name=None, out=print):
     coins = []
     start = None
     forests = []
+    yards = []
     fogs = []
     ol = src.layer("objects") or src.layer("objects")
     actors = tiled_actors.Actors(m, prop, Problem)
@@ -665,6 +677,15 @@ def build(path, root, name=None, out=print):
             actors.place(o, kind, (x, y, terrain.height(x, y) + (6 if kind == "item" else 0)))
         elif kind == "building":
             pass        # above, with the squares and the paths
+        elif kind in ("yard", "area"):
+            # an open place off the paths, walked freely: an area, the chase
+            # camera; a path goes into it, or a square is by it
+            if o.shape not in ("rectangle", "polygon"):
+                raise Problem("the yard at %s is a rectangle" % where(*o.points()[0]))
+            corners = [world(*p) for p in o.points()]
+            xs, ys = [c[0] for c in corners], [c[1] for c in corners]
+            hs = [terrain.height(x, y) for x in (min(xs), max(xs), sum(xs) / len(xs)) for y in (min(ys), max(ys), sum(ys) / len(ys))]
+            yards.append(((min(xs), min(ys), min(hs) - 32), (max(xs), max(ys), max(hs) + 256)))
         elif kind == "start":
             start = world(*o.points()[0])
         elif kind == "tree":
@@ -828,14 +849,17 @@ def build(path, root, name=None, out=print):
     graph = ["movepathclear"]
     for i, (x, y, r, cut, label, level) in enumerate(squares):
         graph.append("movenode %d %.1f %.1f %d %s %d" % (i + 1, x, y, r, cut or '""', level))
-    for a, b, curve, w, cut, wantcoins, lvl in edges:
+    for (a, b, curve, w, cut, wantcoins, lvl), pview in zip(edges, edgeviews):
         # along a level, the camera in front of it, to the left as it goes
-        graph.append('moveedge %d %d "%s" %d %s %d' % (a + 1 if a >= 0 else -1, b + 1 if b >= 0 else -1,
-                                                        " ".join("%.1f %.1f" % p for p in curve), w, cut or '""',
-                                                        1 if lvl else 0))
+        graph.append('moveedge %d %d "%s" %d %s %d "%s"' % (a + 1 if a >= 0 else -1, b + 1 if b >= 0 else -1,
+                                                             " ".join("%.1f %.1f" % p for p in curve), w, cut or '""',
+                                                             1 if lvl else 0, pview))
     # the buildings, off the paths: walked freely, by storeys
     for lo, hi, storey in zones:
-        graph.append("movezone %d %d %d %d %d %d %d -60 190" % (lo[0], lo[1], lo[2], hi[0], hi[1], hi[2], storey))
+        graph.append("movezone %d %d %d %d %d %d %d" % (lo[0], lo[1], lo[2], hi[0], hi[1], hi[2], storey))
+    # the yards: open places off the paths, seen as areas (the chase camera)
+    for lo, hi in yards:
+        graph.append('movezone %d %d %d %d %d %d 0 0 0 "area"' % (lo[0], lo[1], lo[2], hi[0], hi[1], hi[2]))
     art += "\n// made by tools/tiled_world.py from %s\n" % os.path.basename(path)
     art += "// the squares and the paths between them (mapscripts/pathlevel.lua)\n"
     art += "mapgraph = [\n\t" + "\n\t".join(graph) + "\n]\n"

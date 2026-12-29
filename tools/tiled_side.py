@@ -882,7 +882,7 @@ def build(path, root, name=None, out=print):
         art += "\n// lit windows and lamps: their glow, at night (mapscripts/pathlevel.lua)\nmapglows = \"%s\"\n" \
             % " ".join(sorted(ctx["glows"]))
     art += "\n// made by tools/tiled_side.py from %s\n" % os.path.basename(path)
-    zonecmds = ["movezone %d %d %d %d %d %d %d -60 190" % (lo[0], lo[1], lo[2], hi[0], hi[1], hi[2], storey)
+    zonecmds = ["movezone %d %d %d %d %d %d %d" % (lo[0], lo[1], lo[2], hi[0], hi[1], hi[2], storey)
                 for lo, hi, storey in zones]
     if nodes or zones:
         # the camera on the left of each street, as it goes, where its front

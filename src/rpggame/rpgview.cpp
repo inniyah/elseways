@@ -22,6 +22,26 @@ namespace view
 	static void resetview();
 	static bool squareview();
 
+	// the view's modes (see "The view's mode" below)
+	enum { VIEW_NONE = 0, VIEW_FPS, VIEW_TPS, VIEW_CHASE, VIEW_SIDE, VIEW_PATH, VIEW_AREA, VIEW_INTERIOR, VIEW_MAP, NUMVIEWS };
+	static const char * const viewnames[NUMVIEWS] = { "none", "fps", "tps", "chase", "side", "path", "area", "interior", "map" };
+
+	// a view a site of the map says it is seen in (movenode, moveedge,
+	// movezone): one of those it may be, by name; "" (or one it may not be,
+	// with a word on the console): none said, as its shape says
+	static int siteview(const char *name, const char *what, int a, int b)
+	{
+		if(!name || !*name) return VIEW_NONE;
+		loopi(NUMVIEWS) if(!strcmp(name, viewnames[i]))
+		{
+			if(i == a || i == b) return i;
+			break;
+		}
+		conoutf(CON_WARN, "%s: view \"%s\": it is %s or %s", what, name, viewnames[a], viewnames[b]);
+		return VIEW_NONE;
+	}
+	SVAR(viewdefault, ""); // the map's view, where the player is on no site of it (no paths): area or interior; "": interior by storeys (interiorstorey), area if not
+
 	// Camera profiles
 	//   0: engine camera, first or third person (see thirdperson)
 	//   1: follow camera, looking at the player from a fixed direction
@@ -145,8 +165,9 @@ namespace view
 		float width;  // how wide the strip along it is; 0: movepathwidth
 		int cut;      // the view cut on it: -1 never, 0 as sidecut says, 1 always
 		int side;     // the camera: 1 always on its left as it goes, -1 on its right, 0 as movecamleft says
+		int view;     // side or path (VIEW_NONE: side if it has a side, or movecamleft, or there are no nodes; path if not)
 
-		pathedge() : from(-1), to(-1), width(0), cut(0), side(0) {}
+		pathedge() : from(-1), to(-1), width(0), cut(0), side(0), view(VIEW_NONE) {}
 
 		float half() const { return (width > 0 ? width : movepathwidth) / 2; }
 
@@ -203,6 +224,7 @@ namespace view
 		float radius;
 		int cut; // as a path's
 		bool level; // the camera stays as on the paths, rather than rising to look down
+		int view;   // side or area (as level says, VIEW_NONE)
 	};
 
 	static vector<pathedge> edges;
@@ -259,6 +281,7 @@ namespace view
 	{
 		vec lo, hi;
 		float storey, pitch, dist;
+		int view; // interior or area (VIEW_NONE: interior if by storeys, area if not)
 
 		bool inside(const vec &p, float margin) const
 		{
@@ -365,7 +388,8 @@ namespace view
 	// out). In it the camera rises to look down and show the ways out
 	// (areapitch, areadist), or, with level 1, stays as on the paths,
 	// level, from the side, as in a square of a street
-	ICOMMAND(movenode, "ifffsi", (int *id, float *x, float *y, float *radius, const char *cut, int *level),
+	// view: "side" or "area" (left out: as level says)
+	ICOMMAND(movenode, "ifffsis", (int *id, float *x, float *y, float *radius, const char *cut, int *level, const char *view),
 	{
 		int i = findnode(*id);
 		pathnode &n = i >= 0 ? nodes[i] : nodes.add();
@@ -374,6 +398,7 @@ namespace view
 		n.radius = max(*radius, 8.0f);
 		n.cut = parsecut(cut);
 		n.level = *level != 0;
+		n.view = siteview(view, "movenode", VIEW_SIDE, VIEW_AREA);
 		resetstate();
 	});
 
@@ -382,8 +407,10 @@ namespace view
 	// the other; width: of the strip along it (movepathwidth if left out or
 	// 0); cut: "never", "always", or as sidecut says (left out); side: the
 	// camera always on its left as it goes (1), on its right (-1), or as
-	// movecamleft says (0, left out), as for a level seen from the side
-	ICOMMAND(moveedge, "iisfsi", (int *from, int *to, const char *points, float *width, const char *cut, int *side),
+	// movecamleft says (0, left out), as for a level seen from the side;
+	// view: "side" or "path" (left out: side with a side, or movecamleft, or
+	// no nodes; path if not)
+	ICOMMAND(moveedge, "iisfsis", (int *from, int *to, const char *points, float *width, const char *cut, int *side, const char *view),
 	{
 		pathedge e;
 		e.from = *from;
@@ -391,15 +418,19 @@ namespace view
 		e.width = max(*width, 0.0f);
 		e.cut = parsecut(cut);
 		e.side = clamp(*side, -1, 1);
+		e.view = siteview(view, "moveedge", VIEW_SIDE, VIEW_PATH);
 		parsepoints(points, e);
 		if(e.pts.length() >= 2) edges.add(e);
 		resetstate();
 	});
 
-	// movezone x1 y1 z1 x2 y2 z2 [storey] [pitch] [dist]: a place off the
-	// paths (see movezone above): storey as interiorstorey (0, or left out:
-	// not by storeys, a yard), pitch and dist (0, or left out: the mode's)
-	ICOMMAND(movezone, "fffffffff", (float *x1, float *y1, float *z1, float *x2, float *y2, float *z2, float *storey, float *pitch, float *dist),
+	// movezone x1 y1 z1 x2 y2 z2 [storey] [pitch] [dist] [view]: a place off
+	// the paths (see movezone above): storey as interiorstorey (0, or left
+	// out: the map's), pitch and dist (0, or left out: the mode's); view:
+	// "interior" or "area" (left out: interior with a storey, area if not).
+	// In a map with no paths too: a castle's yard, as an area, in a castle
+	// seen by storeys
+	ICOMMAND(movezone, "fffffffffs", (float *x1, float *y1, float *z1, float *x2, float *y2, float *z2, float *storey, float *pitch, float *dist, const char *view),
 	{
 		movezone &z = zones.add();
 		z.lo = vec(min(*x1, *x2), min(*y1, *y2), min(*z1, *z2));
@@ -407,6 +438,7 @@ namespace view
 		z.storey = max(*storey, 0.0f);
 		z.pitch = *pitch;
 		z.dist = max(*dist, 0.0f);
+		z.view = siteview(view, "movezone", VIEW_INTERIOR, VIEW_AREA);
 	});
 
 	// movezonecur: which zone the player is in, counting from 0, -1 none
@@ -742,8 +774,6 @@ namespace view
 	// viewmode and viewsite, read only (and so on the control channel, as
 	// any variable, when they change); viewnext: the view it is going to,
 	// while it waits.
-	enum { VIEW_NONE = 0, VIEW_FPS, VIEW_TPS, VIEW_CHASE, VIEW_SIDE, VIEW_PATH, VIEW_AREA, VIEW_INTERIOR, VIEW_MAP, NUMVIEWS };
-	static const char * const viewnames[NUMVIEWS] = { "none", "fps", "tps", "chase", "side", "path", "area", "interior", "map" };
 	SVARO(viewmode, "none");
 	SVARO(viewsite, "");
 	SVARO(viewnext, "");
@@ -787,6 +817,12 @@ namespace view
 		viewcam = -1;
 	}
 
+	static int zoneview(int i)
+	{
+		const movezone &z = zones[i];
+		return z.view ? z.view : z.storey > 0 ? VIEW_INTERIOR : VIEW_AREA;
+	}
+
 	static int pickview()
 	{
 		if(!game::player1 || !game::connected) return VIEW_NONE;
@@ -794,14 +830,22 @@ namespace view
 		switch(moveprofile)
 		{
 			case 3:
-				if(zones.inrange(curzone)) return zones[curzone].storey > 0 ? VIEW_INTERIOR : VIEW_AREA;
-				if(nodes.inrange(curnode)) return nodes[curnode].level ? VIEW_SIDE : VIEW_AREA;
+				// as the site says (the map), or as its shape does
+				if(zones.inrange(curzone)) return zoneview(curzone);
+				if(nodes.inrange(curnode)) return nodes[curnode].view ? nodes[curnode].view : nodes[curnode].level ? VIEW_SIDE : VIEW_AREA;
 				// a path seen from the side (a street's, in the world), or one
-				// alone, with no nodes (a street, a level of its own): side.
-				// Until the map says which (step 5)
-				if(edges.inrange(curedge)) return edges[curedge].side || movecamleft || nodes.empty() ? VIEW_SIDE : VIEW_PATH;
-				// no paths: the player goes as on screen (effectivemove); a
-				// building of its own, by storeys (interiorstorey): interior
+				// alone, with no nodes (a street, a level of its own): side
+				if(edges.inrange(curedge))
+				{
+					const pathedge &e = edges[curedge];
+					return e.view ? e.view : e.side || movecamleft || nodes.empty() ? VIEW_SIDE : VIEW_PATH;
+				}
+				// no site: the map's view (viewdefault), or, a building of
+				// its own by storeys (interiorstorey), interior
+				{
+					int def = siteview(viewdefault, "viewdefault", VIEW_INTERIOR, VIEW_AREA);
+					if(def) return def;
+				}
 				return interiorstorey > 0 ? VIEW_INTERIOR : VIEW_AREA;
 			case 2: return VIEW_SIDE;
 			case 1: return camturnspeed > 0 ? VIEW_CHASE : VIEW_AREA;
@@ -950,8 +994,10 @@ namespace view
 		shadowfocus = 0;
 		followyawset = false;
 		if(!active() || camprofile != 1 || !d) return false;
-		if(zones.inrange(curzone)) viewzone = curzone;
-		else if(curview != VIEW_INTERIOR) viewzone = -1;
+		// the building the view is in: one seen by storeys; a moment longer
+		// going out (not into a yard: out of it, the view isn't its own)
+		if(zones.inrange(curzone) && zoneview(curzone) == VIEW_INTERIOR) viewzone = curzone;
+		else if(curview != VIEW_INTERIOR || zones.inrange(curzone)) viewzone = -1;
 		// the mode's own camera
 		viewset vs = viewparams(curview);
 		viewfov = vs.fov; // narrow, from far away, flattens the view like a long lens

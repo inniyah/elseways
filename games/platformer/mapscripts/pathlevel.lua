@@ -44,11 +44,16 @@ local function onpath()
 	end
 	-- (the interior view, with no paths: the map is all one building; its
 	-- buildings in a map with paths, movezone, say their own storeys)
-	if view_by_map[e.r_mapname()] == "storey" then
+	-- mapview may also name the view where the player is on no site of
+	-- the map (viewdefault): "interior" or "area"; its yards, buildings,
+	-- squares and paths say their own (movezone, movenode, moveedge)
+	local mview = view_by_map[e.r_mapname()] or ""
+	if mview == "storey" or mview == "interior" then
 		e.interiorstorey = tonumber(e.getalias("mapstorey")) or 44
 	else
 		e.interiorstorey = 0
 	end
+	e.viewdefault = (mview == "storey" and "interior") or (mview == "area" and "area") or ""
 	-- each of the view's modes has its own camera (side*, path*, area*,
 	-- yard*, interior*: src/rpggame/rpgview.cpp). Their defaults are a long
 	-- lens on the paths: narrow and from far away, the view is nearly flat,
