@@ -53,6 +53,22 @@ doesn't show.
 - NPCs' movement with collisions is computed on the workers (reading the
   octree) and applied as an intent.
 
+## Why Lua (5.4)
+
+Chosen on 2026-12-29 over Luau, Wren, Squirrel, AngelScript, JavaScript
+(QuickJS), Python and C#: it is the one that has, with no buts, what this
+design needs. Many cheap, independent interpreters (no global lock); a C
+function can yield a coroutine (`lua_yieldk`), so slow calls wait without a
+wrapper; the engine may run scripts from inside a call a script made
+(triggers); incremental and generational collection, tunable per state, for
+the short-lived garbage of each tick with no spikes; a small C library, MIT,
+that builds anywhere, and the scripting language most game developers
+already know. Its grammar is the price. Types can come later as Teal, which
+compiles to plain Lua outside the engine; another grammar would compile to
+Lua source too, never to bytecode: the engine loads source only (binary
+chunks can't be checked). Lua will be built into the repository before the
+first release, to fix its version and patch it.
+
 ## Lua
 
 Lua has no global lock: each `lua_State` is an interpreter of its own, and
