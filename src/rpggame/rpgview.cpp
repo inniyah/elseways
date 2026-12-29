@@ -19,6 +19,7 @@ extern float jumpvel;
 namespace view
 {
 	static void resetstate();
+	static void resetview();
 
 	// Camera profiles
 	//   0: engine camera, first or third person (see thirdperson)
@@ -170,7 +171,7 @@ namespace view
 	static vector<pathedge> edges;
 	static vector<pathnode> nodes;
 	static int curedge = -1, curnode = -1, camside = 1; // camside: the camera on the left (1) or right (-1) of the path
-	static float pathat = -1, pathcamyaw = 0, nodeblend = 0; // nodeblend: 0 on a path, 1 in a node, between them while going
+	static float pathat = -1, pathcamyaw = 0;
 	static float cutamount = 0; // how far in the cut has come, 0 to 1
 	static int cutseen = 0;     // when walls last hid the player indoors
 	static float liftnow = 0;   // degrees the camera is raised by to see the player
@@ -178,13 +179,13 @@ namespace view
 	static int liftheldmillis = 0;
 	static bool pathcamset = false;
 
-	static float freeyaw = 0, freepitch = 0, freeblend = 0, freemoveyaw = 0, freeup = 0, freeturn = 0;
+	static float freeyaw = 0, freepitch = 0, freemoveyaw = 0, freeup = 0, freeturn = 0;
 	static int freezoom = 0; // a trigger held: -1 nearer, 1 further
 	static vec freepos(0, 0, 0); // where the camera is, on its leash
-	static int freefwd = 0, freeside = 0; // the keys held, last frame: while they stay, the player keeps going the same way // freeblend: 0 the path's camera, 1 the chase camera
-	static bool wasfree = false;
+	static int freefwd = 0, freeside = 0; // the keys held, last frame: while they stay, the player keeps going the same way
+	static bool wasfree = false; // the chase camera was the view's, last frame
 	static bool storeyset = false;
-	static int freepitchmillis = 0, storeyseen = 0, freeentered = 0;
+	static int freepitchmillis = 0, storeyseen = 0;
 	static float storeyopen = 1; // by storeys: 0 cut (indoors), 1 not (outdoors), and on the way
 	static float storeyz = -1e6f;
 
@@ -192,8 +193,7 @@ namespace view
 	{
 		planeset = camset = pathcamset = false;
 		wasfree = false;
-		freeblend = 0;
-		nodeblend = 0;
+		resetview();
 		curedge = curnode = -1;
 		camside = 1;
 		pathat = -1;
@@ -675,8 +675,6 @@ namespace view
 	}
 
 	VAR(camtrace, 0, 0, 1);
-	VAR(camzonedepth, 0, 0, 256); // how far into a building before its camera takes over (0: at its door)
-	static bool camdeep = false; // the camera, each frame, on the console: for finding where it jumps
 	static bool followyawset = false;
 	static float followyaw = 0;
 
@@ -701,14 +699,58 @@ namespace view
 	// building, by storeys), map (the whole world from high up), and the
 	// engine's own (fps, tps) or the chase camera (chase). And where the
 	// player is that says so: the site (a path, a node or a zone).
-	// Step 1: worked out from what there is, and shown; nothing goes by it
-	// yet. viewmode and viewsite, read only (and so on the control channel,
-	// as any variable, when they change).
+	// The site changes at once, and the keys go by it (premove); the view
+	// follows it with a margin: once the player is far enough into the new
+	// site (viewindist and so on), or long enough (viewintime), whichever
+	// comes first; or at once, if meanwhile the old view loses sight of the
+	// player (a building's wall, going in at its door). Brushing past a door
+	// or along a square's edge changes nothing. 0: at once.
+	// viewmode and viewsite, read only (and so on the control channel, as
+	// any variable, when they change); viewnext: the view it is going to,
+	// while it waits.
 	enum { VIEW_NONE = 0, VIEW_FPS, VIEW_TPS, VIEW_CHASE, VIEW_SIDE, VIEW_PATH, VIEW_AREA, VIEW_INTERIOR, VIEW_MAP, NUMVIEWS };
 	static const char * const viewnames[NUMVIEWS] = { "none", "fps", "tps", "chase", "side", "path", "area", "interior", "map" };
 	SVARO(viewmode, "none");
 	SVARO(viewsite, "");
-	static int curview = VIEW_NONE;
+	SVARO(viewnext, "");
+	VARP(viewintime, 0, 250, 5000);    // into a building: ms in it, or
+	VARP(viewindist, 0, 12, 1024);     // units in from where the player came in
+	VARP(viewouttime, 0, 200, 5000);   // out of one
+	VARP(viewoutdist, 0, 8, 1024);
+	VARP(viewmovetime, 0, 500, 5000);  // between the others: a path, a street, a square
+	VARP(viewmovedist, 0, 32, 1024);
+	VARP(viewblendtime, 0, 600, 5000); // ms from one view's camera to the next's
+	static int curview = VIEW_NONE, nextview = VIEW_NONE, nextmillis = 0;
+	static vec nextfrom(0, 0, 0);
+
+	// the camera of a view: what it looks at, which way and how steeply,
+	// from how far, and its field of view (0: the player's)
+	struct campose
+	{
+		vec focus;
+		float yaw, pitch, dist, fov;
+		vec pos() const { return vec(focus).sub(vec(yaw * RAD, pitch * RAD).mul(dist)); }
+	};
+	// one view's camera to the next's: from where it was (blendfrom), when
+	// the view changed (blendmillis), to where the new one wants to be:
+	// what it looks at, the way, the slope, how far, over viewblendtime,
+	// easing in and out. Never two cameras mixed: the old one stops where it
+	// was. Changing again on the way, the next starts from where it got to
+	static campose blendfrom, lastpose;
+	static int blendmillis = -1;
+	static bool lastposeset = false;
+	static int viewcam = -1;     // which camera the view had, last frame: 0 the path's, 1 the chase one
+	static int lastview = VIEW_NONE;
+	static int viewzone = -1;    // the building the view is in: the player's, and a moment longer going out
+
+	static void resetview()
+	{
+		curview = nextview = lastview = VIEW_NONE;
+		viewzone = -1;
+		blendmillis = -1;
+		lastposeset = false;
+		viewcam = -1;
+	}
 
 	static int pickview()
 	{
@@ -732,32 +774,86 @@ namespace view
 		}
 	}
 
-	static void updateview()
+	static void setsvar(char *&var, const char *val)
 	{
-		int mode = pickview();
+		if(strcmp(var, val)) { delete[] var; var = newstring(val); }
+	}
+
+	static void updateview(physent *camera1)
+	{
+		rpgent *d = game::player1;
+		int want = pickview();
 		string site = "";
-		if(mode != VIEW_NONE && camprofile == 1 && moveprofile == 3)
+		if(want != VIEW_NONE && camprofile == 1 && moveprofile == 3)
 		{
 			if(zones.inrange(curzone)) formatstring(site, "zone %d", curzone);
 			else if(nodes.inrange(curnode)) formatstring(site, "node %d", nodes[curnode].id);
 			else if(edges.inrange(curedge)) formatstring(site, "path %d", curedge);
 		}
-		if(mode != curview)
+		setsvar(viewsite, site);
+		if(want == curview) nextview = VIEW_NONE;
+		else
 		{
-			curview = mode;
-			delete[] viewmode;
-			viewmode = newstring(viewnames[mode]);
+			if(want != nextview) { nextview = want; nextmillis = lastmillis; nextfrom = d ? d->o : vec(0, 0, 0); }
+			// at once: from nothing (a new map), to or from another game's
+			// camera, and the map's
+			bool go = !d || curview <= VIEW_CHASE || want <= VIEW_CHASE || want == VIEW_MAP || curview == VIEW_MAP;
+			if(!go)
+			{
+				int t = viewmovetime, dist = viewmovedist;
+				if(want == VIEW_INTERIOR) { t = viewintime; dist = viewindist; }
+				else if(curview == VIEW_INTERIOR) { t = viewouttime; dist = viewoutdist; }
+				go = lastmillis - nextmillis >= t || nextfrom.dist(d->o) >= dist;
+				// the old view doesn't show the player any more: no waiting
+				// (not out of a building: its walls, cut away, still stand
+				// between its camera and the player)
+				if(!go && camera1 && curview != VIEW_INTERIOR)
+				{
+					vec waist = vec(d->o).sub(vec(0, 0, d->eyeheight / 2)), ray = vec(waist).sub(camera1->o);
+					float len = ray.magnitude();
+					go = len > 0 && raycube(camera1->o, ray.div(len), len, 0) < len - 2;
+				}
+			}
+			if(go) { curview = want; nextview = VIEW_NONE; }
 		}
-		if(strcmp(site, viewsite))
-		{
-			delete[] viewsite;
-			viewsite = newstring(site);
-		}
+		setsvar(viewmode, viewnames[curview]);
+		setsvar(viewnext, nextview != VIEW_NONE ? viewnames[nextview] : "");
+	}
+
+	// whether the view's camera is the chase one: in a building, and in an
+	// area off the paths (a yard, a map with none); the path's camera
+	// otherwise, in a square too (from higher up: movenodepitch, movenodedist)
+	static bool chaseview()
+	{
+		return curview == VIEW_INTERIOR || (curview == VIEW_AREA && !onpath());
+	}
+
+	static float angleto(float from, float to)
+	{
+		float diff = to - from;
+		while(diff > 180) diff -= 360;
+		while(diff < -180) diff += 360;
+		return diff;
+	}
+
+	// the camera on its way from the old view's to the new one's
+	static campose blendview(const campose &to)
+	{
+		if(blendmillis < 0 || viewblendtime <= 0 || lastmillis - blendmillis >= viewblendtime) { blendmillis = -1; return to; }
+		float k = clamp(float(lastmillis - blendmillis) / viewblendtime, 0.0f, 1.0f);
+		k = k * k * (3 - 2 * k);
+		campose p;
+		p.focus = vec(blendfrom.focus).lerp(to.focus, k);
+		p.yaw = blendfrom.yaw + angleto(blendfrom.yaw, to.yaw) * k;
+		p.pitch = blendfrom.pitch + (to.pitch - blendfrom.pitch) * k;
+		p.dist = blendfrom.dist + (to.dist - blendfrom.dist) * k;
+		p.fov = blendfrom.fov > 0 && to.fov > 0 ? blendfrom.fov + (to.fov - blendfrom.fov) * k : to.fov;
+		return p;
 	}
 
 	bool recomputecamera(physent *&camera1, physent &tempcamera, bool &detachedcamera)
 	{
-		updateview();
+		updateview(camera1);
 		rpgent *d = game::player1;
 		viewcut = modelcut = 0;
 		viewcutfloor = -1e6f;
@@ -795,51 +891,26 @@ namespace view
 				pathcamyaw += diff * (1 - expf(-float(curtime) / (camsmooth * 3)));
 			}
 			yawnow = pathcamyaw;
-			// (in a place off the paths, a building, it stays as it was where
-			// the player came in from: the chase camera takes over from there,
-			// and gives back to it there, rather than from a camera going
-			// somewhere else meanwhile)
-			float wantblend = nodes.inrange(curnode) && !nodes[curnode].level ? 1 : 0;
-			if(curzone < 0)
-				nodeblend += (wantblend - nodeblend) * (camsmooth > 0 ? 1 - expf(-float(curtime) / (camsmooth * 4)) : 1);
 		}
-		// off the paths: the chase camera, from where the camera is; back
-		// on one, the path's camera turns from where the chase one was
-		// in a building, the chase camera only once the player is well in
-		// (camzonedepth past its edge): going by a door in the street, along
-		// the edge of the castle's gate, it stays the street's. And once in,
-		// until the player is out
-		bool free = infree();
-		if(!free) camdeep = false;
-		else if(!camdeep && zones.inrange(curzone))
-		{
-			vec feet = vec(d->o).sub(vec(0, 0, d->eyeheight));
-			if(zones[curzone].inside(feet, camzonedepth)) camdeep = true;
-		}
-		if(free && !camdeep)
-		{
-			free = false;
-			freeyaw = yawnow; // to go as the camera looks, meanwhile
-		}
-		// going in: the chase camera starts where the camera is, looking as
-		// it looks, and takes over from it at once (nothing to blend: it is
-		// the same camera); then it comes in to its distance and its slope,
-		// more slowly the first moment
+		// the chase camera, in a building or a yard (chaseview): it starts
+		// where it means to be, round the player the way the camera was, and
+		// the view's change of camera (blendview) brings the camera there.
+		// Back on a path, the path's camera turns from the way it looked
+		bool free = chaseview();
 		if(free && !wasfree)
 		{
-			freepos = camera1 ? camera1->o : vec(d->o).sub(vec(yawnow * RAD, 0.0f).mul(freecamdist));
-			freepitch = camera1 ? clamp(camera1->pitch, -80.0f, 0.0f) : freecampitch;
+			vec focus = vec(d->o).add(vec(0, 0, freecamheight));
+			vec2 off = camera1 ? vec2(camera1->o).sub(vec2(focus)) : vec2(0, 0);
+			if(off.iszero()) off = vec2(sinf(yawnow * RAD), -cosf(yawnow * RAD));
+			freepitch = freecampitch;
 			freeturn = freeup = 0;
-			if(camera1) freeblend = 1;
-			freeentered = lastmillis;
+			storeyset = false;
+			float flat = freecamdist * cosf(freepitch * RAD);
+			off.normalize().mul(flat);
+			freepos = vec(focus.x + off.x, focus.y + off.y, focus.z + flat * tanf(-freepitch * RAD));
 		}
-		if(!free && wasfree) { pathcamyaw = freeyaw; pathcamset = true; yawnow = freeyaw; }
+		if(!free && wasfree && lastposeset) { pathcamyaw = yawnow = lastpose.yaw; pathcamset = true; }
 		wasfree = free;
-		// (going out, the street's camera takes over in under a second: the
-		// chase camera looks down steeply, and it would go on looking down
-		// on the street a while)
-		freeblend += ((free ? 1 : 0) - freeblend) * (camsmooth > 0 ? 1 - expf(-float(curtime) / (camsmooth * (free ? 4 : 1.2f))) : 1);
-		if(freeblend < 0.001f) freeblend = 0;
 		if(!camset || camsmooth <= 0 || camfocus.dist(target) > max(camdist * 4, 256.0f))
 		{
 			camfocus = target;
@@ -852,10 +923,11 @@ namespace view
 		}
 
 		float pitchnow = campitch, dist = camdist;
-		if(effectivemove() == 3)
+		// in a square: from higher up
+		if(effectivemove() == 3 && curview == VIEW_AREA && !free)
 		{
-			pitchnow += (movenodepitch - campitch) * nodeblend;
-			dist += (movenodedist - camdist) * nodeblend;
+			pitchnow = movenodepitch;
+			dist = movenodedist;
 		}
 		// far away: spend the sun's shadow maps around the player
 		// (in steps, so that the maps don't change size, and shadows shimmer,
@@ -970,7 +1042,7 @@ namespace view
 			// camera is high, as in a square, where the player can be anywhere,
 			// those that stand across the line from the camera to the player
 			modelcut = stripcut;
-			if(nodeblend > 0.05f)
+			if(curview == VIEW_AREA && !free)
 			{
 				modelcutover = true;
 				modelcutpos = vec(d->o).sub(vec(0, 0, d->eyeheight / 2));
@@ -1051,7 +1123,8 @@ namespace view
 
 		vec campos = vec(camfocus).sub(vec(dir).mul(dist));
 		float camyawnow = yawnow, campitchnow = pitchnow - (liftnow > 0.05f ? liftnow : 0);
-		if(freeblend > 0)
+		vec lookat = camfocus;
+		if(free)
 		{
 			// the chase camera, on a leash: it stays where it is until the
 			// player goes too far from it, or too near, and then it is
@@ -1061,7 +1134,8 @@ namespace view
 			// round the player and up and down; the wheel and the triggers
 			// bring it nearer or further
 			if(freezoom) freecamdist = clamp(freecamdist * powf(2.0f, freezoom * float(curtime) / freecamzoomtime), 48.0f, 1024.0f);
-			vec focus = vec(d->o).add(vec(0, 0, freecamheight)), kept = freepos;
+			vec focus = vec(d->o).add(vec(0, 0, freecamheight));
+			lookat = focus;
 			vec2 off = vec2(freepos).sub(vec2(focus));
 			if(off.iszero()) off = vec2(0, -1);
 			// by storeys, the camera keeps the way round it was, as over a
@@ -1085,9 +1159,8 @@ namespace view
 			}
 			// by storeys, a moment after the player lets go of it, the
 			// camera goes back slowly to its slope
-			bool entering = lastmillis - freeentered < 2500;
-			if((camstorey > 0 || entering) && lastmillis - freepitchmillis > 700)
-				freepitch += (freecampitch - freepitch) * (1 - expf(-float(curtime) / (entering ? 1500.0f : 900.0f)));
+			if(camstorey > 0 && lastmillis - freepitchmillis > 700)
+				freepitch += (freecampitch - freepitch) * (1 - expf(-float(curtime) / 900.0f));
 			float tilt = max(freepitch - freeup, -80.0f);
 			float flat = off.magnitude(), want = freecamdist * cosf(tilt * RAD);
 			// by storeys, no slack: the plan stays put round the player,
@@ -1095,7 +1168,7 @@ namespace view
 			float slack = camstorey > 0 ? 0.0f : freecamslack;
 			float lo = want * (1 - slack), hi = want * (1 + slack);
 			float to = flat < lo ? lo : (flat > hi ? hi : flat);
-			float pull = 1 - expf(-float(curtime) / (freecampull * (entering ? 6 : 1)));
+			float pull = 1 - expf(-float(curtime) / freecampull);
 			flat += (to - flat) * pull;
 			off.normalize().mul(flat);
 			// a wall behind it, or something between it and the player: up,
@@ -1170,28 +1243,52 @@ namespace view
 				}
 				if(limit < len) show = freepos = vec(focus).add(vec(fwd).mul(max(limit - camradius, 4.0f)));
 			}
-			// going out: it stays where it was, as the camera of the path or
-			// the square takes over from it (it would come down under the
-			// roof, the cut gone, meanwhile)
-			if(!free) show = freepos = kept;
 			// looking at the player
 			float fyaw, fpitch;
 			vectoyawpitch(vec(focus).sub(show), fyaw, fpitch);
-			freeyaw = fyaw;
-			campos.lerp(show, freeblend);
-			float diff = fyaw - camyawnow;
-			while(diff > 180) diff -= 360;
-			while(diff < -180) diff += 360;
-			camyawnow += diff * freeblend;
-			campitchnow += (fpitch - campitchnow) * freeblend;
-			if(freeblend > 0.5f) shadowfocus = len >= 192 ? ceilf(len / 64) * 64 : 0;
+			campos = show;
+			camyawnow = fyaw;
+			campitchnow = fpitch;
+			shadowfocus = len >= 192 ? ceilf(len / 64) * 64 : 0;
 			// the player's own field of view, not the paths' long lens
-			if(camfov > 0) viewfov = camfov + (freecamfov - camfov) * freeblend;
+			if(camfov > 0) viewfov = freecamfov;
+		}
+
+		// from the old view's camera to this one's (blendview), when the
+		// view changes, or its camera does (into a yard, from a square)
+		{
+			vec look(camyawnow * RAD, campitchnow * RAD);
+			campose want;
+			want.dist = max(vec(lookat).sub(campos).dot(look), 0.0f);
+			want.focus = vec(campos).add(vec(look).mul(want.dist));
+			want.yaw = camyawnow;
+			want.pitch = campitchnow;
+			want.fov = viewfov;
+			int cam = free ? 1 : 0;
+			if(lastposeset && (curview != lastview || cam != viewcam))
+			{
+				// (not from the other end of the map: put there, it goes there)
+				if(lastpose.focus.dist(want.focus) < 1024) { blendfrom = lastpose; blendmillis = lastmillis; }
+				else blendmillis = -1;
+			}
+			lastview = curview;
+			viewcam = cam;
+			campose now = blendview(want);
+			campos = now.pos();
+			camyawnow = now.yaw;
+			campitchnow = now.pitch;
+			viewfov = now.fov;
+			lastpose = now;
+			lastposeset = true;
+			// the keys go as the camera looks, off the paths (premove)
+			freeyaw = camyawnow;
 		}
 		// by storeys: all of the view higher than camstorey over the
 		// player's floor is cut away (viewcut everywhere); the cut follows
 		// the player up and down the stairs, a moment after
-		if(camstorey > 0 && (free || zones.inrange(curzone)))
+		if(zones.inrange(curzone)) viewzone = curzone;
+		else if(curview != VIEW_INTERIOR) viewzone = -1;
+		if(camstorey > 0 && curview == VIEW_INTERIOR)
 		{
 			// only indoors, under a roof, as on the paths: outdoors (the
 			// courtyard, the walk on the walls) nothing is cut. The cut comes
@@ -1225,9 +1322,9 @@ namespace view
 				// beyond it, a hill, the trees, isn't cut (it would show
 				// black where it is cut open); what is between the camera
 				// and it is, as it would hide it
-				if(zones.inrange(curzone))
+				if(zones.inrange(viewzone))
 				{
-					const movezone &z = zones[curzone];
+					const movezone &z = zones[viewzone];
 					vec2 ahead(-sinf(camyawnow * RAD), cosf(camyawnow * RAD)); // as vec(yaw, 0)
 					float far = 0;
 					loopj(4)
@@ -1249,7 +1346,7 @@ namespace view
 		}
 		else { storeyz = -1e6f; storeyopen = 1; storeyseen = 0; }
 
-		if(camtrace) conoutf("camtrace %s %d p %.0f %.0f %.0f cam %.0f %.0f %.0f yaw %.0f pitch %.0f zone %d node %d edge %d free %.2f nodeblend %.2f cut %.0f wall %.2f %.2f %.0f %.0f span %.0f %.0f", viewmode, lastmillis, d->o.x, d->o.y, d->o.z, campos.x, campos.y, campos.z, camyawnow, campitchnow, curzone, curnode, curedge, freeblend, nodeblend, viewcut, viewcutwall.x, viewcutwall.y, viewcutwall.z, viewcutwall.w, viewcutspan.z, viewcutspan.w);
+		if(camtrace) conoutf("camtrace %s %d p %.0f %.0f %.0f cam %.0f %.0f %.0f yaw %.0f pitch %.0f zone %d node %d edge %d next %s blend %d cut %.0f wall %.2f %.2f %.0f %.0f span %.0f %.0f", viewmode, lastmillis, d->o.x, d->o.y, d->o.z, campos.x, campos.y, campos.z, camyawnow, campitchnow, curzone, curnode, curedge, viewnext, blendmillis >= 0 ? lastmillis - blendmillis : -1, viewcut, viewcutwall.x, viewcutwall.y, viewcutwall.z, viewcutwall.w, viewcutspan.z, viewcutspan.w);
 		tempcamera = *d;
 		tempcamera.reset();
 		tempcamera.type = ENT_CAMERA;
