@@ -751,7 +751,17 @@ local function think(a, tick, dist)
 	if not f or a.co == false then return false end
 	if (tick + a.id) % rhythm(a, dist) ~= 0 or H.now < a.wake then return false end
 	if api.state(a.id) == "dead" then return false end
-	if not a.co then a.co = coroutine.create(function(self) f(self) end) end
+	if not a.co then
+		-- the first time, each starts at its own moment within half a second:
+		-- actors made together would otherwise think in the same ticks, and
+		-- wait(0.5) would keep them together (a spike of time every few frames)
+		if not a.started then
+			a.started = true
+			a.wake = H.now + (a.id * 7919) % 500
+			return false
+		end
+		a.co = coroutine.create(function(self) f(self) end)
+	end
 	api.budget(a.co)
 	local ok, w = coroutine.resume(a.co, a)
 	if not ok then
