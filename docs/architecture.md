@@ -53,6 +53,59 @@ doesn't show.
 - NPCs' movement with collisions is computed on the workers (reading the
   octree) and applied as an intent.
 
+## Two languages, each its own ground
+
+Decided on 2026-12-29. **CubeScript is the engine's language**: it sets up,
+tunes and drives the machine, runs commands, and holds no state of the game.
+**Lua is the game's language**: whatever happens in the world, and whatever
+a saved game keeps. The question that settles it nearly always: is it kept
+in a saved game, or does an NPC need it? Then it is Lua.
+
+CubeScript:
+- the engine's settings and variables (graphics, sound, controls,
+  `config.cfg`);
+- keys, and the debug actions (`devaction`, `config/dev.cfg`);
+- the console and the control channel (`exec`);
+- resources: textures, materials (`texsurface`), models, shaders, sounds;
+- a map's set-up, its `-art.cfg`: textures, sky, fog, views and camera
+  paths (`movezone`, `moveedge`), zones of surfaces. Engine data, made by
+  the tools;
+- the engine's menus and HUD (Tesseract's UI). A menu that needs the game's
+  data (an inventory, a dialogue) asks Lua for it; it works nothing out.
+
+Lua:
+- rules (winning, losing, counters, clocks, checkpoints);
+- actors and NPCs: behaviour, perception, intents. The only thing that runs
+  on the worker states;
+- quests, dialogue, the journal, cutscenes;
+- map scripts (`mapscripts/*.lua`): what happens in a map (doors, triggers,
+  day and night);
+- the definitions of the game's content: items, creatures, factions,
+  effects, recipes. Today they are CubeScript (`games/default`, read by
+  `rpgconfig`); they move to Lua in phase 4, because the worker states run
+  no CubeScript but need them, and as Lua tables they load alike in every
+  state;
+- the state of a game being played, and saving it.
+
+How they talk without treading on each other:
+1. **CubeScript to Lua, by events only** (`luacall`, `handler()`): a key, a
+   menu or a trigger tells Lua that something happened; Lua decides.
+2. **Lua to CubeScript, from the main state only, to ask the engine** for
+   something (a setting, an effect, opening a menu: `engine.*`). Worker
+   states have no `engine.*`: they have their API of reading and intents.
+3. **CubeScript holds no state of the game.** No aliases such as
+   `has_key = 1`: that is Lua's, and goes with the saved game.
+4. **Lua defines no resources and no keys**: no textures, models or
+   `bind`. That is the engine's set-up.
+5. **A piece of data lives on one side.** If both need it, one has it and
+   the other asks.
+
+Where each is going: a build for players (without `HARMOS_DEV`) leaves out
+the console and the control channel, but CubeScript stays, reading the
+configuration, resources, `-art.cfg` files and the UI: the engine's
+configuration language, ever narrower. Lua grows with everything that is
+the game's, beginning with the actors.
+
 ## Why Lua (5.4)
 
 Chosen on 2026-12-29 over Luau, Wren, Squirrel, AngelScript, JavaScript
