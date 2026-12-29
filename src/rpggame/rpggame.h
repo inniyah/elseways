@@ -1535,7 +1535,6 @@ struct rpgcontainer : rpgent
 	}
 };
 
-static const float PLATFORMTHICK = 6; // a platform's box is this thick at least
 
 struct rpgplatform : rpgent
 {
@@ -1558,10 +1557,10 @@ struct rpgplatform : rpgent
 	int target;
 	int holdtag; // a route point to stop at (a Lua actor's move_to), -1 none
 	int lasttarget; // the route point it comes from, to turn back to when blocked
-	float sunk; // how much its box goes below its model's (PLATFORMTHICK)
 
 	void update();
 	rpgent *blocker(const vec &move);
+	void riders(const vec &move); // who goes up with it besides those on its stack
 	void render(int flags);
 	inline ::script *getscript() { return script; }
 	vec blipcol() { return vec(1, 1, 1);}
@@ -1575,7 +1574,7 @@ struct rpgplatform : rpgent
 	///character/AI
 	void die(rpgent *killer = NULL) {}
 
-	rpgplatform() : mdl(newstring(DEFAULTMODEL)), script(DEFAULTPLATSCR), colour(1, 1, 1), speed(100), flags(0), scale(1), routes(hashtable<int, vector<int> >(16)), target(-1), holdtag(-1), lasttarget(-1), sunk(0) {physent::type = ENT_INANIMATE;}
+	rpgplatform() : mdl(newstring(DEFAULTMODEL)), script(DEFAULTPLATSCR), colour(1, 1, 1), speed(100), flags(0), scale(1), routes(hashtable<int, vector<int> >(16)), target(-1), holdtag(-1), lasttarget(-1) {physent::type = ENT_INANIMATE; sidedbox = true;}
 	~rpgplatform() { delete[] mdl; }
 };
 

@@ -564,6 +564,29 @@ static inline bool plcollide(physent *d, const vec &dir, physent *o)
     return false;
 }
 
+static inline bool plcollide(physent *d, const vec &dir, physent *o);
+
+// Colliding with what is solid by its sides (sidedbox: a thin platform). A
+// player's box may go a little into another's before they collide, and if it
+// gets further in (a quarter of its height) it is taken to be inside, and goes
+// on through: so players get past each other. A thin platform is gone through
+// that way, jumping into it, or when it comes down on someone. Here one in it
+// collides by the side of it one is on (one's middle under its middle: under
+// it), however deep: moving up into it from under, or down onto it from over.
+// Moving the other way, out of it, one goes on.
+static bool sidedcollide(physent *d, const vec &dir, physent *o)
+{
+    int inside = collideinside;
+    if(plcollide(d, dir, o)) return true;
+    if(collideinside == inside) return false; // not in it
+    float mid = d->o.z + (d->aboveeye - d->eyeheight)/2, omid = o->o.z + (o->aboveeye - o->eyeheight)/2;
+    bool under = mid < omid;
+    if(under ? dir.z <= 0 : dir.z >= 0) return false; // going out of it, or along it
+    collideinside = inside;
+    collidewall = vec(0, 0, under ? -1 : 1);
+    return true;
+}
+
 static inline bool plcollide(physent *d, const vec &dir, physent *o)
 {
     switch(d->collidetype)
@@ -590,7 +613,7 @@ bool plcollide(physent *d, const vec &dir, bool insideplayercol)    // collide w
         {
             physent *o = dynents[i];
             if(o==d || d->o.reject(o->o, d->radius+o->radius)) continue;
-            if(plcollide(d, dir, o))
+            if(o->sidedbox && d->type != ENT_CAMERA ? sidedcollide(d, dir, o) : plcollide(d, dir, o))
             {
                 collideplayer = o;
                 game::dynentcollide(d, o, collidewall);

@@ -806,12 +806,6 @@ namespace game
 			// a platform as thin as its model's floor (a plane) can't be stood
 			// on reliably nor kept out of from below: some thickness, under
 			// its top
-			if(d->type() == ENT_PLATFORM)
-			{
-				rpgplatform *p = (rpgplatform *) d;
-				p->sunk = max(0.f, PLATFORMTHICK - (d->eyeheight + d->aboveeye));
-				d->eyeheight += p->sunk;
-			}
 
 			eye = d->maxheight - eye;
 			if(eye)

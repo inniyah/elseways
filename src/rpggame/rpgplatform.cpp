@@ -37,6 +37,22 @@ rpgent *rpgplatform::blocker(const vec &move)
 	return NULL;
 }
 
+void rpgplatform::riders(const vec &move)
+{
+	float top = o.z + aboveeye;
+	vec2 at = vec2(o).add(vec2(move));
+	loopv(game::curmap->objs)
+	{
+		rpgent *d = game::curmap->objs[i];
+		if(d == this || d->type() == ENT_PLATFORM || d->state == CS_DEAD || stack.find(d) >= 0) continue;
+		float feet = d->o.z - d->eyeheight;
+		if(feet < top - 1 || feet > top + move.z) continue;
+		if(vec2(d->o).dist(at) >= radius + d->radius) continue;
+		d->o.z += top - feet; // on it, then up with it
+		stack.add(d);
+	}
+}
+
 void rpgplatform::update()
 {
 	if(!entities::ents.inrange(target) || entities::ents[target]->type != PLATFORMROUTE)
@@ -75,6 +91,11 @@ void rpgplatform::update()
 				break;
 			}
 			delta -= dist;
+
+			// going up: whoever stands on it (or just over it) goes up with it
+			// too, though not stepped on it this frame, and so isn't left
+			// in it (it can go further up in a frame than a step of theirs)
+			if(move.z > 0) riders(move);
 
 			o.add(move);
 			loopv(stack) {stack[i]->o.add(move); stack[i]->resetinterp();}
@@ -125,9 +146,8 @@ void rpgplatform::update()
 
 void rpgplatform::render(int flags)
 {
-	// drawn where its model is: its box goes further down (sunk) than the model
 	vec4 col(colour, temp.alpha);
-	rendermodel(getmdl(), ANIM_MAPMODEL|ANIM_LOOP, vec(o).sub(vec(0, 0, eyeheight - sunk)), yaw, pitch, roll, flags | MDL_CULL_DIST | MDL_CULL_OCCLUDED, NULL, NULL, 0, 0, getscale(), col);
+	rendermodel(getmdl(), ANIM_MAPMODEL|ANIM_LOOP, vec(o).sub(vec(0, 0, eyeheight)), yaw, pitch, roll, flags | MDL_CULL_DIST | MDL_CULL_OCCLUDED, NULL, NULL, 0, 0, getscale(), col);
 }
 
 void rpgplatform::init(const char *base)

@@ -179,7 +179,9 @@ Platforms: `self:start()` (along their routes), `self:stop()`,
 `self:move_to(tag)` (to the route point with that tag, where it waits: an
 `arrived` event). A platform that would come down on someone turns back
 to the point it came from instead (a `blocked` event, `ev.from` who was
-under it); one is at least 6 units thick, so it can't be jumped through. Any entity: `self:spin(rate)` (turning round, degrees a
+under it). However thin, it can't be gone through: one in it collides by
+the side of it one is on, however deep (`sidedbox`, physics.cpp), and going
+up it takes along who stands just over it. Any entity: `self:spin(rate)` (turning round, degrees a
 second: a gear, a fan; 0 stops it), `self:noise(radius, data)` (the actors
 within radius hear it: a `noise` event), `self:hurt(id, amount)` (a
 character loses health, and hears of it as a hit: a trap),
