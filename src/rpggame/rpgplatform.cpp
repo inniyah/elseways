@@ -9,6 +9,16 @@ const char *rpgplatform::getmdl() const
 	return DEFAULTMODEL;
 }
 
+// where a route point leads: the platform's routes (r_platform_addroute), or
+// else the point's own, its second to fourth attributes (tags of other route
+// points, 0 for none: the maps of tools/tiled_side.py)
+static void routesfrom(rpgplatform *p, extentity &e, vector<int> &out)
+{
+	vector<int> *own = p->routes.access(e.attr[0]);
+	if(own) { out = *own; return; }
+	for(int i = 1; i <= 3 && i < e.attr.length(); i++) if(e.attr[i]) out.add(e.attr[i]);
+}
+
 void rpgplatform::update()
 {
 	if(!entities::ents.inrange(target) || entities::ents[target]->type != PLATFORMROUTE)
@@ -18,7 +28,10 @@ void rpgplatform::update()
 		loopv(entities::ents)
 		{
 			extentity &e = *entities::ents[i];
-			if(e.type == PLATFORMROUTE && routes.access(e.attr[0]) && e.o.dist(o) < closest)
+			if(e.type != PLATFORMROUTE) continue;
+			vector<int> next;
+			routesfrom(this, e, next);
+			if(next.length() && e.o.dist(o) < closest)
 			{
 				target = i;
 				closest = e.o.dist(o);
@@ -39,7 +52,10 @@ void rpgplatform::update()
 			loopv(stack) {stack[i]->o.add(move); stack[i]->resetinterp();}
 		}
 
-		if(delta < 0) break;
+		// not there yet: the time of this frame is spent (dist can't be more
+		// than delta, so delta never went below 0, and every frame counted
+		// as an arrival)
+		if(entities::ents[target]->o.dist(o) > 0.01f) break;
 		route_tag = entities::ents[target]->attr[0];
 
 		// asked to stop here (move_to): it waits, its target where it is
@@ -51,7 +67,8 @@ void rpgplatform::update()
 			break;
 		}
 
-		vector<int> &detours = *routes.access(entities::ents[target]->attr[0]);
+		vector<int> detours;
+		routesfrom(this, *entities::ents[target], detours);
 		target = -1;
 
 		// we pick a random one; we test up to n times if we fail to get a destination

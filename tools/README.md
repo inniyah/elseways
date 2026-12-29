@@ -251,7 +251,7 @@ saved; in the game, F8 loads the map again. Each time the ground goes in
 a folder of its own (`media/models/generated/<name>/b<time>/`, the one
 before removed): the game keeps the models it has loaded, and would show
 the old ground under the same names. The map is added to
-`games/platformer.cfg` the first time, so `/map world` (its `name`)
+`games/platformer/game.lua` the first time, so `/map world` (its `name`)
 plays it.
 
 Open `tools/tiled/harmos.tiled-project` in Tiled (File > Open Project):
@@ -487,6 +487,30 @@ dips narrower than 5 columns taken off (`harmosmap.floor_profile`);
 `tiled_building.py` each storey's floor; `tiled_world.py` the ground along
 the paths and on the squares. With no floors near, the floor is what the
 player stands on.
+
+## What lives in a level: actors
+
+The importers (`tiled_side.py`, `tiled_building.py`, `tiled_world.py`, by
+way of `tiled_actors.py`) put the game's entities where the objects of
+these classes are; what they do is the game's Lua (`docs/actors.md`):
+
+- `critter`, `item`, `obstacle`, `container`, `trigger`, `platform` (a
+  point): the entity, made from its definition: the property `definition`,
+  or else the object's name (`guide` is `critters/guide.lua`). `yaw` is
+  where it faces (in a level seen from the side, towards the camera if not
+  given), `amount` an item's quantity. Critters, obstacles, containers and
+  triggers stand on the ground under the point.
+- `platform` drawn as a polyline (or a polygon): a platform that goes
+  along it, there and back (round and round for a polygon). Its points
+  become route points tagged `tag`, `tag` + 1... (100, 110, 120... if not
+  given; the way back goes through points tagged `tag` + 50 onwards), and
+  the platform's script can send it to one and have it wait there
+  (`self:move_to(tag)`). In a world map, `height` puts the way over the
+  ground.
+
+`tools/tiled/lane.tmx` has one of each kind the platformer has: the guide
+at the start, a spike trap before the pit, a lift up to the upper floor and
+a waterwheel that turns at the back.
 
 ## Grass, rays of light and particles
 

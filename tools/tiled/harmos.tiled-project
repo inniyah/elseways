@@ -69,6 +69,11 @@
                     "name": "coins",
                     "type": "bool",
                     "value": true
+                },
+                {
+                    "name": "level",
+                    "type": "file",
+                    "value": ""
                 }
             ]
         },
@@ -559,6 +564,235 @@
                     "type": "int",
                     "value": 0
                 }
+            ]
+        },
+        {
+            "color": "#ffe06060",
+            "drawFill": true,
+            "id": 18,
+            "members": [
+                {
+                    "name": "definition",
+                    "type": "string",
+                    "value": ""
+                },
+                {
+                    "name": "yaw",
+                    "type": "int",
+                    "value": 0
+                },
+                {
+                    "name": "depth",
+                    "type": "string",
+                    "value": "middle"
+                },
+                {
+                    "name": "storey",
+                    "type": "int",
+                    "value": 0
+                }
+            ],
+            "name": "critter",
+            "type": "class",
+            "useAs": [
+                "object"
+            ]
+        },
+        {
+            "color": "#ffe0c040",
+            "drawFill": true,
+            "id": 19,
+            "members": [
+                {
+                    "name": "definition",
+                    "type": "string",
+                    "value": ""
+                },
+                {
+                    "name": "yaw",
+                    "type": "int",
+                    "value": 0
+                },
+                {
+                    "name": "depth",
+                    "type": "string",
+                    "value": "middle"
+                },
+                {
+                    "name": "storey",
+                    "type": "int",
+                    "value": 0
+                },
+                {
+                    "name": "amount",
+                    "type": "int",
+                    "value": 1
+                }
+            ],
+            "name": "item",
+            "type": "class",
+            "useAs": [
+                "object"
+            ]
+        },
+        {
+            "color": "#ff909090",
+            "drawFill": true,
+            "id": 20,
+            "members": [
+                {
+                    "name": "definition",
+                    "type": "string",
+                    "value": ""
+                },
+                {
+                    "name": "yaw",
+                    "type": "int",
+                    "value": 0
+                },
+                {
+                    "name": "depth",
+                    "type": "string",
+                    "value": "middle"
+                },
+                {
+                    "name": "storey",
+                    "type": "int",
+                    "value": 0
+                }
+            ],
+            "name": "obstacle",
+            "type": "class",
+            "useAs": [
+                "object"
+            ]
+        },
+        {
+            "color": "#ffb08040",
+            "drawFill": true,
+            "id": 21,
+            "members": [
+                {
+                    "name": "definition",
+                    "type": "string",
+                    "value": ""
+                },
+                {
+                    "name": "yaw",
+                    "type": "int",
+                    "value": 0
+                },
+                {
+                    "name": "depth",
+                    "type": "string",
+                    "value": "middle"
+                },
+                {
+                    "name": "storey",
+                    "type": "int",
+                    "value": 0
+                }
+            ],
+            "name": "container",
+            "type": "class",
+            "useAs": [
+                "object"
+            ]
+        },
+        {
+            "color": "#ff60a0e0",
+            "drawFill": true,
+            "id": 22,
+            "members": [
+                {
+                    "name": "definition",
+                    "type": "string",
+                    "value": ""
+                },
+                {
+                    "name": "yaw",
+                    "type": "int",
+                    "value": 0
+                },
+                {
+                    "name": "depth",
+                    "type": "string",
+                    "value": "middle"
+                },
+                {
+                    "name": "storey",
+                    "type": "int",
+                    "value": 0
+                },
+                {
+                    "name": "tag",
+                    "type": "int",
+                    "value": 0
+                },
+                {
+                    "name": "height",
+                    "type": "float",
+                    "value": 0
+                }
+            ],
+            "name": "platform",
+            "type": "class",
+            "useAs": [
+                "object"
+            ]
+        },
+        {
+            "color": "#ffc060e0",
+            "drawFill": true,
+            "id": 23,
+            "members": [
+                {
+                    "name": "definition",
+                    "type": "string",
+                    "value": ""
+                },
+                {
+                    "name": "yaw",
+                    "type": "int",
+                    "value": 0
+                },
+                {
+                    "name": "depth",
+                    "type": "string",
+                    "value": "middle"
+                },
+                {
+                    "name": "storey",
+                    "type": "int",
+                    "value": 0
+                }
+            ],
+            "name": "trigger",
+            "type": "class",
+            "useAs": [
+                "object"
+            ]
+        },
+        {
+            "color": "#ff8a6a4a",
+            "drawFill": true,
+            "id": 24,
+            "members": [
+                {
+                    "name": "plan",
+                    "type": "file",
+                    "value": ""
+                },
+                {
+                    "name": "door",
+                    "type": "int",
+                    "value": 0
+                }
+            ],
+            "name": "building",
+            "type": "class",
+            "useAs": [
+                "object"
             ]
         }
     ]

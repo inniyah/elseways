@@ -12,7 +12,7 @@ writes, under ROOT (the repository, or your home folder for the engine):
   games/platformer/maps/<mapname>.ogz    the map
   games/platformer/maps/<mapname>-art.cfg
 
-and adds the map to games/platformer.cfg if it isn't there. mapname is the
+and adds the map to games/platformer/game.lua if it isn't there. mapname is the
 map's "name" property, or the file's name. Then, in the game:
 /map <mapname>, and F8 loads it again after you change it. With --watch,
 it makes the level again whenever the map is saved.
@@ -64,6 +64,7 @@ sys.path.insert(0, HERE)
 import harmosmap as lm
 import materials
 import tiled
+import tiled_actors
 
 BASE = 96
 STONE, WOOD, PLANK = 4, 3, 6
@@ -463,9 +464,17 @@ def build(path, root, name=None, out=print):
     forests = []
     fogs = []
     ol = src.layer("objects") or src.layer("objects")
+    actors = tiled_actors.Actors(m, prop, Problem)
     for o in (ol.objects if isinstance(ol, tiled.ObjectLayer) else []):
         kind = norm(o.kind or o.name)
-        if kind == "start":
+        if kind == "platform" and o.shape in ("polyline", "polygon"):
+            # along its way, height over the ground under each point
+            up = float(prop(o.properties, "height", 0))
+            actors.route(o, [world(*p) + (terrain.height(*world(*p)) + up,) for p in o.points()])
+        elif tiled_actors.is_actor(kind):
+            x, y = world(*o.points()[0])
+            actors.place(o, kind, (x, y, terrain.height(x, y) + (6 if kind == "item" else 0)))
+        elif kind == "start":
             start = world(*o.points()[0])
         elif kind == "tree":
             x, y = world(*o.points()[0])
@@ -634,23 +643,36 @@ def build(path, root, name=None, out=print):
             os.remove(p)
 
     register(root, name, out)
-    out("wrote %s: %d squares, %d paths, %d coins, %d trees and plants" % (
-        os.path.join(mapdir, name + ".ogz"), len(squares), len(edges), len(coins), len(props.placed)))
+    out("wrote %s: %d squares, %d paths, %d coins, %d actors, %d trees and plants" % (
+        os.path.join(mapdir, name + ".ogz"), len(squares), len(edges), len(coins), actors.count, len(props.placed)))
     return name
 
 
 def register(root, name, out=print):
-    """Add the map to games/platformer.cfg, if it isn't there: the game runs
-    the path level's script on it."""
-    cfg = os.path.join(root, "games", "platformer.cfg")
-    if os.path.exists(cfg):
-        text = open(cfg).read()
-        if not re.search(r"^r_preparemap\s+%s\s" % re.escape(name), text, re.M):
-            lines = text.split("\n")
-            last = max(i for i, l in enumerate(lines) if l.startswith("r_preparemap")) if "r_preparemap" in text else len(lines) - 1
-            lines.insert(last + 1, "r_preparemap %s pathlevel 0" % name)
-            open(cfg, "w").write("\n".join(lines))
-            out("added %s to %s" % (name, cfg))
+    """Add the map to games/platformer/game.lua, if it isn't there: the game
+    runs the path level's script on it."""
+    path = os.path.join(root, "games", "platformer", "game.lua")
+    if not os.path.exists(path):
+        return
+    text = open(path).read()
+    key = name if re.match(r"^[A-Za-z_][A-Za-z0-9_]*$", name) else '["%s"]' % name
+    if re.search(r"^\s*%s\s*=" % re.escape(key), text, re.M):
+        return
+    m = re.search(r"maps\s*=\s*\{", text)
+    if not m:
+        out("aviso: %s has no maps = { }: add %s = \"pathlevel\" to it" % (path, key))
+        return
+    # the end of the maps table: the brace that closes the one opened
+    depth, i = 1, m.end()
+    while i < len(text) and depth:
+        depth += {"{": 1, "}": -1}.get(text[i], 0)
+        i += 1
+    close = i - 1
+    line_start = text.rfind("\n", 0, close) + 1
+    indent = re.match(r"\s*", text[line_start:]).group(0)
+    text = text[:line_start] + indent + "\t%s = \"pathlevel\",\n" % key + text[line_start:]
+    open(path, "w").write(text)
+    out("added %s to %s" % (name, path))
 
 
 def run(build, argv, doc):

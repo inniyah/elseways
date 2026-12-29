@@ -9,7 +9,7 @@ writes, under ROOT (the repository, or your home folder for the engine):
   games/platformer/maps/<mapname>.ogz          the map
   games/platformer/maps/<mapname>-art.cfg      its materials and the rest
 
-and adds the map to games/platformer.cfg if it isn't there; mapname is the
+and adds the map to games/platformer/game.lua if it isn't there; mapname is the
 map's name, or the file's name. In the game: /map <mapname>, and F8 loads
 it again. With --watch, it makes the level again whenever it is saved.
 
@@ -72,6 +72,7 @@ import harmosmap as lm
 import materials
 import tiled
 import tiled_world as tw
+import tiled_actors
 from tiled_world import Problem, norm
 from tiled_side import Frame, FrameMap, FrameProps, colour, door_tag, particle_colour
 
@@ -259,8 +260,8 @@ def build(path, root, name=None, out=print):
     os.replace(os.path.join(mapdir, name + "-art.cfg.new"), os.path.join(mapdir, name + "-art.cfg"))
     os.replace(os.path.join(mapdir, name + ".ogz.new"), os.path.join(mapdir, name + ".ogz"))
     tw.register(root, name, out)
-    out("wrote %s: %d floors, %d tiles, %d pieces, %d lights, %d coins"
-        % (os.path.join(mapdir, name + ".ogz"), b.count, got["count"], got["built"], got["lights"], got["coins"]))
+    out("wrote %s: %d floors, %d tiles, %d pieces, %d lights, %d coins, %d actors"
+        % (os.path.join(mapdir, name + ".ogz"), b.count, got["count"], got["built"], got["lights"], got["coins"], got["actors"]))
     return name
 
 
@@ -529,6 +530,7 @@ def build_into(b, m, props, material, ox=0, oy=0, name=None, world=None, out=pri
     # the objects
     start, coins, doors = None, 0, []
     H_px = H * src.tileheight
+    actors = tiled_actors.Actors(m, nprop, Problem)
     for o, layer_k in b.objects:
         kind = norm(o.kind or o.name)
         k = int(nprop(o.properties, "storey", layer_k))
@@ -554,7 +556,12 @@ def build_into(b, m, props, material, ox=0, oy=0, name=None, world=None, out=pri
                 raise Problem("object %d (%s): no wall next to it, on floor %d" % (o.id, kind, k))
             return best[1:]
 
-        if kind == "start":
+        if kind == "platform" and o.shape in ("polyline", "polygon"):
+            # along its way on its storey (tiled_actors.py)
+            actors.route(o, [(ox + qx * unit, oy + (H_px - qy) * unit, z) for qx, qy in o.points()])
+        elif tiled_actors.is_actor(kind):
+            actors.place(o, kind, (x, y, z + (12 if kind == "item" else 0)))
+        elif kind == "start":
             start = (x, y, z)
         elif kind == "coin":
             m.add_entity("item", (x, y, z + 12), [0, 1], name="coin")
@@ -611,7 +618,8 @@ def build_into(b, m, props, material, ox=0, oy=0, name=None, world=None, out=pri
             yaw = int(round(math.degrees(math.atan2(dy, dx)))) - 90
             m.add_entity("teledest", (fx + dx * 56, fy + dy * 56, z + 4), [yaw % 360, tag])
         elif kind:
-            out("aviso: %s: object %d: no class '%s' (start, coin, light, torch, lantern, streetlamp, door, particles, fog)"
+            out("aviso: %s: object %d: no class '%s' (start, coin, light, torch, lantern, streetlamp, door, particles, fog, "
+                "critter, item, obstacle, container, platform, trigger)"
                 % (b.name, o.id, o.kind or o.name))
     if start is None:
         # on the first floor tile of floor 0
@@ -642,7 +650,7 @@ def build_into(b, m, props, material, ox=0, oy=0, name=None, world=None, out=pri
     floors = [world(x, y) + (z,) for x, y, z in floors + stairfloors]
     return {"start": (world(start[0], start[1]) + (start[2],)) if start else None, "floors": floors,
             "fogs": fogs, "glows": glows, "doors": doors, "count": count, "built": built, "lights": lights,
-            "coins": coins, "storey": int(nprop(src.properties, "cut", max(24, b.height - 20)))}
+            "coins": coins, "actors": actors.count, "storey": int(nprop(src.properties, "cut", max(24, b.height - 20)))}
 
 def main(argv):
     return tw.run(build, argv, __doc__)

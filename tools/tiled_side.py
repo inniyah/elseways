@@ -9,7 +9,7 @@ writes, under ROOT (the repository, or your home folder for the engine):
   games/platformer/maps/<mapname>.ogz          the map
   games/platformer/maps/<mapname>-art.cfg      its materials and its path
 
-and adds the map to games/platformer.cfg if it isn't there; mapname is the
+and adds the map to games/platformer/game.lua if it isn't there; mapname is the
 map's name, or the file's name. In the game: /map <mapname>, and F8 loads
 it again. With --watch, it makes the level again whenever it is saved.
 
@@ -100,6 +100,7 @@ import harmosmap as lm
 import materials
 import tiled
 import tiled_world as tw
+import tiled_actors
 from tiled_world import Problem, norm, prop
 
 BASE = 64           # the bottom row stands on this (a level in a world map: its own, ctx["base"])
@@ -431,6 +432,8 @@ def build_level(lv, ctx, frame, Y):
         return x, y, z
 
     start, coins, lights, built = None, 0, 0, 0
+    # what lives in the level (tiled_actors.py): facing the camera
+    actors = tiled_actors.Actors(m, nprop, Problem, yaw=270)
     # special materials (the layer special, tiles of specials.tsx): water,
     # lava, glass, what kills, invisible walls, kinds by name, in each tile's
     # cell, across the whole depth of the path
@@ -563,7 +566,18 @@ def build_level(lv, ctx, frame, Y):
                     m.fill((x0 - 4, y0 - 4, z1 - 4), (x1 + 4, y1 + 4, z1), tex=t)
                 built += 1
                 continue
+            if kind == "platform" and o.shape in ("polyline", "polygon"):
+                # a platform along a way: the depth of the object, each point
+                # where it is in the level
+                d = norm(nprop(o.properties, "depth", "middle") or "middle")
+                py_ = (bands[d][0] + bands[d][1]) / 2.0 if d in bands else Y
+                actors.route(o, [(MARGIN + px * unit, py_, BASE + (H * src.tileheight - py) * unit)
+                                 for px, py in o.points()])
+                continue
             x, y, z = where(o)
+            if tiled_actors.is_actor(kind):
+                actors.place(o, kind, (x, y, ground_under(x, z) if kind in tiled_actors.STANDING else z))
+                continue
             if kind == "window":
                 # a window's model, on the face of a wall, towards the camera
                 d = depth(o, "back")
@@ -662,7 +676,8 @@ def build_level(lv, ctx, frame, Y):
                                                 particle_colour(nprop(o.properties, "colour"))))
             elif kind:
                 out("aviso: %s: object %d: no class '%s' (start, coin, light, window, arch, beam, column, "
-                    "torch, lantern, streetlamp, door, square, particles, fog)" % (lv.name, o.id, o.kind or o.name))
+                    "torch, lantern, streetlamp, door, square, particles, fog, critter, item, obstacle, "
+                    "container, platform, trigger)" % (lv.name, o.id, o.kind or o.name))
     if start is None:
         # on the ground of the first column that has some
         for i in range(W):
@@ -678,6 +693,7 @@ def build_level(lv, ctx, frame, Y):
     for x in range(MARGIN + 128, xof(W), 384):
         m.add_entity("envmap", (x, Y, BASE + H * cell // 2), [256])
     ctx["coins"] += coins
+    ctx["actors"] = ctx.get("actors", 0) + actors.count
     ctx["lights"] += lights
     ctx["built"] += built
     # the floor along the path: each column's ground (middle's tiles up from
@@ -741,6 +757,7 @@ def build_building(lv, ctx, frame, Y, x, b, which, base):
     ctx["doors"] += got["doors"]
     ctx["count"] += got["count"]
     ctx["coins"] += got["coins"]
+    ctx["actors"] = ctx.get("actors", 0) + got["actors"]
     ctx["lights"] += got["lights"]
     ctx["built"] += got["built"]
     (ax, ay), (bx, by) = world(x0, y0), world(x1, y1)
@@ -796,7 +813,7 @@ def build(path, root, name=None, out=print):
         low = BASE + min(ground) * cell
     m.fill((0, 0, 0), (size, size, low), tex=material(nprop(main.src.properties, "fill", "rock"), "fill"))
     ctx = {"out": out, "root": root, "name": name, "map": m, "props": lm.Props(), "material": material,
-           "glows": set(), "doors": [], "floors": [], "fog": [], "surfaces": [], "count": 0, "coins": 0, "lights": 0, "built": 0}
+           "glows": set(), "doors": [], "floors": [], "fog": [], "surfaces": [], "count": 0, "coins": 0, "lights": 0, "built": 0, "actors": 0}
 
     # the levels, and the squares and paths between them
     nodes, edges, zones = [], [], []
@@ -879,8 +896,8 @@ def build(path, root, name=None, out=print):
     os.replace(os.path.join(mapdir, name + "-art.cfg.new"), os.path.join(mapdir, name + "-art.cfg"))
     os.replace(os.path.join(mapdir, name + ".ogz.new"), os.path.join(mapdir, name + ".ogz"))
     tw.register(root, name, out)
-    out("wrote %s: %d tiles, %d coins, %d lights, %d windows, arches, beams and columns%s"
-        % (os.path.join(mapdir, name + ".ogz"), ctx["count"], ctx["coins"], ctx["lights"], ctx["built"],
+    out("wrote %s: %d tiles, %d coins, %d actors, %d lights, %d windows, arches, beams and columns%s"
+        % (os.path.join(mapdir, name + ".ogz"), ctx["count"], ctx["coins"], ctx["actors"], ctx["lights"], ctx["built"],
            ", %d squares" % len(nodes) if nodes else ""))
     return name
 
