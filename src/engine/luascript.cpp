@@ -22,7 +22,9 @@
 // Lua's file, operating system and module libraries are left out: game
 // packages and maps carry scripts, and those must not reach the rest of the
 // computer. Files are read through luafile, which goes through the engine's
-// own search paths. print() goes to the console.
+// own search paths. print() goes to the console. Code is loaded as source
+// only: Lua doesn't check compiled chunks (bytecode), and a bad one, made
+// badly or on purpose, crashes the game.
 
 #include "engine.h"
 
@@ -185,7 +187,12 @@ static const char *prelude =
     "function __handler(id, ...) local f = handlers[tonumber(id)] if f then return f(...) end end\n"
     "-- registers a Lua function and returns the CubeScript code that calls it;\n"
     "-- the numbers follow the order of registration, so register at load time\n"
-    "function handler(f) handlers[#handlers + 1] = f return 'luacall __handler ' .. #handlers end\n";
+    "function handler(f) handlers[#handlers + 1] = f return 'luacall __handler ' .. #handlers end\n"
+    "-- load() takes source only: compiled chunks (bytecode) aren't checked\n"
+    "-- by Lua, and one made badly or on purpose can crash the game\n"
+    "do local rawload = load\n"
+    "  function load(chunk, name, mode, env) return rawload(chunk, name, 't', env) end\n"
+    "end\n";
 
 static void initlua()
 {
@@ -267,7 +274,8 @@ static bool callprotected(lua_State *L, int nargs, const char *what)
 static void runlua(const char *code, size_t len, const char *chunkname)
 {
     lua_State *L = getlua();
-    if(luaL_loadbuffer(L, code, len, chunkname))
+    // source only, never bytecode (see load() in the prelude)
+    if(luaL_loadbufferx(L, code, len, chunkname, "t"))
     {
         conoutf(CON_ERROR, "Lua: %s", lua_tostring(L, -1));
         lua_pop(L, 1);
