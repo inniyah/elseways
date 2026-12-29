@@ -537,7 +537,10 @@ def build(path, root, name=None, out=print):
             sx0, sy0 = (cx, dy0) if fx else (dx0, cy)
             rr = math.hypot(dx0 - sx0, dy0 - sy0) / 2.0
             sx, sy = (sx0 + dx0) / 2.0, (sy0 + dy0) / 2.0
-            squares.append((sx, sy, max(rr, 24.0), "", "doorstep %d" % o.id, False))
+            # (as a square in a level: the camera stays as on the path, rather
+            # than rising over it on the way to the door, and then coming down
+            # into the building)
+            squares.append((sx, sy, max(rr, 24.0), "", "doorstep %d" % o.id, True))
             terrain.flatten((sx - rr, sy - rr), (sx + rr, sy + rr), terrain.height(cx, cy), margin=24)
         # as high as the square or the path there, as flattened
         z = terrain.height(cx, cy)
