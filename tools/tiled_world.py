@@ -26,7 +26,11 @@ tools/README.md):
                   bigger world); ground: the material of the ground where
                   nothing else is said, grass; ground_shore, by the water,
                   sand; ground_path, on paths and squares, dirt;
-                  ground_slope, on steep slopes, rock
+                  ground_slope, on steep slopes, rock; relief: how high
+                  the gentle rises and hollows over the ground are, 16 (0:
+                  none); relief_size: how far apart, 384; wild: how much
+                  grows in the wild, 0 to 1, 0.5 (groves and meadows, bushes,
+                  rocks, flowers by the ways; pines on snow and rock)
   terrain         a tile layer of the terrain.tsx tileset: each tile's
                   height and ground: the name of a material of
                   config/materials.cfg (grass, dirt, sand, rock, snow,
@@ -57,6 +61,7 @@ and must be a multiple of 256 units a side; the tiles must be square.
 
 import math
 import os
+import random
 import re
 import shutil
 import sys
@@ -75,6 +80,14 @@ EXT_FRONT, EXT_BACK = 32, 48    # how far a level's ground goes on, in front and
 TREES = ["vini/tree", "wind/trees/tree1", "wind/trees/green1", "vini/tree3"]
 BUSHES = ["vini/bush", "wind/trees/shrub1"]
 GRASS = ["wind/trees/grass1", "vini/grass"]
+PINES = ["vini/pinetree", "ahab/background_trees/fir_1", "ahab/background_trees/fir_2"]
+# bigger trees, seen from afar: they don't collide, so never by a way
+FAR_TREES = ["ahab/background_trees/oak_1", "ahab/background_trees/oak_2", "ahab/background_trees/beech_1",
+             "ahab/background_trees/beech_2", "ahab/background_trees/linden_1", "ahab/background_trees/linden_2"]
+ROCKS = ["vini/rock", "vini/rock2", "ahab/rocks/rock_01", "ahab/rocks/rock_03", "ahab/rocks/rock_05",
+         "ahab/rocks/rock_07"]
+UNDERGROWTH = ["vini/mushroom", "ahab/plants1/bush1", "vini/plants/A"]
+FLOWERS = ["vini/plants/A", "vini/plants/B", "vini/plants/C", "vini/plants/D"]
 # the ground's materials (config/materials.cfg) where nothing else is said:
 # by the water, on paths and squares, on steep slopes, and everywhere else;
 # the map's properties ground_shore, ground_path, ground_slope and ground
@@ -119,6 +132,25 @@ def ground_materials(properties, grounds):
         raise Problem("the ground blends %d materials at most, and this map has %d: %s"
                       % (lm.TerrainMesh.MAXMATERIALS, len(order) + 1, ", ".join(order + [base])))
     return [(n, uses[n]) for n in order] + [(base, None)]
+
+
+def waves(seed, size):
+    """A smooth relief, -1 to 1, its rises about size apart: a few waves
+    across each other, the same for the same seed (the map's name)."""
+    rnd = random.Random(seed)
+    parts = []
+    for k, (wave, weight) in enumerate(((1.0, 0.5), (0.6, 0.3), (0.35, 0.2))):
+        a = rnd.uniform(0, math.pi)
+        parts.append((math.cos(a), math.sin(a), 2 * math.pi / (size * wave), rnd.uniform(0, 2 * math.pi),
+                      rnd.uniform(0, 2 * math.pi), weight))
+
+    def at(x, y):
+        z = 0.0
+        for cx, cy, f, p, q, w in parts:
+            # two waves at right angles, multiplied: rises and hollows, not ridges
+            z += w * math.sin((cx * x + cy * y) * f + p) * math.sin((-cy * x + cx * y) * f + q)
+        return z * 1.6
+    return at
 
 
 def norm(word):
@@ -218,6 +250,15 @@ def build(path, root, name=None, out=print):
             gr.append(norm(prop(props, "ground", "grass")))
         rows.append(hr)
         grounds.append(gr)
+    # gentle relief over it (relief: how high, 16; relief_size: how far
+    # apart its rises, 384), none under the water and less near it
+    relief = float(prop(src.properties, "relief", 16))
+    if relief > 0:
+        undulate = waves(name, float(prop(src.properties, "relief_size", 384)) * 1.0)
+        for jj, hr in enumerate(rows):
+            for i, h in enumerate(hr):
+                k = max(0.0, min(1.0, (h - water - 8) / 24.0))
+                hr[i] = h + relief * k * undulate(T / 2.0 + i * T, T / 2.0 + jj * T)
     height = lm.HeightGrid(rows, origin=(T / 2.0, T / 2.0), step=T).smoothed(smoothing)
 
     def ground(x, y):
@@ -505,7 +546,11 @@ def build(path, root, name=None, out=print):
         for x, y in (lo, hi):
             if not (0 <= x <= W and 0 <= y <= H):
                 raise Problem("building %d at %s goes out of the map" % (o.id, where(o.x, o.y)))
-        terrain.flatten(lo, hi, base - 1, margin=40)
+        # going back to the ground round it as gently as it is far from it
+        # (a slope of 1 in 3 at most), for the paths by it to stay walkable
+        off = max(abs(height(x, y) - base) for x in (lo[0] - 40, (lo[0] + hi[0]) / 2, hi[0] + 40)
+                  for y in (lo[1] - 40, (lo[1] + hi[1]) / 2, hi[1] + 40))
+        terrain.flatten(lo, hi, base - 1, margin=max(40, min(160, 3 * off)))
         houses.append((b, which, frame, base, (lo, hi), o.id))
 
     # how steep the paths are, once the ground is cut level across them
@@ -702,15 +747,61 @@ def build(path, root, name=None, out=print):
     def open_view(x, y):
         return not any(lo[0] <= x <= hi[0] and lo[1] <= y <= hi[1] for lo, hi in views)
 
+    def near_way(x, y, extra):
+        return terrain.near_path(x, y, extra=extra) or insquare(x, y, extra)
+
+    def cold(x, y):
+        return ground(x, y) in ("snow", "rock", "wet_rock")
+
     for poly in forests:
         xs, ys = [p[0] for p in poly], [p[1] for p in poly]
         area = (min(xs), min(ys), max(xs), max(ys))
+        here = lambda x, y, z, slope, poly=poly: inside(poly, x, y) and clear(x, y, z, slope) and open_view(x, y)
+        # by the paths, trees one can be near; further in, the bigger ones
         props.scatter(terrain.height, TREES, spacing=36, chance=0.8, room=24, scale=(70, 120), area=area,
-                      where=lambda x, y, z, slope, poly=poly: inside(poly, x, y) and clear(x, y, z, slope)
-                      and open_view(x, y))
-        props.scatter(terrain.height, BUSHES, spacing=40, chance=0.4, room=10, scale=(70, 130), area=area,
-                      where=lambda x, y, z, slope, poly=poly: inside(poly, x, y) and clear(x, y, z, slope)
-                      and open_view(x, y))
+                      where=lambda x, y, z, slope, here=here: here(x, y, z, slope) and not cold(x, y))
+        props.scatter(terrain.height, PINES, spacing=36, chance=0.8, room=24, scale=(70, 120), area=area,
+                      where=lambda x, y, z, slope, here=here: here(x, y, z, slope) and cold(x, y))
+        props.scatter(terrain.height, FAR_TREES, spacing=48, chance=0.6, room=30, scale=(80, 120), area=area,
+                      where=lambda x, y, z, slope, here=here: here(x, y, z, slope) and not near_way(x, y, 200))
+        props.scatter(terrain.height, BUSHES, spacing=40, chance=0.4, room=10, scale=(70, 130), area=area, where=here)
+        props.scatter(terrain.height, UNDERGROWTH, spacing=32, chance=0.3, room=8, scale=(60, 110), area=area,
+                      where=here)
+
+    # the wild, all over the rest (wild: how much, 0 to 1, 0.5): groves and
+    # meadows between them, the trees never close to the paths (where the
+    # camera is); bushes at the groves' edges, rocks (more on slopes and
+    # rocky ground), flowers in the meadows by the ways
+    wild = max(0.0, min(1.0, float(prop(src.properties, "wild", 0.5))))
+    if wild > 0:
+        everywhere = (0, 0, W, H)
+        groves = waves(name + " groves", 640)
+        dice = random.Random(name)
+
+        def grove(x, y, power):
+            g = max(0.0, min(1.0, 0.4 + 1.0 * groves(x, y)))
+            return dice.random() < g ** power
+
+        def wilds(x, y, z, slope, away):
+            return clear(x, y, z, slope) and open_view(x, y) and not near_way(x, y, away)
+
+        props.scatter(terrain.height, TREES, spacing=64, chance=min(1.0, 2 * wild), room=36, scale=(70, 120), area=everywhere,
+                      where=lambda x, y, z, slope: wilds(x, y, z, slope, 96) and not cold(x, y) and grove(x, y, 1.5))
+        props.scatter(terrain.height, PINES, spacing=64, chance=min(1.0, 2 * wild), room=36, scale=(70, 120), area=everywhere,
+                      where=lambda x, y, z, slope: wilds(x, y, z, slope, 96) and cold(x, y) and grove(x, y, 1.5))
+        props.scatter(terrain.height, FAR_TREES, spacing=96, chance=min(1.0, 2 * wild), room=48, scale=(80, 120), area=everywhere,
+                      where=lambda x, y, z, slope: wilds(x, y, z, slope, 240) and grove(x, y, 1.5))
+        props.scatter(terrain.height, BUSHES, spacing=48, chance=min(1.0, 1.2 * wild), room=12, scale=(60, 120), area=everywhere,
+                      where=lambda x, y, z, slope: wilds(x, y, z, slope, 40) and grove(x, y, 1))
+        props.scatter(terrain.height, ROCKS, spacing=96, chance=0.6 * wild, room=24, scale=(40, 110), area=everywhere,
+                      where=lambda x, y, z, slope: (slope > 18 or cold(x, y)) and z > water + 2
+                      and not near_way(x, y, 24) and open_view(x, y)
+                      and not any(lo[0] - 16 <= x <= hi[0] + 16 and lo[1] - 16 <= y <= hi[1] + 16 for lo, hi in boxes))
+        props.scatter(terrain.height, ROCKS, spacing=160, chance=0.2 * wild, room=24, scale=(25, 70), area=everywhere,
+                      where=lambda x, y, z, slope: wilds(x, y, z, slope, 24))
+        props.scatter(terrain.height, FLOWERS, spacing=36, chance=0.6 * wild, room=8, scale=(60, 110), area=everywhere,
+                      where=lambda x, y, z, slope: clear(x, y, z, slope) and not cold(x, y)
+                      and near_way(x, y, 160) and not near_way(x, y, 12) and not grove(x, y, 1))
     # grass where it is seen: by the paths and the squares
     props.scatter(terrain.height, GRASS, spacing=24, chance=0.4, room=6, scale=(70, 130), area=(0, 0, W, H),
                   where=lambda x, y, z, slope: clear(x, y, z, slope) and (terrain.near_path(x, y, extra=160)

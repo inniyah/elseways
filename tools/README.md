@@ -271,7 +271,14 @@ their properties. `tools/tiled/world.tmx` is an example to start from.
   materials, by name (see Named materials below): `ground_shore` by the
   water (`sand`), `ground_path` on paths and squares (`dirt`),
   `ground_slope` on steep slopes (`rock`), `ground` everywhere else
-  (`grass`).
+  (`grass`). The land: `relief` how high gentle rises and hollows over
+  the tiles' heights are (16, 0 for none; less by the water, none under
+  it), `relief_size` how far apart (384); `wild` how much grows in the
+  wild, from 0 to 1 (0.5): groves and meadows between them, the trees
+  never within 96 of a path or a square (the camera is there) and the
+  big ones (which don't collide) not within 240; bushes, rocks (more on
+  slopes and on rock and snow, where pines grow instead), flowers in the
+  meadows by the ways. The same map makes the same land every time.
 * **`terrain`**, a tile layer of the tileset `terrain.tsx`: each tile has
   a `height` (104 deep water, 128 water, 150 shore, 168 flat,
   192, 224, 264, 320 peak) and a `ground`, the name of a material
