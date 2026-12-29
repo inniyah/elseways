@@ -68,7 +68,7 @@ the replace the compiler executables with their generic selves i.e if the execut
 
 ## Linux/FreeBSD
 1. Install GCC
-2. Install SDL3 (3.4 or newer), SDL3_mixer, SDL3_image and Lua 5.4, as well as their *-dev counterparts (on Debian/Ubuntu: `libsdl3-dev libsdl3-image-dev libsdl3-mixer-dev liblua5.4-dev`)
+2. Install SDL3 (3.4 or newer), SDL3_mixer and SDL3_image, as well as their *-dev counterparts (on Debian/Ubuntu: `libsdl3-dev libsdl3-image-dev libsdl3-mixer-dev`); for the Makefile, Lua 5.4 too (`liblua5.4-dev`): CMake builds the copy in `src/lua`
 3. make -C src install
 
 * if you want a debug binary instead, use "make -C src -f Makefile.debug install"
@@ -81,7 +81,10 @@ the replace the compiler executables with their generic selves i.e if the execut
 4. `cmake --install build --strip` (places the binary in bin/unix/, where harmos.sh expects it)
 
 * Use `-DCMAKE_BUILD_TYPE=Debug` for a debug binary (harmos64.dbg)
-* Other options: `-DHARMOS_SYSTEM_ENET=ON` (link the system libenet instead of the bundled copy), `-DHARMOS_PCH=OFF`, `-DHARMOS_LTO=OFF`, `-DHARMOS_BUILD_TESSFONT=ON`
+* Other options: `-DHARMOS_SYSTEM_ENET=ON` (link the system libenet instead of the bundled copy), `-DHARMOS_SYSTEM_LUA=ON` (the system's Lua 5.4 instead of the bundled 5.4.7 in `src/lua`), `-DHARMOS_PCH=OFF`, `-DHARMOS_LTO=OFF`, `-DHARMOS_BUILD_TESSFONT=ON`
+
+### A build for players
+`-DHARMOS_DEV=OFF` leaves out what one makes the game with: the control channel (`--control`, `tools/control/`), the command line (`saycommand`), edit mode, and the debug actions with their keys (`config/dev.cfg` and a game's `devaction`s: F1, F8, F10, F11, F12, Pause). The console still shows messages, and `-x` on the command line still runs what it is given. CubeScript can tell which build it is in with `harmosdev` (1 or 0), to leave its own developer menus out. A build for players is otherwise the same game, with the same files.
 
 
 ## Macintosh (OS X) UNSUPPORTED

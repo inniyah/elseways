@@ -17,6 +17,11 @@ option(HARMOS_SYSTEM_ENET "Link against the system ENet library instead of the b
 option(HARMOS_PCH "Use precompiled headers" ON)
 option(HARMOS_LTO "Enable link-time optimisation in non-debug builds" ON)
 option(HARMOS_BUILD_TESSFONT "Build the tessfont font conversion tool (needs FreeType)" OFF)
+option(HARMOS_SYSTEM_LUA "Link against the system's Lua 5.4 instead of the bundled copy (src/lua)" OFF)
+# What one makes the game with, left out of a build for players (-DHARMOS_DEV=OFF):
+# the control channel (--control), the command line, edit mode, the debug
+# actions and their keys (config/dev.cfg), the time meter's key
+option(HARMOS_DEV "Build with the developers' tools" ON)
 
 if(NOT CMAKE_BUILD_TYPE AND NOT CMAKE_CONFIGURATION_TYPES)
     set(CMAKE_BUILD_TYPE Release CACHE STRING "Build type" FORCE)
@@ -67,8 +72,25 @@ find_package(PkgConfig REQUIRED)
 pkg_check_modules(SDL3 REQUIRED IMPORTED_TARGET sdl3>=3.4.0)
 pkg_check_modules(SDL3_IMAGE REQUIRED IMPORTED_TARGET sdl3-image>=3.2.0)
 pkg_check_modules(SDL3_MIXER REQUIRED IMPORTED_TARGET sdl3-mixer>=3.2.0)
-# Lua 5.4 for game scripts; distributions name its pkg-config file differently
-pkg_search_module(LUA REQUIRED IMPORTED_TARGET lua5.4 lua-5.4 lua54 lua>=5.4)
+# Lua 5.4 for game scripts: the bundled copy (src/lua, 5.4.7), or the
+# system's (distributions name its pkg-config file differently)
+if(HARMOS_SYSTEM_LUA)
+    pkg_search_module(LUA REQUIRED IMPORTED_TARGET lua5.4 lua-5.4 lua54 lua>=5.4)
+    add_library(harmos_lua INTERFACE)
+    target_link_libraries(harmos_lua INTERFACE PkgConfig::LUA)
+else()
+    file(GLOB HARMOS_LUA_SOURCES ${CMAKE_CURRENT_SOURCE_DIR}/src/lua/*.c)
+    add_library(harmos_lua STATIC ${HARMOS_LUA_SOURCES})
+    target_include_directories(harmos_lua PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/src/lua)
+    # the os library's POSIX functions; no C modules loaded at run time
+    if(UNIX)
+        target_compile_definitions(harmos_lua PRIVATE LUA_USE_POSIX)
+    endif()
+    find_library(MATH_LIBRARY m)
+    if(MATH_LIBRARY)
+        target_link_libraries(harmos_lua PUBLIC ${MATH_LIBRARY})
+    endif()
+endif()
 find_package(ZLIB REQUIRED)
 set(OpenGL_GL_PREFERENCE GLVND)
 find_package(OpenGL REQUIRED)
@@ -150,8 +172,13 @@ foreach(flag -Wlogical-op -Wduplicated-cond -Wduplicated-branches -Wno-cast-func
 endforeach()
 target_link_libraries(harmos_common INTERFACE
     harmos_enet
-    PkgConfig::SDL3 PkgConfig::SDL3_IMAGE PkgConfig::SDL3_MIXER PkgConfig::LUA
+    PkgConfig::SDL3 PkgConfig::SDL3_IMAGE PkgConfig::SDL3_MIXER harmos_lua
 )
+if(HARMOS_DEV)
+    target_compile_definitions(harmos_common INTERFACE HARMOS_DEV=1)
+else()
+    target_compile_definitions(harmos_common INTERFACE HARMOS_DEV=0)
+endif()
 
 # ---------------------------------------------------------------------------
 # Sources

@@ -45,6 +45,9 @@ namespace dev
 
     static void define(const char *name, const char *group, const char *label, const char *code)
     {
+#if !HARMOS_DEV
+        return; // a build for players has no debug actions
+#endif
         if(strncmp(name, "dev_", 4) || !name[4]) { conoutf(CON_ERROR, "devaction: %s: a debug action's name starts with dev_", name); return; }
         action *a = find(name);
         if(!a)
@@ -797,6 +800,11 @@ namespace control
     {
         close();
         if(port <= 0) return true;
+#if !HARMOS_DEV
+        // not in a build for players (HARMOS_DEV): nothing outside drives it
+        conoutf(CON_WARN, "control: not in this build (it was made without HARMOS_DEV)");
+        return false;
+#endif
         ENetAddress addr;
         addr.host = ENET_HOST_ANY;
         enet_address_set_host_ip(&addr, "127.0.0.1");

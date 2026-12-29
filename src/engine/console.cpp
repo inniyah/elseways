@@ -330,7 +330,11 @@ void inputcommand(char *init, char *action = NULL, char *prompt = NULL, char *fl
     else if(init) commandflags |= CF_COMPLETE|CF_EXECUTE;
 }
 
-ICOMMAND(saycommand, "C", (char *init), inputcommand(init));
+// the command line: not in a build for players (HARMOS_DEV), where what the
+// game asks the player for (inputcommand with an action) is all there is
+ICOMMAND(saycommand, "C", (char *init), { if(HARMOS_DEV) inputcommand(init); });
+// harmosdev: 1 in a build with the developers' tools, 0 in one for players
+ICOMMAND(harmosdev, "", (), intret(HARMOS_DEV));
 COMMAND(inputcommand, "ssss");
 
  void pasteconsole()
