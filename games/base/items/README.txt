@@ -1,3 +1,19 @@
+In Lua (docs/actors.md), each NAME.lua here returns a definition:
+
+	return item { name = "Dagger", category = "weapon", uses = { weapon { name = "Throw", statuses = { { "minor damage", C.ATTACK_SLASH, 1 } } } } }
+
+Its fields are the ones below, r_item_FIELD in CubeScript: a list gives
+the arguments of a field that takes several, a field named add... or a
+list of lists is called once for each entry, true and false are 1 and 0,
+and C.NAME is one of the constants of config/rpg/enums.cfg.
+An item's uses are weapon { }, consumable { } and armour { }, whose
+fields are the r_item_use_FIELD ones, with statuses = { {status, element,
+strength}, ... }; category is a key of categories.lua; data = { ... } is
+for its script (data.consume uses it up, see scripts/default item.lua).
+locals = { ... } sets its locals.
+
+---- the fields
+
 //ITEMS
 //slots
 // name[s]

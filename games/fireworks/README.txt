@@ -1,3 +1,7 @@
+Fireworks: characters that shoot random fireworks at each other. Its
+content is in Lua, with numbers for names, as the first Lamiae games had.
+It needs a map named targetpractice, which isn't in the repository.
+
 This is the dummy module, you should use to base all your games from.
 To use it, do as follows
 

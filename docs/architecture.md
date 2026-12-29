@@ -81,10 +81,10 @@ Lua:
 - map scripts (`mapscripts/*.lua`): what happens in a map (doors, triggers,
   day and night);
 - the definitions of the game's content: items, creatures, factions,
-  effects, recipes. Today they are CubeScript (`games/default`, read by
-  `rpgconfig`); they move to Lua in phase 4, because the worker states run
-  no CubeScript but need them, and as Lua tables they load alike in every
-  state;
+  effects, recipes. Lua tables (`docs/actors.md`), because the worker
+  states run no CubeScript but need them, and as tables they load alike in
+  every state. For now they are applied through the `r_*` commands that
+  `rpgconfig` reads;
 - the state of a game being played, and saving it.
 
 How they talk without treading on each other:
@@ -159,7 +159,9 @@ states run in parallel. So:
 1. The actors' Lua API with intents and the fixed tick, all on the main
    thread at first. Done: see `docs/actors.md`. What actors ask for is
    already queued and applied once per tick in id order, so the worker
-   threads change where actors run, not what they write.
+   threads change where actors run, not what they write. And all the
+   content of the four games is Lua: definitions, scripts, map scripts,
+   rules; their manifests and HUD stay CubeScript, as said above.
 2. The meter of time per phase.
 3. The pool of worker threads, the NPCs' AI on worker states, and
    `simthreads`.

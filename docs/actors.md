@@ -1,10 +1,75 @@
-# Actors in Lua
+# The game's content in Lua
 
-An actor is an entity whose script is a Lua file, `scripts/NAME.lua` in the
-game's folder (`games/<game>/scripts/`). A character with `r_char_script
-villager` is a Lua actor if there's a `scripts/villager.lua`, and a CubeScript
-one if there's a `scripts/villager.cfg` (not both). Both kinds live together
-while the content moves to Lua.
+A game's content is written in Lua: its definitions (items, characters,
+containers...), its actors' scripts, its map scripts, its rules. Wherever
+the game loads `NAME.cfg`, `NAME.lua` is used in its place when there is
+one, so a game may still be written in CubeScript; the four games in
+`games/` are all in Lua. What stays in CubeScript is what the engine sets up
+(docs/architecture.md): the game's manifest (`games/<game>.cfg`: HUD,
+materials, keys, maps) and its HUD.
+
+## Definitions
+
+A file of `items/`, `critters/`, `containers/`, `obstacles/`, `platforms/`,
+`triggers/`, `ammo/`, `statuses/`, `effects/`, `factions/`, `merchants/` or
+`recipes/` returns a table, whose fields are the `r_KIND_*` commands of what
+it defines:
+
+```lua
+-- items/apple.lua
+local eat = import "includes/edible food"   -- what includes/edible food.lua returns
+
+return item {
+	name = "Apple",
+	icon = "items/apple",
+	mdl = "hirato/box/standard",
+	scale = .5,
+	category = "food",                        -- a key of categories.lua
+	weight = .5,
+	value = 1,
+	uses = { eat("Apple") },                  -- weapon {...}, consumable {...}, armour {...}
+	data = { consume = true },                -- for its script, not the engine
+}
+```
+
+- The kinds: `item`, `char`, `container`, `obstacle`, `platform`, `trigger`,
+  `ammo`, `status`, `effect`, `faction`, `merchant`, `recipe`. A field `name`
+  is `r_item_name`; a list gives the arguments of a command that takes
+  several (`spin = { 0, 50, 4 }`); a field named `add...`, or a list of lists,
+  is called once for each entry (`add_ingredient = { { "apple", 5 } }`,
+  `addgeneric = { { C.STATUS_HEALTH, 5, 5000 } }`); `true` and `false` are 1
+  and 0.
+- An item's uses: `weapon { }`, `consumable { }`, `armour { }`, with the
+  `r_item_use_*` fields and `statuses = { { status, element, strength } }`.
+- `locals = { name = value }` sets the entity's locals; for a Lua actor they
+  start its memory.
+- `C.NAME` is a constant of `config/rpg/enums.cfg` (`C.ATTACK_SLASH`,
+  `C.SLOT_LHAND | C.SLOT_RHAND`).
+- The files of the game's root: `categories.lua` (`categories { {"food",
+  "Food"}, ... }`), `tips.lua` (`tips { "..." }`), `variables.lua`
+  (`globals { name = value }`), `player.lua` (`char { ... }`).
+- Characters, items and the rest are made anew each time one is spawned, so
+  a definition may be random (`math.random`): see `critters/townsperson.lua`.
+- `import("includes/NAME")` gives what that file returns, loaded once.
+
+## Map scripts
+
+`mapscripts/NAME.lua` returns `mapscript { on = { load = function(ev) ... end } }`:
+the answers to its maps' signals (`load`, `enter`, `leave`, and the game
+rules' `counter_NAME_max`, `clock_NAME_done`, `win`, `lose`...). They run in
+the main state, at once.
+
+## Cutscenes and tools
+
+A cutscene, `cutscenes/NAME.lua`, calls the `cs_*` commands through the
+engine table, with `handler()` for the code they run later. The game's
+manifest loads its Lua libraries from `tools/` (experience, calendar); the
+interface's CubeScript calls them through aliases (`r_invest_attr`).
+
+# Actors
+
+An actor is an entity whose script is a Lua file, `scripts/NAME.lua`:
+characters, but also items, triggers, containers, obstacles and platforms.
 
 The host is `config/rpg/actors.lua`; the engine's side is
 `src/rpggame/rpgactors.cpp`. The design behind it, and why it is shaped this
@@ -69,7 +134,7 @@ fails stops for good (until the types are loaded again).
   `world.location(tag)` (pos and radius), `world.nearest_location(pos)`,
   `world.player()`, `world.time()` (simulation milliseconds)
 
-## What it asks for
+## What it asks for (characters)
 
 Goals last until another replaces them; asking again for the goal it already
 has keeps it as it is. A place is a location tag (0 is where it stands), a
@@ -85,8 +150,34 @@ point `{x, y, z}`, or anything with an `id` (an entity, such as an entry of
   `self:emit(name, data)` (for the game's rules), `self:after(ms, name)` (a
   `timer` event later), `world.change_relation(a, b, delta)`
 
+For any actor: `self:give(item, n, to)` (to itself by default),
+`self:take(item, n, from)`, `self:pickup(by)` (an item in the world, picked
+up by `by`), `self:loot()` and `self:trade()` (their window, for the
+player), `self:fire()` (a trigger), `self:set(field, value)` (a field of its
+definition: `scale`...), `self:chat(node, with)`. And reads: `self:get(field)`,
+`self:amount(item)`, `world.inventory(id)`, `world.amount(id, item)`,
+`world.find(type)` (the first entity on the map whose script is `type`),
+`world.here(kind)`, `world.sees(id)`, `world.ref(name)` (the entity a
+CubeScript reference names).
+
 A request the engine refuses comes back as a `failed` event with the intent
 and the reason.
+
+## Items in an inventory
+
+An item's script answers its signals in an inventory too (`use`, `equip`...),
+in the main state, at once, with an item for `self`: `{ base, owner, use,
+charges, quantity, data }` (`data` is the table of `items/BASE.lua`). See
+`scripts/default item.lua`, which uses up consumables.
+
+## The main state: game
+
+The rules, dialogue, map scripts and items in an inventory change the game
+at once, with the `game` table: `game.give`, `game.take`, `game.amount`,
+`game.pickup`, `game.loot`, `game.trade`, `game.fire`, `game.chat`,
+`game.get`, `game.set`, `game.var` and `game.setvar` (locals, as CubeScript
+keeps them), `game.signal`, `game.hud`. Actors ask instead, and their
+requests are applied in their turn.
 
 ## Events
 
@@ -94,8 +185,9 @@ and the reason.
 `death {by}`, `arrived`, `lost {id}`, `failed {intent, reason}`,
 `message {from, data}`, `timer` (its `ev.name` is the timer's name).
 
-When the player interacts with a living actor that has `dialogue.main` and
-isn't hostile, its dialogue opens.
+When the player interacts with a living actor that isn't hostile, its
+dialogue opens at `main`, or at the node `talk` names (`talk = false` for
+none, or `talk = function(self, player)` giving a node).
 
 ## Dialogue
 
@@ -107,12 +199,13 @@ talk), with optional `when = function(self, player)` (show it?) and
 ## The game's rules
 
 `games/<game>/rules.lua` runs in the main state, with the types. A rule hears
-the actors' `emit` and the engine's own events:
+the actors' `emit` and the engine's own events (`actor_death`, and
+`item_pickup` with `by`, `item`, `amount`):
 
 ```lua
 rule("actor_death", function(ev)          -- ev: id, by, type, def, mem
 	if ev.by == world.player() then
-		run_as(ev.by, ev.id, "r_givexp self " .. (ev.def.xp or 25))
+		xp_give(ev.by, ev.def.xp or 25)         -- tools/experience.lua
 	end
 end)
 ```

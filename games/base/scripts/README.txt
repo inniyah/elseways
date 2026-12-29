@@ -1,11 +1,7 @@
-//slots
-// - none
-//commands
-// - r_script_say text[s] body[e]
-//	Add a dialogue item in which an entity communicates the text to the player at some point
-//	convention wise, place non-dialogue inside [] and use ** for emphasis
-//	eg [The shaman wears a large and colourful mask, ornated with beads and symbols. You catch his attention and his piercing eyes fixate upon you] Why have *you* come to me?
-//	- r_response text[s] dst[i] script[e]
-//		Adds a response for the player
-// - r_script_signal signal[s] body[e]
-//	Registers a signal slot onto a script and overwrites the script if it already exists
+Actor types: NAME.lua returns actor { think = ..., on = { ... }, dialogue = { ... } },
+which any entity whose script is NAME follows (an item's, a character's, a
+trigger's...). See docs/actors.md.
+
+default critter, default item, default container, default trigger, default
+obstacle and default platform are what the definitions use when they name
+no script; null does nothing; player is the player's.

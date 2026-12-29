@@ -1,3 +1,8 @@
+In Lua: a cutscene NAME.lua calls the cs_* commands below through the engine
+table (engine.cs_action_generic(5000, code)); the code they run when a part
+ends is CubeScript, which handler(function() ... end) makes from Lua. Make
+the handlers once, not each time the scene plays: see permanent death.lua.
+
 Cutscenes do not work like the rest of the game module, IT is designed to be be easily integrated into the other game modules with msot functionality.
 The cutscenes are scripted in the local files and the files can have any name, as long as they end with .cfg.
 

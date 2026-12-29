@@ -8,6 +8,12 @@ To use it, do as follows
 For example, if the game is named "My Game", name the cfg and the copy folder "My Game"
 
 
+The game's content is written in Lua: each definition, script and map
+script is a NAME.lua file returning a table (docs/actors.md tells how).
+base.cfg, the game's manifest, stays in CubeScript: it sets up the engine
+for the game (its HUD, materials, keys, maps). rules.lua holds the game's
+rules, and tools/ its Lua libraries (experience, calendar).
+
 For making your game further instruction can be found in a number of places
 1) our wiki
 2) the readmes in the assorted sub folders
