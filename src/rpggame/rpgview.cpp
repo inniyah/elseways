@@ -233,6 +233,29 @@ namespace view
 	static int curzone = -1;
 	static float mapstorey = 0, mappitch = -25, mapdist = 220; // the map's, while in a zone
 
+	// whether a building (a place off the paths, a zone) stands between two
+	// points, seen from above
+	static bool zonebetween(const vec &from, const vec &to)
+	{
+		loopv(zones)
+		{
+			const movezone &z = zones[i];
+			float t0 = 0, t1 = 1;
+			vec2 a(from), dv = vec2(to).sub(a);
+			bool miss = false;
+			loopk(2)
+			{
+				float lo = k ? z.lo.y : z.lo.x, hi = k ? z.hi.y : z.hi.x, o = k ? a.y : a.x, dd = k ? dv.y : dv.x;
+				if(fabs(dd) < 1e-6f) { if(o < lo || o > hi) miss = true; continue; }
+				float u0 = (lo - o) / dd, u1 = (hi - o) / dd;
+				if(u0 > u1) swap(u0, u1);
+				t0 = max(t0, u0); t1 = min(t1, u1);
+			}
+			if(!miss && t0 <= t1) return true;
+		}
+		return false;
+	}
+
 	static void leavezone()
 	{
 		if(curzone < 0) return;
@@ -652,7 +675,7 @@ namespace view
 	}
 
 	VAR(camtrace, 0, 0, 1);
-	VAR(camzonedepth, 0, 16, 256); // how far into a building before its camera takes over
+	VAR(camzonedepth, 0, 0, 256); // how far into a building before its camera takes over (0: at its door)
 	static bool camdeep = false; // the camera, each frame, on the console: for finding where it jumps
 	static bool followyawset = false;
 	static float followyaw = 0;
@@ -794,7 +817,7 @@ namespace view
 		// the player, rather than in close to it; quickly up, slowly down.
 		// Not indoors where the view is cut: the cut shows the player there
 		float wantlift = 0;
-		if(effectivemove() == 3 && camlift && cutamount <= 0 && dist > 0 && !(cutting && indoors))
+		if(effectivemove() == 3 && camlift && cutamount <= 0 && dist > 0 && !(cutting && indoors) && !zones.inrange(curzone))
 		{
 			// only what stands in front of the strip (or the node): what is in
 			// it (crates, steps) is where the player plays, and the player may
@@ -871,6 +894,11 @@ namespace view
 			}
 		}
 
+		// in a building (its zone), from its door on: its own cut, level, by
+		// storeys (below), not this one. Outside, a building hiding the
+		// player isn't cut either: upright, it would take half of it away,
+		// anyhow, and leave the player hidden by the rest
+		if(cutting && zones.inrange(curzone)) { cutting = false; cutamount = 0; }
 		if(cutting)
 		{
 			// a cut through everything nearer than the strip along the path, or
@@ -884,7 +912,7 @@ namespace view
 			if(!want)
 			{
 				vec feet = vec(d->o).sub(vec(0, 0, d->eyeheight - 4));
-				if(indoors && (between(cam, d->o) || between(cam, feet))) cutseen = lastmillis;
+				if(indoors && (between(cam, d->o) || between(cam, feet)) && !zonebetween(cam, d->o)) cutseen = lastmillis;
 				want = cutseen && lastmillis - cutseen < 500;
 			}
 			// it comes in from the camera, and goes back to it
@@ -965,7 +993,7 @@ namespace view
 			// camera goes back slowly to its slope
 			bool entering = lastmillis - freeentered < 2500;
 			if((camstorey > 0 || entering) && lastmillis - freepitchmillis > 700)
-				freepitch += (freecampitch - freepitch) * (1 - expf(-float(curtime) / 900.0f));
+				freepitch += (freecampitch - freepitch) * (1 - expf(-float(curtime) / (entering ? 1500.0f : 900.0f)));
 			float tilt = max(freepitch - freeup, -80.0f);
 			float flat = off.magnitude(), want = freecamdist * cosf(tilt * RAD);
 			// by storeys, no slack: the plan stays put round the player,
@@ -973,7 +1001,7 @@ namespace view
 			float slack = camstorey > 0 ? 0.0f : freecamslack;
 			float lo = want * (1 - slack), hi = want * (1 + slack);
 			float to = flat < lo ? lo : (flat > hi ? hi : flat);
-			float pull = 1 - expf(-float(curtime) / (freecampull * (entering ? 3 : 1)));
+			float pull = 1 - expf(-float(curtime) / (freecampull * (entering ? 6 : 1)));
 			flat += (to - flat) * pull;
 			off.normalize().mul(flat);
 			// a wall behind it, or something between it and the player: up,
@@ -1069,7 +1097,7 @@ namespace view
 		// by storeys: all of the view higher than camstorey over the
 		// player's floor is cut away (viewcut everywhere); the cut follows
 		// the player up and down the stairs, a moment after
-		if(camstorey > 0 && free)
+		if(camstorey > 0 && (free || zones.inrange(curzone)))
 		{
 			// only indoors, under a roof, as on the paths: outdoors (the
 			// courtyard, the walk on the walls) nothing is cut. The cut comes
