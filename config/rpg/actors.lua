@@ -993,3 +993,61 @@ function __items_event(key, base, sig, sender, use, charges, quantity)
 	local ok, err = pcall(f, it, { name = sig, by = sender })
 	if not ok then report("%s (%s), on.%s: %s", key, base, sig, tostring(err)) end
 end
+
+------------------------------------------------------------------------------
+-- the view (src/rpggame/rpgview.cpp, the view's modes): which it is, and a
+-- script's say in it. The modes are side (a street seen from the side),
+-- path (a path of the world, from beside it), area (a square, a yard),
+-- interior (a building by storeys) and map (the whole world from high up);
+-- the map's sites say which each is, and the view follows the player's
+-- with a margin. A script can ask for one, at once, for a cut scene or
+-- the like:
+--   view.mode()                  the mode, and the site the player is on
+--   view.force("interior", ms)   that mode, until view.force(nil); ms: how
+--                                long the camera takes to go there (left
+--                                out: viewblendtime; 0: a cut)
+--   view.forced()                what the script asked for, or nil
+--   view.map(true or false)      the map's view, or out of it (nil: the other)
+--   view.set("side", "dist", 400)  one of a mode's variables (pitch, dist,
+--                                height, fov, and the mode's own: sidecut,
+--                                interiorstorey...): side, path, area,
+--                                yard, interior, map
+--   view.get("side", "dist")
+-- A new map lets go of what the script asked for.
+
+view = {}
+
+local MODES = { side = true, path = true, area = true, yard = true, interior = true, map = true }
+
+function view.mode()
+	local site = engine.viewsite
+	return engine.viewmode, site ~= "" and site or nil
+end
+
+function view.force(mode, ms)
+	engine.viewforce(mode or "", ms or -1)
+end
+
+function view.forced()
+	local f = engine.viewforced()
+	return f ~= "" and f or nil
+end
+
+function view.map(on)
+	if on == nil then engine.viewmap() else engine.viewmap(on and 1 or 0) end
+end
+
+local function modevar(mode, name)
+	if not MODES[mode] then error("view: no mode '" .. tostring(mode) .. "' (side, path, area, yard, interior, map)", 3) end
+	-- sidecut as well as cut
+	if string.sub(name, 1, #mode) == mode then return name end
+	return mode .. name
+end
+
+function view.set(mode, name, value)
+	engine[modevar(mode, name)] = value
+end
+
+function view.get(mode, name)
+	return engine[modevar(mode, name)]
+end

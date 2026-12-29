@@ -14,7 +14,10 @@
 local e = engine
 local on = {}
 
+-- the level's own view: side-scrolling, left and right only, whatever the
+-- level before was (profiles.cfg); the view's mode is side then
 function on.load()
+	e.profile_side()
 	e.r_counter_new("coins", 0, 0, 7)
 	e.r_counter_new("lives", 3, 0, 3)
 	e.r_clock_new("time", 120000, -1)
@@ -33,6 +36,7 @@ function on.leave()
 end
 
 function on.enter()
+	e.profile_side()
 	if e.r_clock_exists("time") ~= 0 then e.r_clock_pause("time", 0) end
 end
 

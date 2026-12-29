@@ -106,6 +106,16 @@ namespace view
 	FVAR(interiorstoreytime, 1, 250, 10000); // how quickly the cut follows the player up and down stairs
 	FVAR(interiorstoreyopen, 0, 256, 4096);  // from how high above it the cut comes down, going in under a roof
 
+	// map: the whole world from high up, to go about it or to travel; its
+	// way round stays as it was (it doesn't turn with the player, so that
+	// the map reads as a map): the mouse, freecamround and the wheel turn it
+	// and bring it nearer. viewmap goes into it and out (the M key)
+	FVAR(mappitch, -90, -70, 90);
+	FVAR(mapdist, 32, 1400, 16384);
+	FVAR(mapheight, -1024, 0, 1024);
+	FVAR(mapfov, 0, 50, 150);
+	VAR(mapsmooth, 0, 400, 10000);    // ms to cover most of the way to the player
+
 	// how the upright cut of a street goes (side)
 	FVAR(camcutmargin, 0, 8, 1024);    // how far in front of the strip the cut is (upright): walls further than
 	                                   // that in front of it go
@@ -125,6 +135,7 @@ namespace view
 	FVAR(freecamturn, 0, 1, 10);        // how fast the mouse turns it round the player
 	VAR(freecamzoomtime, 1, 600, 10000); // a trigger held: milliseconds to go twice as near, or as far
 	static float chasezoom = 1;         // nearer or further than the mode's dist (the wheel and the triggers)
+	static float mapyaw = 0, mapzoom = 1; // the map's view: its way round, and nearer or further than mapdist
 
 	// Movement profiles
 	//   0: free; the mouse turns the player and keys move relative to the view
@@ -335,8 +346,10 @@ namespace view
 	}
 
 	// on a new map: its script sets paths again if it wants them
+	static void unforceview();
 	void newmap()
 	{
+		unforceview(); // a new map: its own view, not what the script asked for in the last
 		clearpaths();
 		floorpts.setsize(0);
 		floorgrid.clear();
@@ -563,7 +576,12 @@ namespace view
 	// the chase camera's buttons: round the player by 45 degrees; nearer or
 	// further, a step (the wheel) or while held (the triggers)
 	ICOMMAND(freecamround, "f", (float *deg), freeturn += *deg);
-	ICOMMAND(freecamzoom, "f", (float *steps), chasezoom = clamp(chasezoom * powf(1.15f, *steps), 0.2f, 5.0f));
+	static bool inmapview();
+	ICOMMAND(freecamzoom, "f", (float *steps),
+	{
+		float &zoom = inmapview() ? mapzoom : chasezoom;
+		zoom = clamp(zoom * powf(1.15f, *steps), 0.2f, 5.0f);
+	});
 	ICOMMAND(freecamnearer, "D", (int *down), freezoom = *down ? -1 : (freezoom < 0 ? 0 : freezoom));
 	ICOMMAND(freecamfurther, "D", (int *down), freezoom = *down ? 1 : (freezoom > 0 ? 0 : freezoom));
 
@@ -576,6 +594,13 @@ namespace view
 	bool mousemove(int &dx, int &dy, float &cursens)
 	{
 		if(!active() || camprofile != 1) return false;
+
+		// the map's view: round, by hand
+		if(inmapview())
+		{
+			freeturn += dx * cursens * max(freecamturn, 0.25f);
+			return true;
+		}
 
 		if(infree() && freecamturn > 0)
 		{
@@ -786,6 +811,11 @@ namespace view
 	VARP(viewblendtime, 0, 600, 5000); // ms from one view's camera to the next's
 	static int curview = VIEW_NONE, nextview = VIEW_NONE, nextmillis = 0;
 	static int viewzone = -1;    // the building the view is in: the player's, and a moment longer going out
+	// a view the script asks for (viewforce, view.force in Lua): at once,
+	// without margin, until it lets go; and the next change of camera's
+	// time, if it says (-1: viewblendtime)
+	static int forcedview = VIEW_NONE, forcedblend = -1;
+	static bool forcedchanged = false;
 	static vec nextfrom(0, 0, 0);
 
 	// the camera of a view: what it looks at, which way and how steeply,
@@ -802,7 +832,7 @@ namespace view
 	// easing in and out. Never two cameras mixed: the old one stops where it
 	// was. Changing again on the way, the next starts from where it got to
 	static campose blendfrom, lastpose;
-	static int blendmillis = -1;
+	static int blendmillis = -1, blendtime = 0;
 	static bool lastposeset = false;
 	static int viewcam = -1;     // which camera the view had, last frame: 0 the path's, 1 the chase one
 	static int lastview = VIEW_NONE;
@@ -862,6 +892,7 @@ namespace view
 	{
 		rpgent *d = game::player1;
 		int want = pickview();
+		if(forcedview && want != VIEW_NONE && camprofile == 1) want = forcedview;
 		string site = "";
 		if(want != VIEW_NONE && camprofile == 1 && moveprofile == 3)
 		{
@@ -876,7 +907,7 @@ namespace view
 			if(want != nextview) { nextview = want; nextmillis = lastmillis; nextfrom = d ? d->o : vec(0, 0, 0); }
 			// at once: from nothing (a new map), to or from another game's
 			// camera, and the map's
-			bool go = !d || curview <= VIEW_CHASE || want <= VIEW_CHASE || want == VIEW_MAP || curview == VIEW_MAP;
+			bool go = !d || curview <= VIEW_CHASE || want <= VIEW_CHASE || want == VIEW_MAP || curview == VIEW_MAP || forcedchanged;
 			if(!go)
 			{
 				int t = viewmovetime, dist = viewmovedist;
@@ -895,9 +926,47 @@ namespace view
 			}
 			if(go) { curview = want; nextview = VIEW_NONE; }
 		}
+		forcedchanged = false;
 		setsvar(viewmode, viewnames[curview]);
 		setsvar(viewnext, nextview != VIEW_NONE ? viewnames[nextview] : "");
 	}
+
+	// viewforce MODE [ms]: the view is MODE, at once, whatever the site
+	// says, until viewforce "" lets go (and the site's view comes back, at
+	// once too); ms: how long the camera takes to go there (left out, or
+	// -1: viewblendtime; 0: a cut). For cut scenes, the map, and the like
+	ICOMMAND(viewforce, "sb", (const char *mode, int *ms),
+	{
+		int v = VIEW_NONE;
+		if(*mode)
+		{
+			loopi(NUMVIEWS) if(i > VIEW_CHASE && !strcmp(mode, viewnames[i])) v = i;
+			if(!v) { conoutf(CON_WARN, "viewforce: no view \"%s\" (side, path, area, interior, map)", mode); return; }
+		}
+		if(v == VIEW_MAP && forcedview != VIEW_MAP) { mapyaw = lastposeset ? lastpose.yaw : camyaw; }
+		forcedview = v;
+		forcedblend = *ms == INT_MIN ? -1 : max(*ms, -1);
+		forcedchanged = true;
+	});
+	static void unforceview()
+	{
+		forcedview = VIEW_NONE;
+		forcedblend = -1;
+		mapzoom = 1;
+	}
+
+	// viewforced: the view the script asks for, "" none
+	ICOMMAND(viewforced, "", (), result(forcedview ? viewnames[forcedview] : ""));
+	// viewmap [1 or 0]: into the map's view, or out of it (left out: the other)
+	ICOMMAND(viewmap, "b", (int *on),
+	{
+		bool want = *on == INT_MIN ? forcedview != VIEW_MAP : *on != 0;
+		if(want == (forcedview == VIEW_MAP)) return;
+		if(want) { mapyaw = lastposeset ? lastpose.yaw : camyaw; forcedview = VIEW_MAP; }
+		else forcedview = VIEW_NONE;
+		forcedblend = -1;
+		forcedchanged = true;
+	});
 
 	// whether the view's camera is the chase one: in a building, and in an
 	// area off the paths (a yard, a map with none); the path's camera
@@ -916,6 +985,7 @@ namespace view
 	static viewset viewparams(int view)
 	{
 		viewset v = { campitch, camdist, camheight, camfov, 0 };
+		if(view == VIEW_MAP) return { mappitch, clamp(mapdist * mapzoom, 32.0f, 16384.0f), mapheight, mapfov, 0 };
 		if(moveprofile != 3 || camprofile != 1) return v;
 		switch(view)
 		{
@@ -951,6 +1021,8 @@ namespace view
 		return v;
 	}
 
+	static bool inmapview() { return curview == VIEW_MAP && camprofile == 1; }
+
 	// the area view in a square, on the paths: the path's camera, from higher up
 	static bool squareview()
 	{
@@ -968,8 +1040,8 @@ namespace view
 	// the camera on its way from the old view's to the new one's
 	static campose blendview(const campose &to)
 	{
-		if(blendmillis < 0 || viewblendtime <= 0 || lastmillis - blendmillis >= viewblendtime) { blendmillis = -1; return to; }
-		float k = clamp(float(lastmillis - blendmillis) / viewblendtime, 0.0f, 1.0f);
+		if(blendmillis < 0 || blendtime <= 0 || lastmillis - blendmillis >= blendtime) { blendmillis = -1; return to; }
+		float k = clamp(float(lastmillis - blendmillis) / blendtime, 0.0f, 1.0f);
 		k = k * k * (3 - 2 * k);
 		campose p;
 		p.focus = vec(blendfrom.focus).lerp(to.focus, k);
@@ -1394,6 +1466,36 @@ namespace view
 			shadowfocus = len >= 192 ? ceilf(len / 64) * 64 : 0;
 		}
 
+		// the map's view: high over the player, its way round as it was
+		// (mapyaw), turned only by hand; nothing cut, nothing raised
+		if(curview == VIEW_MAP)
+		{
+			if(freeturn)
+			{
+				float step = freeturn;
+				if(fabs(freeturn) > 30) step = freeturn * min(1.0f, float(curtime) / 120.0f);
+				mapyaw -= step;
+				while(mapyaw > 180) mapyaw -= 360;
+				while(mapyaw < -180) mapyaw += 360;
+				freeturn -= step;
+				if(fabs(freeturn) < 0.01f) freeturn = 0;
+			}
+			if(freezoom) mapzoom = clamp(mapzoom * powf(2.0f, freezoom * float(curtime) / freecamzoomtime), 0.2f, 5.0f);
+			static vec mapfocus(0, 0, 0);
+			vec want = vec(d->o).add(vec(0, 0, vs.height));
+			if(viewcam != 2 || mapsmooth <= 0 || mapfocus.dist(want) > vs.dist) mapfocus = want;
+			else mapfocus.add(vec(want).sub(mapfocus).mul(1 - expf(-float(curtime) / mapsmooth)));
+			lookat = mapfocus;
+			camyawnow = mapyaw;
+			campitchnow = vs.pitch;
+			campos = vec(mapfocus).sub(vec(mapyaw * RAD, vs.pitch * RAD).mul(vs.dist));
+			viewcut = modelcut = 0;
+			modelcutover = false;
+			viewcutwall = viewcutspan = vec4(0, 0, 0, 0);
+			viewcutfloor = -1e6f;
+			shadowfocus = 0;
+		}
+
 		// from the old view's camera to this one's (blendview), when the
 		// view changes, or its camera does (into a yard, from a square)
 		{
@@ -1404,11 +1506,17 @@ namespace view
 			want.yaw = camyawnow;
 			want.pitch = campitchnow;
 			want.fov = viewfov;
-			int cam = free ? 1 : 0;
+			int cam = curview == VIEW_MAP ? 2 : free ? 1 : 0;
 			if(lastposeset && (curview != lastview || cam != viewcam))
 			{
 				// (not from the other end of the map: put there, it goes there)
-				if(lastpose.focus.dist(want.focus) < 1024) { blendfrom = lastpose; blendmillis = lastmillis; }
+				if(lastpose.focus.dist(want.focus) < 1024 || curview == VIEW_MAP || lastview == VIEW_MAP)
+				{
+					blendfrom = lastpose;
+					blendmillis = lastmillis;
+					blendtime = forcedblend >= 0 ? forcedblend : viewblendtime;
+					forcedblend = -1;
+				}
 				else blendmillis = -1;
 			}
 			lastview = curview;
@@ -1537,9 +1645,9 @@ namespace view
 		    side = int(d->k_right) - int(d->k_left);
 
 		vec forward(camyaw * RAD, 0.0f), right(-forward.y, forward.x, 0); // what strafing right does at this yaw
-		if(infree())
+		if(infree() || inmapview())
 		{
-			// as the chase camera looks when the keys were pressed: while
+			// as the chase camera (or the map's view) looks when the keys were pressed: while
 			// they are held, the player goes on the same way as the camera
 			// swings round behind it
 			if(fwd != freefwd || side != freeside || freeturn) { freemoveyaw = freeyaw; freefwd = fwd; freeside = side; }
