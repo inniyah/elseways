@@ -76,7 +76,7 @@ namespace control
     static const int MAXOUT = 8<<20;     // what a client hasn't read yet, at most
     static const int MAXTOOLS = 8;
 
-    enum { EV_CONSOLE = 1<<0, EV_VAR = 1<<1, EV_MAP = 1<<2 };
+    enum { EV_CONSOLE = 1<<0, EV_VAR = 1<<1, EV_MAP = 1<<2, EV_METER = 1<<3 };
 
     struct client
     {
@@ -326,7 +326,7 @@ namespace control
         jkraw(m, "protocol", proto);
         jkstr(m, "engine", "Harmos");
         jkstr(m, "version", version);
-        jkraw(m, "capabilities", "[\"exec\",\"get\",\"set\",\"list\",\"subscribe\",\"console\",\"var\",\"map\",\"dev\"]");
+        jkraw(m, "capabilities", "[\"exec\",\"get\",\"set\",\"list\",\"subscribe\",\"console\",\"var\",\"map\",\"dev\",\"meter\"]");
         m.add('}');
         send(c, m);
     }
@@ -618,6 +618,41 @@ namespace control
         }
     }
 
+    // the meter's phases (meter.cpp), each time it works them out anew: twice
+    // a second while someone listens
+    static int lastmeter = -1;
+    static void checkmeter()
+    {
+        meterlisteners = 0;
+        loopv(clients) if(clients[i]->events&EV_METER && !clients[i]->dead) meterlisteners++;
+        if(!meterlisteners || meterwindow == lastmeter) return;
+        lastmeter = meterwindow;
+        vector<char> m;
+        m.add('{');
+        jkstr(m, "event", "meter");
+        jkey(m, "phases");
+        m.add('[');
+        const vector<meterline> &lines = meterlines();
+        loopv(lines)
+        {
+            const meterline &l = lines[i];
+            if(i) m.add(',');
+            // each its own object: the j* helpers put a comma after anything
+            vector<char> o;
+            o.add('{');
+            jkstr(o, "path", l.path);
+            defformatstring(n, "%d", l.depth); jkraw(o, "depth", n);
+            formatstring(n, "%.3f", l.avgus / 1000); jkraw(o, "avg", n);
+            formatstring(n, "%.3f", l.maxus / 1000); jkraw(o, "max", n);
+            formatstring(n, "%.2f", l.calls); jkraw(o, "calls", n);
+            o.add('}');
+            m.put(o.getbuf(), o.length());
+        }
+        m.add(']');
+        m.add('}');
+        loopv(clients) if(clients[i]->events&EV_METER) send(*clients[i], m);
+    }
+
     // a map was loaded (worldio.cpp)
     void mapload(const char *name)
     {
@@ -709,6 +744,7 @@ namespace control
                 if(e && !strcmp(e, "console")) mask |= EV_CONSOLE;
                 else if(e && !strcmp(e, "var")) mask |= EV_VAR;
                 else if(e && !strcmp(e, "map")) mask |= EV_MAP;
+                else if(e && !strcmp(e, "meter")) mask |= EV_METER;
                 else if(!bad) bad = e ? e : "?";
             }
             if(!evs || evs->type != jvalue::ARR) error(c, id, "events: a list of names");
@@ -841,6 +877,7 @@ namespace control
             if(used) c.in.remove(0, used);
         }
         checkvars();
+        checkmeter();
         loopv(clients)
         {
             client &c = *clients[i];

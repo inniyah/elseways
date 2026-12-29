@@ -867,5 +867,19 @@ namespace recorder
 
 #endif
 
-#endif
+// meter.cpp
+struct meterline
+{
+    char *path;
+    const char *name;
+    int depth;
+    double start, frameus, sumus, worstus, avgus, maxus;
+    int framecalls, sumcalls;
+    float calls;
+};
+extern int meter, meterlisteners, meterwindow;
+extern const vector<meterline> &meterlines();
+extern void meterframe();
+extern void rendermeter(int conw, int conh);
 
+#endif

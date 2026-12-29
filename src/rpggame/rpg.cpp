@@ -782,6 +782,7 @@ namespace game
 		}
 		if(rpggui::open()) return;
 
+		meterbegin("world/entities");
 		loopv(curmap->objs)
 		{
 			rpgent *d = curmap->objs[i];
@@ -812,7 +813,11 @@ namespace game
 			}
 		}
 
+		meterend("world/entities");
+		meterbegin("world/actors");
 		actors::update(); // the Lua actors' fixed simulation tick
+		meterend("world/actors");
+		meterbegin("world/collisions");
 
 		loopv(colcache)
 		{
@@ -857,6 +862,7 @@ namespace game
 			}
 		}
 		colcache.setsize(0);
+		meterend("world/collisions");
 
 		loopv(mergecache)
 		{

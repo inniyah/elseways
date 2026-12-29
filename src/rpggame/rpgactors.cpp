@@ -12,6 +12,7 @@
 // is where the worker threads will plug in.
 
 #include "rpggame.h"
+#include <chrono>
 
 extern "C" {
 #include <lua.h>
@@ -453,6 +454,25 @@ namespace actors
 		return 1;
 	}
 
+	/// the meter (src/engine/meter.cpp): the host times its own phases
+
+	static int api_metering(lua_State *L) { lua_pushboolean(L, metering()); return 1; }
+
+	// clock() -> microseconds, for measuring
+	static int api_clock(lua_State *L)
+	{
+		using namespace std::chrono;
+		lua_pushnumber(L, duration<double, std::micro>(steady_clock::now().time_since_epoch()).count());
+		return 1;
+	}
+
+	// meter(path, us, calls)
+	static int api_meter(lua_State *L)
+	{
+		meteradd(luaL_checkstring(L, 1), luaL_checknumber(L, 2), int(luaL_optinteger(L, 3, 1)));
+		return 0;
+	}
+
 	static bool runfile(lua_State *L, const char *file, bool quiet);
 
 	// import(path) -> what the game's file PATH.lua returns (includes/...)
@@ -494,6 +514,7 @@ namespace actors
 			{ "save", api_save }, { "run", api_run }, { "define_node", api_define_node },
 			{ "budget", api_budget }, { "eval", api_eval }, { "inventory", api_inventory },
 			{ "find", api_find }, { "locals", api_locals }, { "import", api_import }, { "ref", api_ref }, { "here", api_here },
+			{ "metering", api_metering }, { "clock", api_clock }, { "meter", api_meter },
 			{ NULL, NULL }
 		};
 		luaL_newlib(L, api);

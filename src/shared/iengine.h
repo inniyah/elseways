@@ -179,6 +179,12 @@ extern bool executebool(ident *id, tagval *args, int numargs, bool lookup = fals
 extern bool execidentbool(const char *name, bool noid = false, bool lookup = false);
 extern bool execfile(const char *cfgfile, bool msg = true);
 
+// meter.cpp: time per phase of a frame ("world/actors/think"...)
+extern bool metering();
+extern void meterbegin(const char *path);
+extern void meterend(const char *path);
+extern void meteradd(const char *path, double us, int calls);
+
 // luascript (the game's Lua state)
 struct lua_State;
 extern lua_State *luastate();

@@ -1164,7 +1164,9 @@ int main(int argc, char **argv)
     {
         static int frames = 0;
         int millis = getclockmillis();
+        meterbegin("wait");
         limitfps(millis, totalmillis);
+        meterend("wait");
         elapsedtime = millis - totalmillis;
         static int timeerr = 0;
         int scaledtime = game::scaletime(elapsedtime) + timeerr;
@@ -1176,37 +1178,52 @@ int main(int argc, char **argv)
         totalmillis = millis;
         updatetime();
 
+        meterbegin("input");
         checkinput();
         tryedit();
+        meterend("input");
 
         if(lastmillis)
         {
+            meterbegin("world");
             game::updateworld();
+            meterend("world");
         }
 
+        meterbegin("ui");
         UI::update();
+        meterend("ui");
+        meterbegin("other");
         checkmapwatch();
         checksleep(lastmillis);
         serverslice(false, 0);
         control::slice();
+        meterend("other");
 
         if(frames) updatefpshistory(elapsedtime);
         frames++;
 
         // miscellaneous general game effects
+        meterbegin("effects");
         recomputecamera();
         updateparticles();
         updatesounds();
+        meterend("effects");
 
-        if(minimized) continue;
+        if(minimized) { meterframe(); continue; }
 
+        meterbegin("render");
         gl_setupframe(!UI::mainmenu);
 
         inbetweenframes = false;
 
         gl_drawframe();
+        meterend("render");
+        meterbegin("swap");
         swapbuffers();
+        meterend("swap");
         renderedframe = inbetweenframes = true;
+        meterframe();
     }
 
     ASSERT(0);

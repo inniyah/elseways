@@ -15,6 +15,10 @@ console, its variables, and its maps, built from Tiled and loaded.
   Debug      the game's debug actions (config/dev.cfg and the game's own),
              by group, each with its key: load the map again, screenshots,
              pause, the hour of the day...
+  Meter      how long each phase of a frame takes, as a tree: input, the
+             world (entities, actors: events, thinking by type, applying),
+             render... average and worst frame of the last half second.
+             The game times them only while this tab is shown
 
 It waits for the game, and connects again if the game goes and comes back.
 ROOT is the repository (where the maps are written), by default the one
@@ -37,6 +41,7 @@ import harmos_control as hc
 from PySide6.QtCore import QObject, QProcess, QSortFilterProxyModel, QStringListModel, Qt, Signal
 from PySide6.QtGui import QColor, QFont, QStandardItem, QStandardItemModel, QTextCursor
 from PySide6.QtWidgets import (QAbstractItemView, QApplication, QCheckBox, QCompleter, QDoubleSpinBox,
+                               QTreeWidget, QTreeWidgetItem,
                                QGridLayout, QGroupBox, QHBoxLayout, QScrollArea, QHeaderView, QLabel, QLineEdit, QListWidget, QListWidgetItem,
                                QMainWindow, QPlainTextEdit, QPushButton, QSlider, QSplitter,
                                QTableView, QTabWidget, QTextEdit, QVBoxLayout, QWidget)
@@ -575,6 +580,70 @@ class DebugTab(QWidget):
         self.game.call(lambda c: c.dev_run(name), done)
 
 
+class MeterTab(QWidget):
+    """The meter (src/engine/meter.cpp): each phase of a frame, as a tree,
+    with its average and worst time per frame in ms and how often it ran.
+    Subscribed to only while shown: timing costs the game a little."""
+
+    def __init__(self, game):
+        super().__init__()
+        self.game = game
+        self.tree = QTreeWidget()
+        self.tree.setHeaderLabels(["phase", "avg ms", "max ms", "per frame", "% of frame"])
+        self.tree.setRootIsDecorated(True)
+        self.tree.header().setSectionResizeMode(0, QHeaderView.Stretch)
+        self.items = {}
+        self.note = QLabel("")
+        self.note.setStyleSheet("color: #888")
+        lay = QVBoxLayout(self)
+        lay.addWidget(self.tree)
+        lay.addWidget(self.note)
+        self.listening = False
+        game.event.connect(self.on_event)
+        game.connected.connect(lambda hello: self.listen(self.isVisible()))
+
+    def listen(self, on):
+        if not self.game.up:
+            self.listening = False
+            return
+        op = (lambda c: c.subscribe(["meter"])) if on else (lambda c: c.unsubscribe(["meter"]))
+        self.game.call(op)
+        self.listening = on
+
+    def showEvent(self, ev):
+        self.listen(True)
+        super().showEvent(ev)
+
+    def hideEvent(self, ev):
+        self.listen(False)
+        super().hideEvent(ev)
+
+    def on_event(self, ev):
+        if ev.get("event") != "meter":
+            return
+        phases = ev.get("phases", [])
+        frame = next((p["avg"] for p in phases if p["path"] == "frame"), 0) or 0
+        seen = set()
+        for p in phases:
+            path = p["path"]
+            seen.add(path)
+            item = self.items.get(path)
+            if item is None:
+                parent = self.items.get(path.rsplit("/", 1)[0]) if "/" in path else None
+                item = QTreeWidgetItem([path.rsplit("/", 1)[-1]])
+                for col in range(1, 5):
+                    item.setTextAlignment(col, Qt.AlignRight | Qt.AlignVCenter)
+                (parent.addChild(item) if parent else self.tree.addTopLevelItem(item))
+                item.setExpanded(True)
+                self.items[path] = item
+            item.setText(1, "%.2f" % p["avg"])
+            item.setText(2, "%.2f" % p["max"])
+            item.setText(3, ("%.1f" % p["calls"]) if path != "frame" else "")
+            item.setText(4, ("%.0f%%" % (100 * p["avg"] / frame)) if frame and path != "frame" else "")
+        if frame:
+            self.note.setText("frame %.2f ms (%.0f fps); wait is the time spent waiting for the next frame" % (frame, 1000 / frame))
+
+
 class Panel(QMainWindow):
     def __init__(self, game, root):
         super().__init__()
@@ -584,11 +653,13 @@ class Panel(QMainWindow):
         self.vars = VariablesTab(game)
         self.maps = MapsTab(game, root)
         self.debug = DebugTab(game)
+        self.meter = MeterTab(game)
         tabs = QTabWidget()
         tabs.addTab(self.console, "Console")
         tabs.addTab(self.vars, "Variables")
         tabs.addTab(self.maps, "Maps")
         tabs.addTab(self.debug, "Debug")
+        tabs.addTab(self.meter, "Meter")
         self.setCentralWidget(tabs)
         self.resize(900, 700)
         self.waiting()

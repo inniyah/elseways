@@ -2947,6 +2947,7 @@ void gl_drawhud()
             }
 
             printtimers(conw, conh);
+            rendermeter(conw, conh);
 
             if(wallclock)
             {

@@ -745,11 +745,12 @@ local function rhythm(a, dist)
 	return 2
 end
 
+-- resumes its think if it's its turn; true if it did
 local function think(a, tick, dist)
 	local f = a.def.think
-	if not f or a.co == false then return end
-	if (tick + a.id) % rhythm(a, dist) ~= 0 or H.now < a.wake then return end
-	if api.state(a.id) == "dead" then return end
+	if not f or a.co == false then return false end
+	if (tick + a.id) % rhythm(a, dist) ~= 0 or H.now < a.wake then return false end
+	if api.state(a.id) == "dead" then return false end
 	if not a.co then a.co = coroutine.create(function(self) f(self) end) end
 	api.budget(a.co)
 	local ok, w = coroutine.resume(a.co, a)
@@ -761,6 +762,7 @@ local function think(a, tick, dist)
 	else
 		a.wake = H.now + math.floor((tonumber(w) or 0) * 1000)
 	end
+	return true
 end
 
 function __actors_tick(tick, step, ids, dists, gone)
@@ -770,14 +772,47 @@ function __actors_tick(tick, step, ids, dists, gone)
 	local order = {}
 	for i, id in ipairs(ids) do order[i] = i end
 	table.sort(order, function(x, y) return ids[x] < ids[y] end)
+	-- with the meter on, each phase's time, and thinking by type
+	local metering = api.metering()
+	if not metering then
+		for _, i in ipairs(order) do
+			local a = ensure(ids[i])
+			if a then
+				deliver(a)
+				think(a, tick, dists[i])
+			end
+		end
+		applyall()
+		return
+	end
+
+	local clock = api.clock
+	local evus, evn, thinkus, thinkn, types = 0, 0, 0, 0, {}
 	for _, i in ipairs(order) do
 		local a = ensure(ids[i])
 		if a then
+			local t0 = clock()
+			local pending = #a.box
 			deliver(a)
-			think(a, tick, dists[i])
+			local t1 = clock()
+			local thought = think(a, tick, dists[i])
+			local t2 = clock()
+			evus, evn = evus + (t1 - t0), evn + pending
+			if thought then
+				thinkus, thinkn = thinkus + (t2 - t1), thinkn + 1
+				local t = types[a.type]
+				if not t then t = { 0, 0 } types[a.type] = t end
+				t[1], t[2] = t[1] + (t2 - t1), t[2] + 1
+			end
 		end
 	end
+	local t0 = clock()
+	local n = #H.queue
 	applyall()
+	api.meter("world/actors/events", evus, evn)
+	api.meter("world/actors/think", thinkus, thinkn)
+	for name, t in pairs(types) do api.meter("world/actors/think/" .. name, t[1], t[2]) end
+	api.meter("world/actors/apply", clock() - t0, n)
 end
 
 function __actors_reset()

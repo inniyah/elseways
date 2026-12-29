@@ -151,8 +151,12 @@ states run in parallel. So:
 
 - `simthreads 0` runs exactly the same on the main thread alone: the same
   code, with no parallelism, for what goes wrong only "sometimes".
-- A meter of time per phase (input, apply, render, simulation, Lua,
-  loading) decides with figures what to move to other cores next.
+- A meter of time per phase decides with figures what to move to other
+  cores next: `meter 1` (F10) shows it on the screen, the panel's Meter tab
+  as a tree (src/engine/meter.cpp). The main loop's phases (input, world,
+  ui, effects, render, swap, and wait, the time left over), the world's
+  (entities, actors, collisions), and the actor host's (events, thinking by
+  type of actor, applying).
 
 ## In what order
 
@@ -162,7 +166,7 @@ states run in parallel. So:
    threads change where actors run, not what they write. And all the
    content of the four games is Lua: definitions, scripts, map scripts,
    rules; their manifests and HUD stay CubeScript, as said above.
-2. The meter of time per phase.
+2. The meter of time per phase. Done.
 3. The pool of worker threads, the NPCs' AI on worker states, and
    `simthreads`.
 4. Then other systems: paths, loading resources and generating the world

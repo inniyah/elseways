@@ -143,7 +143,7 @@ class Client:
         return Result(self._send("dev.run", {"name": name}))
 
     def subscribe(self, events, handler=None):
-        """Hear of events ("console", "var", "map"): each goes to handler
+        """Hear of events ("console", "var", "map", "meter"): each goes to handler
         (a dict, with "event"), and to the handlers given before."""
         if handler:
             self._handlers.append(handler)

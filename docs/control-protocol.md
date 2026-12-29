@@ -54,7 +54,7 @@ On connecting, the game sends:
 
     {"event": "hello", "protocol": 0, "engine": "Harmos", "version": "0.2.0",
      "capabilities": ["exec", "get", "set", "list", "subscribe", "console", "var", "map",
-                      "dev"]}
+                      "dev", "meter"]}
 
 `capabilities` lists the ops and events it knows; tools check them before
 using anything beyond the core, and new ones are added there without
@@ -158,6 +158,19 @@ comes at its last value. Read-only variables (the engine's figures, as
     {"event": "map", "name": "county"}
 
 A map was loaded.
+
+### meter (capability `meter`)
+
+    {"event": "meter", "phases": [{"path": "world/actors/think", "depth": 2,
+     "avg": 0.412, "max": 1.031, "calls": 9.5}, ...]}
+
+The time each phase of a frame takes (src/engine/meter.cpp), twice a
+second while a tool is subscribed: `avg` is the average per frame over the
+last half second, in milliseconds, `max` its worst frame, `calls` how many
+times a frame it ran (for the actors' phases: events delivered, turns of
+thinking, requests applied). A phase is part of the one its path starts
+with, and comes after it; `frame` is the whole frame. Timing is on only
+while someone listens or the `meter` variable shows it on the screen.
 
 ## What is coming
 
