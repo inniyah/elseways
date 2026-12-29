@@ -125,8 +125,9 @@ void rpgplatform::update()
 
 void rpgplatform::render(int flags)
 {
+	// drawn where its model is: its box goes further down (sunk) than the model
 	vec4 col(colour, temp.alpha);
-	rendermodel(getmdl(), ANIM_MAPMODEL|ANIM_LOOP, vec(o).sub(vec(0, 0, eyeheight)), yaw, pitch, roll, flags | MDL_CULL_DIST | MDL_CULL_OCCLUDED, NULL, NULL, 0, 0, getscale(), col);
+	rendermodel(getmdl(), ANIM_MAPMODEL|ANIM_LOOP, vec(o).sub(vec(0, 0, eyeheight - sunk)), yaw, pitch, roll, flags | MDL_CULL_DIST | MDL_CULL_OCCLUDED, NULL, NULL, 0, 0, getscale(), col);
 }
 
 void rpgplatform::init(const char *base)
