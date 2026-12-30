@@ -692,13 +692,21 @@ function world.holdable(base)
 	return type(idef) == "table" and (idef.hold == true or type(idef.hold) == "table")
 end
 -- the model an item is seen held as, at which tag (tag_rhand...), and the
--- light it gives (hold = { light = { radius, colour, night } }: a table, or nil)
-function world.holdmodel(base)
+-- light it gives (hold = { light = { radius, colour, night } }: a table, or
+-- nil). lit: as it is when lit (hold.lit = { mdl, light }), if it has that
+function world.holdmodel(base, lit)
 	local idef = base and import("items/" .. base)
 	if type(idef) ~= "table" or not idef.hold then return nil end
 	local h = type(idef.hold) == "table" and idef.hold or {}
+	if lit and type(h.lit) == "table" then h = setmetatable(h.lit, { __index = h }) end
 	return h.mdl or idef.mdl, h.tag or "tag_rhand", type(h.light) == "table" and h.light or nil
 end
+-- whether an item held can be lit and put out (hold.lit), and if it is lit
+function world.lightable(base)
+	local idef = base and import("items/" .. base)
+	return type(idef) == "table" and type(idef.hold) == "table" and type(idef.hold.lit) == "table"
+end
+function world.lit(id, base) return (game.var(id, "lit " .. base) or 0) ~= 0 end
 -- an item's name, from its definition (its base if it has none)
 function world.itemname(base)
 	local idef = base and import("items/" .. base)

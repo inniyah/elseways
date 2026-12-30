@@ -21,7 +21,8 @@ wall: placed on a wall's face, facing out, it stands out of it.
   streetlamp        a street lamp: an iron post with a lantern on top, 67 high
   <lamp>_lit        the glass and the floor of a lamp's lantern, in the same
                     place, which cast no shadows: its light is inside
-  hand_lantern      a lantern carried in the hand, hanging from its handle
+  hand_lantern      a lantern carried in the hand, hanging from its handle;
+                    hand_lantern_dark the same, not lit
   key               a big old key, held by its bow
 """
 
@@ -317,6 +318,16 @@ def main():
                     "mdlcullface 0\n"
                     "mdlcollide 0\n" % GLOW)
         print("wrote %s: %d triangles" % (d, len(m.tris)))
+        if name == "hand_lantern":
+            # the same lantern, not lit: its glass doesn't glow
+            d = os.path.join(OUT, name + "_dark")
+            os.makedirs(d, exist_ok=True)
+            with open(os.path.join(d, "obj.cfg"), "w") as f:
+                f.write("objload ../%s/tris.obj\n"
+                        "objskin * ../windows_skin.png ../windows_masks.png\n"
+                        "mdlglow 0 0 0\n"
+                        "mdlcullface 0\n"
+                        "mdlcollide 0\n" % name)
         if name.startswith("window"):
             # the same window, under another name: always lit (indoors),
             # as the day and night script lights by model

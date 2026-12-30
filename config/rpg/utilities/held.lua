@@ -110,7 +110,7 @@ local function show()
 	if not p then return end
 	local cur = held.current()
 	local mdl, tag, light = nil, nil, nil
-	if cur then mdl, tag, light = world.holdmodel(cur) end
+	if cur then mdl, tag, light = world.holdmodel(cur, world.lit(p, cur)) end
 	if light and light.night and not held.dark() then light = nil end
 	local now = tostring(mdl) .. "|" .. tostring(tag) .. "|" .. (light and tostring(light.radius) or "")
 	-- (and again every second: a map or a saved game loaded holds nothing)
@@ -133,7 +133,9 @@ e.r_hud("held", handler(function()
 	if not cur then return end
 	e.r_hud_solid(x - 16, y - 12, 480, 118, 0xA0101820)
 	e.r_hud_text(x, y, 1, 0xFFFFFF, world.itemname(cur))
-	local hint = "[" .. label("use", "Y") .. "] Use"
+	local verb = "Use"
+	if world.lightable(cur) then verb = world.lit(world.player(), cur) and "Put out" or "Light" end
+	local hint = "[" .. label("use", "Y") .. "] " .. verb
 	if #list > 1 then hint = hint .. string.format("    [%s] %d/%d", label("cycle", "Left/Right"), i, #list) end
 	e.r_hud_text(x, y + 56, 0.6, 0xC0C0C0, hint)
 end))
