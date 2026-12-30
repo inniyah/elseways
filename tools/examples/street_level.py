@@ -46,7 +46,6 @@ NIGHT = 21                          # the hour the street starts at
 
 m = lm.Map.new(1024)
 m.fill((0, 0, 0), (1024, 1024, GROUND), tex=(STONE, COBBLES))
-coins = []
 
 
 def light(x, y, z, radius=128, colour=(255, 200, 140)):
@@ -80,11 +79,8 @@ while y > BACK + 16:
     y -= 8
 deck = top
 m.fill((DX0, BACK - 8, GROUND), (DX1, y, deck), tex=(WOOD, DECK))
-for x in range(DX0 + 24, DX1, 48):
-    coins.append((x, BACK + 8, deck + 6))
 # a crate on the deck, to jump onto
 m.fill((DX1 - 48, BACK - 8, deck), (DX1 - 16, BACK + 24, deck + 24), tex=(WOOD, WOOD))
-coins.append((DX1 - 32, BACK + 8, deck + 30))
 
 # --- a raised walkway at the back, reached by jumping from crates in front --
 WX0, WX1 = 400, 624
@@ -93,9 +89,6 @@ m.fill((WX0, BACK - 8, GROUND), (WX1, BACK + 32, WALK), tex=(STONE, COBBLES))
 for i, x in enumerate(range(WX0 + 16, WX1 - 16, 64)):
     near = Y + 32 + 16 * (i % 2)      # some crates nearer the front than others
     m.fill((x, near - 16, GROUND), (x + 24, near + 8, GROUND + 16), tex=(WOOD, WOOD))
-    coins.append((x + 12, near - 4, GROUND + 22))
-for x in range(WX0 + 32, WX1, 48):
-    coins.append((x, BACK + 12, WALK + 6))
 
 # --- the warehouse: a roof and a front wall, so the view is cut open inside -
 HX0, HX1 = 688, 944
@@ -116,24 +109,12 @@ m.fill((HX0 + 48, BACK - 8, GROUND), (HX0 + 80, BACK + 24, GROUND + 20), tex=(WO
 SHELF1, SHELF2 = GROUND + 40, GROUND + 72
 m.fill((HX0 + 96, BACK - 8, SHELF1 - 8), (HX0 + 176, BACK + 24, SHELF1), tex=(WOOD, DECK))
 m.fill((HX0 + 160, BACK - 8, SHELF2 - 8), (HX1 - 40, BACK + 24, SHELF2), tex=(WOOD, DECK))
-for x in range(HX0 + 112, HX0 + 176, 24):
-    coins.append((x, BACK + 8, SHELF1 + 6))
-for x in range(HX0 + 176, HX1 - 40, 24):
-    coins.append((x, BACK + 8, SHELF2 + 6))
 # crates near the front, low
 for x in (HX0 + 64, HX0 + 144):
     m.fill((x, FRONT - 32, GROUND), (x + 24, FRONT - 8, GROUND + 16), tex=(WOOD, WOOD))
-    coins.append((x + 12, FRONT - 20, GROUND + 22))
 light((HX0 + HX1) // 2 - 64, Y, ROOF - 16)
 light((HX0 + HX1) // 2 + 64, Y, ROOF - 16)
 
-# coins along the open street, from front to back
-for i, x in enumerate(range(64, 128, 24)):
-    coins.append((x, FRONT - 16 - 32 * i, GROUND + 6))
-for x in (352, 368, 640, 656):
-    coins.append((x, Y, GROUND + 6))
-for x, y, z in coins:
-    m.add_entity("item", (x, y, z), [0, 1], name="coin")
 
 m.add_entity("playerstart", (64, Y, GROUND + 4), [270])
 m.optimize()
@@ -152,4 +133,4 @@ art += 'mappath = "48 %d 976 %d"\n' % (Y, Y)
 art += "mappathwidth = %d\n" % WIDTH
 with open(os.path.join(mapdir, NAME + "-art.cfg"), "w") as f:
     f.write(art)
-print("wrote %d coins and %s" % (len(coins), os.path.join(mapdir, NAME + ".ogz")))
+print("wrote %s" % os.path.join(mapdir, NAME + ".ogz"))

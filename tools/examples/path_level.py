@@ -1,9 +1,8 @@
 #!/usr/bin/env python3
 """A level along a path, seen from the side: the player goes left and right
 along a path that winds over the smooth hills of hills_mesh.py, and up and
-down a little across it, as in Klonoa or Golden Axe. Coins lie along it,
-some to the sides and some on floating platforms, and steps at the end lead
-up to a lookout.
+down a little across it, as in Klonoa or Golden Axe. Floating platforms
+stand along it, and steps at the end lead up to a lookout.
 
     python3 tools/examples/path_level.py ROOT [mapname]
 
@@ -80,19 +79,12 @@ m = lm.Map.new(1024)
 m.fill((0, 0, 0), (1024, 1024, BASE), tex=STONE)
 m.flood(terrain.height, WATER, floor=BASE)  # only where the ground is low: not under the hills
 
-coins = []
-# coins on the path, weaving from side to side so that the player moves across it
-for s in range(60, int(TOTAL) - 140, 40):
-    x, y = along(s, (WIDTH / 2 - 6) * math.sin(s / 70.0))
-    coins.append((x, y, terrain.height(x, y) + 6))
-
-# floating platforms every so often, a little off the middle, a coin on each
+# floating platforms every so often, a little off the middle
 for k, s in enumerate(range(160, int(TOTAL) - 160, 150)):
     x, y = along(s, 8 if k % 2 else -8)
     x, y = int(x) // 8 * 8, int(y) // 8 * 8
     top = int(terrain.height(x, y) + 40 + 8 * (k % 3)) // 8 * 8  # high enough to walk under
     m.fill((x - 8, y - 8, top - 8), (x + 8, y + 8, top), tex=(WOOD, PLANK))
-    coins.append((x, y, top + 6))
 
 # steps up from the path to a lookout at its end, on the far side so that it
 # doesn't stand between the camera and the player: each a little higher
@@ -106,14 +98,10 @@ for i in range(4):
     sx, sy = along(TOTAL - 104 + i * 24, -4 * i)
     sx, sy = int(sx) // 8 * 8, int(sy) // 8 * 8
     m.fill((sx - 8, sy - 8, top - 8), (sx + 8, sy + 8, top), tex=(STONE, PLANK))
-    coins.append((sx, sy, top + 6))
     top += 16
 lookout = max(top, ground_end + 24)
 m.fill((lx - 16, ly - 16, ground_end - 16), (lx + 16, ly + 16, lookout), tex=(STONE, PLANK))
-coins.append((lx, ly, lookout + 6))
 
-for x, y, z in coins:
-    m.add_entity("item", (x, y, z), [0, 1], name="coin")
 sx, sy = along(8)
 m.add_entity("playerstart", (sx, sy, terrain.height(sx, sy) + 4), [0])
 m.optimize()
@@ -172,5 +160,5 @@ art += 'mappath = "%s"\n' % " ".join("%.1f %.1f" % p for p in way)
 art += "mappathwidth = %d\n" % WIDTH
 with open(os.path.join(mapdir, NAME + "-art.cfg"), "w") as f:
     f.write(art)
-print("wrote a path of %d units, %d coins, %d plants and %s" % (
-    TOTAL, len(coins), len(props.placed), os.path.join(mapdir, NAME + ".ogz")))
+print("wrote a path of %d units, %d plants and %s" % (
+    TOTAL, len(props.placed), os.path.join(mapdir, NAME + ".ogz")))

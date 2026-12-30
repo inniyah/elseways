@@ -67,7 +67,6 @@ models = terrain.write(ROOT, "generated/" + NAME, bottom=BASE + 1)
 
 m = lm.Map.new(1024)
 m.fill((0, 0, 0), (1024, 1024, BASE), tex=STONE)
-coins = []
 
 
 def light(x, y, z, radius=96, colour=(255, 190, 120)):
@@ -85,10 +84,9 @@ m.carve((224, Y - 32, GROUND), (480, Y + 32, GROUND + 96))
 # its back wall, floor and roof wet: a skin of wet rock round the tunnel
 m.fill((224, Y - 40, GROUND - 8), (480, Y + 40, GROUND + 104), tex=CAVE)
 m.carve((224, Y - 32, GROUND), (480, Y + 32, GROUND + 96))
-# rock ledges at different heights, and a coin on each
+# rock ledges at different heights
 for i, (x, top) in enumerate(((272, 32), (320, 56), (368, 80), (416, 48))):
     m.fill((x, Y - 16, GROUND + top - 8), (x + 24, Y + 16, GROUND + top), tex=CAVE)
-    coins.append((x + 12, Y, GROUND + top + 6))
 light(296, Y, GROUND + 88, 112, (160, 190, 255))
 light(408, Y, GROUND + 88, 112, (160, 190, 255))
 # a puddle on the cave's floor, and what the wet rock reflects
@@ -120,20 +118,12 @@ for x in range(CX0, CX1, 32):
 STEPS = [(608, 16), (632, 32), (656, 48), (680, 64)]
 for x, top in STEPS:
     m.fill((x, Y - 16, GROUND + top - 8), (x + 16, Y + 16, GROUND + top), tex=(STONE, PLANKS))
-    coins.append((x + 8, Y, GROUND + top + 6))
 UPPER = GROUND + 80
 m.fill((704, CY0 + 16, UPPER - 8), (768, CY1 - 16, UPPER), tex=(BEAMS, PLANKS))
-coins += [(720, Y, UPPER + 6), (752, Y, UPPER + 6)]
 # a higher ledge to reach with the double jump
 m.fill((736, Y - 16, UPPER + 40), (760, Y + 16, UPPER + 48), tex=(STEEL, STEEL))
-coins.append((748, Y, UPPER + 54))
 m.add_entity("envmap", (696, Y, GROUND + 64), [192])
 
-# coins along the open path
-for x in list(range(96, 224, 32)) + list(range(512, 576, 24)) + list(range(848, 960, 32)):
-    coins.append((x, Y + 10 * math.sin(x / 40.0), GROUND + 6))
-for x, y, z in coins:
-    m.add_entity("item", (x, y, z), [0, 1], name="coin")
 
 m.flood(terrain.height, WATER, floor=BASE)
 m.add_entity("playerstart", (64, Y, GROUND + 4), [270])
@@ -159,4 +149,4 @@ art += lm.floor_cfg([(x, Y, GROUND if 224 <= x < 480 or CX0 <= x < CX1 else GROU
 art += lm.fog_cfg([lm.fog_volume(352, Y, GROUND + 16, 120, 36, 1.2, 0x8090A0)])
 with open(os.path.join(mapdir, NAME + "-art.cfg"), "w") as f:
     f.write(art)
-print("wrote %d coins and %s" % (len(coins), os.path.join(mapdir, NAME + ".ogz")))
+print("wrote %s" % os.path.join(mapdir, NAME + ".ogz"))

@@ -91,8 +91,5 @@
   <object id="3" type="torch" x="240" y="176"><point/></object>
   <object id="4" type="torch" x="624" y="176"><point/></object>
   <object id="5" type="window" x="432" y="128"><properties><property name="model" value="window_shutters"/></properties><point/></object>
-  <object id="6" type="coin" x="496" y="208"><point/></object>
-  <object id="7" type="coin" x="528" y="208"><point/></object>
-  <object id="8" type="coin" x="560" y="208"><point/></object>
  </objectgroup>
 </map>

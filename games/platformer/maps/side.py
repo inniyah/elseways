@@ -66,10 +66,6 @@ m.add_entity("critter", (128, 512, 128), [0], name="guide")
 # checkpoints: yaw, tag, radius; touching one makes it the place to come back to
 for tag, x in enumerate((100, 400, 704), 1):
     m.add_entity("checkpoint", (x, 512, 140), [270, tag, 16])
-# coins: yaw, quantity
-for x, y, z, q in ((312, 512, 176, 1), (392, 512, 192, 1), (456, 512, 224, 1),
-                   (656, 512, 144, 1), (900, 512, 192, 3)):
-    m.add_entity("item", (x, y, z), [0, q], name="coin")
 
 # lighting
 m.vars.update({"atmo": 1, "skylight": 0x505868, "sunlight": 0xE0D0A0,

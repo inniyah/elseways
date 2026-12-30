@@ -151,22 +151,6 @@
  </layer>
  <objectgroup id="6" name="objects">
   <object id="1" type="start" x="80" y="432"><point/></object>
-  <object id="2" type="coin" x="176" y="432"><point/></object>
-  <object id="3" type="coin" x="272" y="432"><point/></object>
-  <object id="4" type="coin" x="368" y="432"><point/></object>
-  <object id="5" type="coin" x="464" y="432"><point/></object>
-  <object id="6" type="coin" x="560" y="432"><point/></object>
-  <object id="7" type="coin" x="784" y="304"><point/></object>
-  <object id="8" type="coin" x="816" y="304"><point/></object>
-  <object id="9" type="coin" x="944" y="208"><point/></object>
-  <object id="10" type="coin" x="976" y="208"><point/></object>
-  <object id="11" type="coin" x="1328" y="304"><point/></object>
-  <object id="12" type="coin" x="1392" y="304"><point/></object>
-  <object id="13" type="coin" x="1456" y="304"><point/></object>
-  <object id="14" type="coin" x="1680" y="432"><point/></object>
-  <object id="15" type="coin" x="1744" y="432"><point/></object>
-  <object id="16" type="coin" x="1808" y="432"><point/></object>
-  <object id="17" type="coin" x="1872" y="432"><point/></object>
   <object id="18" type="streetlamp" x="1040" y="432"><point/></object>
   <object id="19" type="lantern" x="464" y="368"><point/></object>
   <object id="37" type="building" x="936" y="440"><properties><property name="plan" value="castle"/></properties><point/></object>

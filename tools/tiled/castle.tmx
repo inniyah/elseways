@@ -229,10 +229,6 @@
   <object id="5" type="torch" x="720" y="902.4"><properties><property name="storey" type="int" value="0"/></properties><point/></object>
   <object id="6" type="torch" x="400" y="102.4"><properties><property name="storey" type="int" value="1"/></properties><point/></object>
   <object id="7" type="torch" x="208" y="441.6"><properties><property name="storey" type="int" value="1"/></properties><point/></object>
-  <object id="8" type="coin" x="400" y="272"><properties><property name="storey" type="int" value="0"/></properties><point/></object>
-  <object id="9" type="coin" x="192" y="144"><properties><property name="storey" type="int" value="1"/></properties><point/></object>
-  <object id="10" type="coin" x="320" y="288"><properties><property name="storey" type="int" value="2"/></properties><point/></object>
-  <object id="11" type="coin" x="640" y="80"><properties><property name="storey" type="int" value="2"/></properties><point/></object>
   <object id="13" type="yard" x="64" y="448" width="1024" height="480"><properties><property name="storey" type="int" value="0"/></properties></object>
   <object id="14" type="yard" x="512" y="96" width="640" height="352"><properties><property name="storey" type="int" value="0"/></properties></object>
   <object id="12" type="particles" x="176" y="144"><properties><property name="storey" type="int" value="2"/><property name="kind" value="smoke"/></properties><point/></object>

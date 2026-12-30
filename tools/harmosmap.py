@@ -8,7 +8,7 @@
     m.fill((0, 448, 128), (1024, 576, 144), tex=3)        # a solid box
     m.carve((320, 0, 96), (384, 1024, 128))                # an empty one
     m.set_material((320, 0, 96), (384, 1024, 112), lm.MAT_WATER)
-    m.add_entity("item", (312, 512, 176), [0, 1], name="coin")
+    m.add_entity("critter", (312, 512, 144), [0], name="guide")
     m.save("games/default/maps/village2.ogz")
 
 Two layers:
@@ -286,7 +286,7 @@ class Entity:
 
     @property
     def name(self):
-        """The RPG definition the entity spawns ("guide", "coin"...)."""
+        """The RPG definition the entity spawns ("guide", "apple"...)."""
         return self.extra.split(b"\0", 1)[0].decode("latin-1")
 
     @name.setter

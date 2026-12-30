@@ -8,13 +8,6 @@ rule("actor_death", function(ev)
 	end
 end)
 
--- the coins counter, in step with the coins the player carries
-rule("item_pickup", function(ev)
-	if ev.item == "coin" and ev.by == world.player() and engine.r_counter_exists("coins") ~= 0 then
-		engine.r_counter_set("coins", world.amount(ev.by, "coin"))
-	end
-end)
-
 rule("enemy", function(ev)
 	if ev.data.of == world.player() then
 		game.hud(string.format("For your antagonistic behaviour, the %s faction have declared you their enemy",

@@ -81,9 +81,6 @@
    <polyline points="0,0 60,130 40,260 40,380"/>
   </object>
   <object id="11" x="176" y="400">
-   <properties>
-    <property name="coins" type="bool" value="false"/>
-   </properties>
    <polyline points="0,0 154,160 244,300 384,360"/>
   </object>
  </objectgroup>
@@ -98,9 +95,6 @@
    <point/>
   </object>
   <object id="17" type="tree" x="60" y="300">
-   <point/>
-  </object>
-  <object id="18" type="coin" x="512" y="300">
    <point/>
   </object>
  </objectgroup>

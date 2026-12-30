@@ -5,7 +5,7 @@ return actor {
 
 	dialogue = {
 		main = {
-			text = "Hi! There are coins up on the platforms. Walk up to one and press E to take it.",
+			text = "Hi! Up on the high ledge at the end of the street, that's where you're going. Mind the water.",
 			replies = { { "How do I get up there?", "jump" }, { "Bye" } },
 		},
 		jump = {

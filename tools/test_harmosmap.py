@@ -94,7 +94,7 @@ def edits():
     assert m.cube_at(10, 10, 200)[4].is_empty
 
     m.add_entity("playerstart", (96, 512, 128), [270])
-    m.add_entity("item", (300, 512, 128), [0, 3], name="coin")
+    m.add_entity("item", (300, 512, 128), [0, 3], name="apple")
     m.vars["sunlight"] = 0xE0D0A0
     m.vars["sunlightpitch"] = 40.0
 
@@ -108,7 +108,7 @@ def edits():
 
     m.fill((0, 0, 0), (1024, 1024, 128), tex=2)
     back = lm.Map.from_bytes(m.to_bytes())
-    assert back.entities_of("item")[0].name == "coin"
+    assert back.entities_of("item")[0].name == "apple"
     assert back.entities_of("item")[0].attrs == [0, 3]
     assert back.vars == {"sunlight": 0xE0D0A0, "sunlightpitch": 40.0}
     assert back.cube_at(5, 5, 5)[4].is_solid
@@ -356,7 +356,7 @@ def tiled_maps():
                 '<tileset firstgid="1" source="t.tsx"/>'
                 '<layer name="terrain" width="2" height="2"><data encoding="base64" compression="zlib">%s</data></layer>'
                 '<objectgroup name="paths"><object id="3" type="path" x="10" y="20">'
-                '<properties><property name="coins" type="bool" value="false"/></properties>'
+                '<properties><property name="lit" type="bool" value="false"/></properties>'
                 '<polyline points="0,0 30,5"/></object>'
                 '<object id="4" x="40" y="40" width="20" height="10"><ellipse/></object>'
                 '<object id="5" x="1" y="2"><point/></object></objectgroup></map>' % data)
@@ -369,7 +369,7 @@ def tiled_maps():
                    "layers": [{"type": "tilelayer", "name": "terrain", "width": 2, "height": 2, "data": gids},
                               {"type": "objectgroup", "name": "paths", "objects": [
                                   {"id": 3, "type": "path", "x": 10, "y": 20, "polyline": [{"x": 0, "y": 0}, {"x": 30, "y": 5}],
-                                   "properties": [{"name": "coins", "type": "bool", "value": False}]},
+                                   "properties": [{"name": "lit", "type": "bool", "value": False}]},
                                   {"id": 4, "x": 40, "y": 40, "width": 20, "height": 10, "ellipse": True},
                                   {"id": 5, "x": 1, "y": 2, "point": True}]}]}, f)
     for name in ("m.tmx", "m.tmj"):
@@ -380,7 +380,7 @@ def tiled_maps():
         assert t.tile(0, 0).properties == {} and t.tile(1, 0).kind == "hillock"
         assert t.tile(0, 1) is None and t.tile(1, 1).get("height") == 192
         path, ell, pt = m.layer("paths").objects
-        assert path.shape == "polyline" and path.points() == [(10, 20), (40, 25)] and path.get("coins") is False
+        assert path.shape == "polyline" and path.points() == [(10, 20), (40, 25)] and path.get("lit") is False
         assert path.kind == "path" and ell.shape == "ellipse" and ell.middle() == (50, 45)
         assert pt.shape == "point" and pt.points() == [(1, 2)]
     # the ground's materials by name: roles, tiles, the rest last, 4 at most
@@ -403,7 +403,7 @@ def tiled_maps():
                      out=said.append)
     art = open(os.path.join(root, "games", "platformer", "maps", "lane-art.cfg")).read()
     assert "mat_brick" in art and "maphour = 20.0" in art and 'mappath = "40 384 984 384"' in art, art[-400:]
-    assert said[-1].endswith("674 tiles, 16 coins, 4 actors, 12 lights, 19 windows, arches, beams and columns"), said
+    assert said[-1].endswith("674 tiles, 4 actors, 12 lights, 19 windows, arches, beams and columns"), said
     # its puddle, of the layer special, in the hole in the street
     m = lm.Map.load(os.path.join(root, "games", "platformer", "maps", "lane.ogz"))
     assert m.cube_at(MARGIN_SIDE + 21 * 16 + 8, 384, 88)[4].material & lm.MATF_VOLUME == lm.MAT_WATER
@@ -429,7 +429,7 @@ def tiled_maps():
     said = []
     tiled_building.build(os.path.join(os.path.dirname(os.path.abspath(__file__)), "tiled", "castle.tmx"), root,
                          out=said.append)
-    assert said[-1].endswith("3 floors, 2331 tiles, 186 pieces, 28 lights, 4 coins, 0 actors"), said
+    assert said[-1].endswith("3 floors, 2331 tiles, 186 pieces, 28 lights, 0 actors"), said
     m = lm.Map.load(os.path.join(root, "games", "platformer", "maps", "castle.ogz"))
     X = lambda i: 704 + i * 16 + 8
     Y = lambda j: 768 + (31 - j) * 16 + 8

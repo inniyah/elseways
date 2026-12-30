@@ -121,32 +121,11 @@ m = lm.Map.new(1024)
 m.fill((0, 0, 0), (1024, 1024, BASE), tex=STONE)
 m.flood(terrain.height, WATER, floor=BASE)  # only where the ground is low: not under the hills
 
-# coins along each path, weaving across it, outside the squares; a stone
-# pillar in the middle of each square with a coin on top
-coins = []
-for i, j, w in edges:
-    total = length(w)
-    s = RADIUS + 30
-    while s < total - RADIUS - 30:
-        acc, k = 0.0, 0
-        while k < len(w) - 2 and acc + math.hypot(w[k + 1][0] - w[k][0], w[k + 1][1] - w[k][1]) < s:
-            acc += math.hypot(w[k + 1][0] - w[k][0], w[k + 1][1] - w[k][1])
-            k += 1
-        (ax, ay), (bx, by) = w[k], w[k + 1]
-        seg = math.hypot(bx - ax, by - ay) or 1.0
-        t = (s - acc) / seg
-        across = (WIDTH / 2 - 6) * math.sin(s / 60.0)
-        x = ax + (bx - ax) * t - (by - ay) / seg * across
-        y = ay + (by - ay) * t + (bx - ax) / seg * across
-        coins.append((x, y, terrain.height(x, y) + 6))
-        s += 48
+# a stone pillar in the middle of each square
 for x, y in squares:
     px, py = int(x) // 8 * 8, int(y) // 8 * 8
     top_ = int(terrain.height(x, y)) // 8 * 8 + 24
     m.fill((px - 8, py - 8, top_ - 40), (px + 8, py + 8, top_), tex=(STONE, PLANK))
-    coins.append((px, py, top_ + 6))
-for x, y, z in coins:
-    m.add_entity("item", (x, y, z), [0, 1], name="coin")
 
 sx, sy = squares[0]
 m.add_entity("playerstart", (sx + RADIUS / 2, sy, terrain.height(sx + RADIUS / 2, sy) + 4), [0])
@@ -191,7 +170,7 @@ art += "mapgraph = [\n\t" + "\n\t".join(graph) + "\n]\n"
 art += "mappathwidth = %d\n" % WIDTH
 with open(os.path.join(mapdir, NAME + "-art.cfg"), "w") as f:
     f.write(art)
-print("wrote %d squares, %d paths, %d coins and %s" % (
-    len(squares), len(edges), len(coins), os.path.join(mapdir, NAME + ".ogz")))
+print("wrote %d squares, %d paths and %s" % (
+    len(squares), len(edges), os.path.join(mapdir, NAME + ".ogz")))
 for i, j, w in edges:
     print("  path %d-%d: %d units" % (i + 1, j + 1, length(w)))

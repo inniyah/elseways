@@ -26,7 +26,7 @@ m.level_terrain((0, 0, 96), lv, step=8, tex=(4, 2))
 m.optimize()                                             # merge identical cubes
 
 m.add_entity("playerstart", (96, 512, 128), [270])
-m.add_entity("item", (312, 512, 176), [0, 1], name="coin")
+m.add_entity("critter", (312, 512, 144), [0], name="guide")
 m.vars["sunlight"] = 0xE0D0A0
 
 for e in m.entities_of("critter"):
@@ -208,7 +208,7 @@ Examples:
   with `/profile_chase`.
 * `examples/path_level.py` makes a level along a path over the hills,
   seen from the side: left and right go along it, up and down a little
-  across it, with coins, floating platforms and steps up to a lookout
+  across it, with floating platforms and steps up to a lookout
   (`moveprofile 3`, started by `games/platformer/mapscripts/pathlevel.lua`
   for any map whose `-art.cfg` sets `mappath`).
 * `examples/path_graph.py` joins squares by such paths: in a square the
@@ -297,11 +297,10 @@ their properties. `tools/tiled/world.tmx` is an example to start from.
   `always` (the view cut, `sidecut`).
 * **`paths`**: polylines, drawn with a few points and made into curves.
   An end on (or near) a square joins it; an end elsewhere is a dead end.
-  `width`, `cut`, `coins` (coins along it, true).
+  `width`, `cut`.
 * **`objects`**, by class: `start` a point, where the player starts (in
   the first square otherwise); `tree` a point, a tree (`model`,
-  `scale`); `forest` a rectangle or polygon full of trees; `coin` a
-  point; `building` a point, a building of `tiled_building.py` (see
+  `scale`); `forest` a rectangle or polygon full of trees; `building` a point, a building of `tiled_building.py` (see
   "Buildings in a world map" below).
 
 It warns about what it leaves out, and where a path is too steep to walk,
@@ -338,7 +337,7 @@ behind, as the ground of a street, not a shelf. Map properties: `cell`
 units a tile is (16), `width` how far the player moves across the path
 (64), `hour` the hour it starts at, for day and night (lamps are light
 group 1 and windows group 2 in the example), `fill` the material
-under everything (`rock`), `name`. Objects (points): `start`, `coin`,
+under everything (`rock`), `name`. Objects (points): `start`,
 `light` (`radius`, `colour`, `group`), each with `depth`: `behind`,
 `middle`, `ahead`, `back`, `front`, or a number from -1 (back) to 1
 (front). The classes are in `harmos.tiled-project`.
@@ -418,7 +417,7 @@ wall of its material, as high as the floor (`height`, 64); the pieces of
 stairs (up to the next floor where the tile's arrow points: turn it with
 Z; next tiles of stairs are one flight, the floor above opened over it),
 battlements, columns and empty tiles. Where `floor_N` has nothing there is
-a hole: a courtyard, a well. Torches, lanterns, lights, coins, the start
+a hole: a courtyard, a well. Torches, lanterns, lights, the start
 and doors to other levels are objects with their `storey`; those on a wall
 hang on the wall next to them. `tools/tiled/castle.tmx` is a castle: a
 curtain wall with a gate and a walk with battlements on top, a keep of two

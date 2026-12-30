@@ -11,10 +11,11 @@ presets live in config/rpg/utilities/profiles.cfg; try profile_iso,
 profile_top or profile_chase from the console in any game.
 
 Controls: A/D or the arrow keys to move, space to jump (twice for the
-double jump), E to talk to the guide or take a coin. With no crosshair,
+double jump), E to talk to the guide or take something. With no crosshair,
 E uses the closest thing in front of the player, named above it.
 
-Goal: collect the 7 coins before the clock runs out. Falling into the
+Goal: climb onto the high ledge at the end of the street before the clock
+runs out. Falling into the
 water costs one of 3 lives and sends you back to the last checkpoint. The
 rules are written in Lua, in mapscripts/side.lua, and the corner display
 in CubeScript, in hud_rules.cfg; both use the game rules commands (r_counter_*, r_clock_*,

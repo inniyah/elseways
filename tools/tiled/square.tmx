@@ -100,13 +100,5 @@
   <object id="12" type="lantern" x="1312" y="240"><point/></object>
   <object id="13" type="streetlamp" x="656" y="304"><properties><property name="depth" value="back"/></properties><point/></object>
   <object id="14" type="streetlamp" x="912" y="304"><properties><property name="depth" value="back"/></properties><point/></object>
-  <object id="15" type="coin" x="464" y="304"><point/></object>
-  <object id="16" type="coin" x="560" y="304"><point/></object>
-  <object id="17" type="coin" x="656" y="304"><point/></object>
-  <object id="18" type="coin" x="752" y="304"><point/></object>
-  <object id="19" type="coin" x="848" y="304"><point/></object>
-  <object id="20" type="coin" x="944" y="304"><point/></object>
-  <object id="21" type="coin" x="1040" y="304"><point/></object>
-  <object id="22" type="coin" x="1136" y="304"><point/></object>
  </objectgroup>
 </map>

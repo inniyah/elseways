@@ -49,7 +49,7 @@ property material, or the map's wall.
                      under it, rock; hour: the hour it starts at (day and
                      night); name
   objects            points, each on the floor of its property storey, or
-                     of the layer's (objects_N), or 0: start, coin, light
+                     of the layer's (objects_N), or 0: start, light
                      (radius, colour, group, height above the floor, 40);
                      on the wall next to the point, as in the levels seen
                      from the side: torch, lantern, at height 36; streetlamp
@@ -271,8 +271,8 @@ def build(path, root, name=None, out=print):
     os.replace(os.path.join(mapdir, name + "-art.cfg.new"), os.path.join(mapdir, name + "-art.cfg"))
     os.replace(os.path.join(mapdir, name + ".ogz.new"), os.path.join(mapdir, name + ".ogz"))
     tw.register(root, name, out)
-    out("wrote %s: %d floors, %d tiles, %d pieces, %d lights, %d coins, %d actors"
-        % (os.path.join(mapdir, name + ".ogz"), b.count, got["count"], got["built"], got["lights"], got["coins"], got["actors"]))
+    out("wrote %s: %d floors, %d tiles, %d pieces, %d lights, %d actors"
+        % (os.path.join(mapdir, name + ".ogz"), b.count, got["count"], got["built"], got["lights"], got["actors"]))
     return name
 
 
@@ -539,7 +539,7 @@ def build_into(b, m, props, material, ox=0, oy=0, name=None, world=None, out=pri
             lights += 1
 
     # the objects
-    start, coins, doors, yards = None, 0, [], []
+    start, doors, yards = None, [], []
     H_px = H * src.tileheight
     actors = tiled_actors.Actors(m, nprop, Problem)
     for o, layer_k in b.objects:
@@ -574,9 +574,6 @@ def build_into(b, m, props, material, ox=0, oy=0, name=None, world=None, out=pri
             actors.place(o, kind, (x, y, z + (12 if kind == "item" else 0)))
         elif kind == "start":
             start = (x, y, z)
-        elif kind == "coin":
-            m.add_entity("item", (x, y, z + 12), [0, 1], name="coin")
-            coins += 1
         elif kind == "light":
             r, g, bl = colour(nprop(o.properties, "colour"))
             m.add_entity("light", (x, y, z + float(nprop(o.properties, "height", 40))),
@@ -638,7 +635,7 @@ def build_into(b, m, props, material, ox=0, oy=0, name=None, world=None, out=pri
             yaw = int(round(math.degrees(math.atan2(dy, dx)))) - 90
             m.add_entity("teledest", (fx + dx * 56, fy + dy * 56, z + 4), [yaw % 360, tag])
         elif kind:
-            out("aviso: %s: object %d: no class '%s' (start, coin, light, torch, lantern, streetlamp, door, yard, particles, fog, "
+            out("aviso: %s: object %d: no class '%s' (start, light, torch, lantern, streetlamp, door, yard, particles, fog, "
                 "critter, item, obstacle, container, platform, trigger)"
                 % (b.name, o.id, o.kind or o.name))
     if start is None:
@@ -670,7 +667,7 @@ def build_into(b, m, props, material, ox=0, oy=0, name=None, world=None, out=pri
     floors = [world(x, y) + (z,) for x, y, z in floors + stairfloors]
     return {"start": (world(start[0], start[1]) + (start[2],)) if start else None, "floors": floors,
             "fogs": fogs, "glows": glows, "doors": doors, "count": count, "built": built, "lights": lights,
-            "coins": coins, "actors": actors.count, "yards": yards, "storey": int(nprop(src.properties, "cut", max(24, b.height - 20)))}
+            "actors": actors.count, "yards": yards, "storey": int(nprop(src.properties, "cut", max(24, b.height - 20)))}
 
 def main(argv):
     return tw.run(build, argv, __doc__)

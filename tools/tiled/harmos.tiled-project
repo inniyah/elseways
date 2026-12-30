@@ -66,11 +66,6 @@
                     "value": "auto"
                 },
                 {
-                    "name": "coins",
-                    "type": "bool",
-                    "value": true
-                },
-                {
                     "name": "level",
                     "type": "file",
                     "value": ""
@@ -131,28 +126,6 @@
             "color": "#ff2e8b57",
             "drawFill": true,
             "members": []
-        },
-        {
-            "id": 6,
-            "name": "coin",
-            "type": "class",
-            "useAs": [
-                "object"
-            ],
-            "color": "#ffffa500",
-            "drawFill": true,
-            "members": [
-                {
-                    "name": "depth",
-                    "type": "string",
-                    "value": "middle"
-                },
-                {
-                    "name": "storey",
-                    "type": "int",
-                    "value": 0
-                }
-            ]
         },
         {
             "id": 7,

@@ -40,7 +40,7 @@ one of top on its top face, if it has one.
                   level starts at, for day and night (lamps and lit
                   windows, see tools/README.md); name; fill: the material
                   under everything, rock
-  objects         points by their class: start, coin, light (radius,
+  objects         points by their class: start, light (radius,
                   colour, group); and for all of them, depth: behind,
                   middle (by default), ahead, back, front, or a number from
                   -1 (back) to 1 (front).
@@ -431,7 +431,7 @@ def build_level(lv, ctx, frame, Y):
                 raise Problem("object %d: depth is behind, middle, ahead, back, front or a number" % o.id)
         return x, y, z
 
-    start, coins, lights, built = None, 0, 0, 0
+    start, lights, built = None, 0, 0
     # what lives in the level (tiled_actors.py): facing the camera
     actors = tiled_actors.Actors(m, nprop, Problem, yaw=270)
     # special materials (the layer special, tiles of specials.tsx): water,
@@ -651,9 +651,6 @@ def build_level(lv, ctx, frame, Y):
                 continue
             if kind == "start":
                 start = (x, y, z)
-            elif kind == "coin":
-                m.add_entity("item", (x, y, z), [0, 1], name="coin")
-                coins += 1
             elif kind == "light":
                 r, g, b = colour(nprop(o.properties, "colour"))
                 m.add_entity("light", (x, y, z), [int(nprop(o.properties, "radius", 96)), r, g, b,
@@ -675,7 +672,7 @@ def build_level(lv, ctx, frame, Y):
                                                 float(nprop(o.properties, "density", 2)),
                                                 particle_colour(nprop(o.properties, "colour"))))
             elif kind:
-                out("aviso: %s: object %d: no class '%s' (start, coin, light, window, arch, beam, column, "
+                out("aviso: %s: object %d: no class '%s' (start, light, window, arch, beam, column, "
                     "torch, lantern, streetlamp, door, square, particles, fog, critter, item, obstacle, "
                     "container, platform, trigger)" % (lv.name, o.id, o.kind or o.name))
     if start is None:
@@ -692,7 +689,6 @@ def build_level(lv, ctx, frame, Y):
     # something for shiny materials to reflect, every so often
     for x in range(MARGIN + 128, xof(W), 384):
         m.add_entity("envmap", (x, Y, BASE + H * cell // 2), [256])
-    ctx["coins"] += coins
     ctx["actors"] = ctx.get("actors", 0) + actors.count
     ctx["lights"] += lights
     ctx["built"] += built
@@ -776,7 +772,6 @@ def place_building(ctx, frame, back, x, b, which, base):
     ctx["glows"].update(got["glows"])
     ctx["doors"] += got["doors"]
     ctx["count"] += got["count"]
-    ctx["coins"] += got["coins"]
     ctx["actors"] = ctx.get("actors", 0) + got["actors"]
     ctx["lights"] += got["lights"]
     ctx["built"] += got["built"]
@@ -833,7 +828,7 @@ def build(path, root, name=None, out=print):
         low = BASE + min(ground) * cell
     m.fill((0, 0, 0), (size, size, low), tex=material(nprop(main.src.properties, "fill", "rock"), "fill"))
     ctx = {"out": out, "root": root, "name": name, "map": m, "props": lm.Props(), "material": material,
-           "glows": set(), "doors": [], "floors": [], "fog": [], "surfaces": [], "count": 0, "coins": 0, "lights": 0, "built": 0, "actors": 0}
+           "glows": set(), "doors": [], "floors": [], "fog": [], "surfaces": [], "count": 0, "lights": 0, "built": 0, "actors": 0}
 
     # the levels, and the squares and paths between them
     nodes, edges, zones = [], [], []
@@ -916,8 +911,8 @@ def build(path, root, name=None, out=print):
     os.replace(os.path.join(mapdir, name + "-art.cfg.new"), os.path.join(mapdir, name + "-art.cfg"))
     os.replace(os.path.join(mapdir, name + ".ogz.new"), os.path.join(mapdir, name + ".ogz"))
     tw.register(root, name, out)
-    out("wrote %s: %d tiles, %d coins, %d actors, %d lights, %d windows, arches, beams and columns%s"
-        % (os.path.join(mapdir, name + ".ogz"), ctx["count"], ctx["coins"], ctx["actors"], ctx["lights"], ctx["built"],
+    out("wrote %s: %d tiles, %d actors, %d lights, %d windows, arches, beams and columns%s"
+        % (os.path.join(mapdir, name + ".ogz"), ctx["count"], ctx["actors"], ctx["lights"], ctx["built"],
            ", %d squares" % len(nodes) if nodes else ""))
     return name
 

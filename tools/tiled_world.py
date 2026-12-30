@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """A world of paths and squares, drawn in Tiled, made into a level of the
 platformer: the ground from a tile layer of heights, the squares from
-ellipses, the paths between them from polylines, trees and coins from
+ellipses, the paths between them from polylines, trees and the rest from
 objects. Seen from above in Tiled; in the game, the player goes along the
 paths seen from the side and walks freely in the squares (moveprofile 3).
 
@@ -40,7 +40,7 @@ tools/README.md):
                   area), the camera up looking down (by default), or side,
                   level from the side
   paths           polylines, smoothed into curves; an end on a square joins
-                  it. width, cut, coins: true; level: a level of
+                  it. width, cut; level: a level of
                   tools/tiled_side.py (its .tmx) along it, seen from the
                   side, its front (where the camera is) to the left as the
                   path goes: the path is straight then, from the square at
@@ -51,8 +51,7 @@ tools/README.md):
                   it, turning with it); left out, side along a level, path
                   if not
   objects         points and shapes by their class: start (a point), tree
-                  (a point), forest (a rectangle or polygon), coin (a
-                  point), building (a point where its door is: plan, the
+                  (a point), forest (a rectangle or polygon), building (a point where its door is: plan, the
                   building's .tmx of tools/tiled_building.py; door, which
                   of its doors, 0; it faces the square or path nearest,
                   by a path with a doorstep, a little square, to it), yard
@@ -296,7 +295,7 @@ def build(path, root, name=None, out=print):
         terrain.flatten((x - r, y - r), (x + r, y + r), z, margin=32)
 
     # --- paths ---------------------------------------------------------------
-    edges = []  # (from id or -1, to id or -1, points, width, cut, coins, level or None)
+    edges = []  # (from id or -1, to id or -1, points, width, cut, level or None)
     edgeviews = []  # each one's view: "side", "path", or "" (as it is: side along a level, path if not)
     levels = []
     views = []      # in front of the levels, the camera's: no trees
@@ -394,7 +393,6 @@ def build(path, root, name=None, out=print):
             pts.append(squares[ends[1]][:2])
         w = float(prop(o.properties, "width", width))
         cut = CUTS.get(norm(prop(o.properties, "cut", "")), "")
-        coins = prop(o.properties, "coins", True)
         pview = norm(str(prop(o.properties, "view", "") or ""))
         if pview not in ("", "side", "path"):
             raise Problem("the path at %s: view is side or path" % where(*o.points()[0]))
@@ -406,17 +404,17 @@ def build(path, root, name=None, out=print):
             level = place_level(lvfile, pts, ends, o)
             curve = [pts[0], level["from"], level["to"], pts[-1]]
             levels.append(level)
-            w, cut, coins = level["width"], "", False
+            w, cut = level["width"], ""
             for seg in ([pts[0], level["from"]], [level["to"], pts[-1]]):
                 terrain.path(seg, width=w + 8, grade=24)
-            edges.append((ends[0], ends[1], curve, w, cut, coins, level))
+            edges.append((ends[0], ends[1], curve, w, cut, level))
             edgeviews.append(pview)
             continue
         curve = smooth(pts)
         for x, y in curve:
             if not (8 <= x <= W - 8 and 8 <= y <= H - 8):
                 raise Problem("the path at %s goes out of the map" % where(*o.points()[0]))
-        edges.append((ends[0], ends[1], curve, w, cut, coins, None))
+        edges.append((ends[0], ends[1], curve, w, cut, None))
         edgeviews.append(pview)
         terrain.path(curve, width=w + 8, grade=24)
     if not squares and not edges:
@@ -451,7 +449,7 @@ def build(path, root, name=None, out=print):
             d = math.hypot(px - x, py - y)
             if best is None or d - r < best[0]:
                 best = (d - r, (x, y), r, "the square %s" % label)
-        for a, b, curve, w, cut, wantcoins, lvl in edges:
+        for a, b, curve, w, cut, lvl in edges:
             if lvl:
                 continue
             for (ax, ay), (bx, by) in zip(curve, curve[1:]):
@@ -506,7 +504,7 @@ def build(path, root, name=None, out=print):
 
         def crosses(lo, hi):
             """A path (or a square, but the one it faces) goes over the box."""
-            for a, bb, curve, w, cut, wantcoins, lvl in edges:
+            for a, bb, curve, w, cut, lvl in edges:
                 for (ax, ay), (bx, by) in zip(curve, curve[1:]):
                     n = max(1, int(math.hypot(bx - ax, by - ay) // 4))
                     for k in range(n + 1):
@@ -568,7 +566,7 @@ def build(path, root, name=None, out=print):
         houses.append((b, which, frame, base, (lo, hi), o.id))
 
     # how steep the paths are, once the ground is cut level across them
-    for a, b, curve, w, cut, coins, lvl in edges:
+    for a, b, curve, w, cut, lvl in edges:
         steep = None
         for (ax, ay), (bx, by) in zip(curve, curve[1:]):
             run = math.hypot(bx - ax, by - ay)
@@ -618,7 +616,7 @@ def build(path, root, name=None, out=print):
     pal, material = tiled_building.palette(sideart)
     props = lm.Props(seed=7)
     lctx = {"out": out, "root": root, "name": name, "map": m, "props": props, "material": material,
-            "glows": set(), "doors": [], "floors": [], "fog": [], "surfaces": [], "count": 0, "coins": 0,
+            "glows": set(), "doors": [], "floors": [], "fog": [], "surfaces": [], "count": 0,
             "lights": 0, "built": 0, "ext": (EXT_FRONT, EXT_BACK)}
     zones = []
     for lvl in levels:
@@ -659,7 +657,6 @@ def build(path, root, name=None, out=print):
                     m.set_material((x0, y0, BASE), (x0 + T, y0 + T, top + 8), mat)
 
     # --- objects -----------------------------------------------------------------
-    coins = []
     start = None
     forests = []
     yards = []
@@ -698,9 +695,6 @@ def build(path, root, name=None, out=print):
                 continue
             props.place(prop(o.properties, "model", "") or TREES[len(props.placed) % len(TREES)],
                         x, y, terrain.height(x, y) - 1, scale=prop(o.properties, "scale", 100), room=24)
-        elif kind == "coin":
-            x, y = world(*o.points()[0])
-            coins.append((x, y, terrain.height(x, y) + 6))
         elif kind == "particles":
             # smoke over a chimney, a fountain, snow or leaves falling over
             # an area: on the ground under the point
@@ -724,30 +718,6 @@ def build(path, root, name=None, out=print):
             forests.append([world(*p) for p in o.points()])
         else:
             out("aviso: an object of unknown class %r at %s: left out" % (o.kind or o.name, where(o.x, o.y)))
-
-    # coins along the paths, weaving across them, outside the squares
-    for a, b, curve, w, cut, wantcoins, lvl in edges:
-        if not wantcoins:
-            continue
-        total = length(curve)
-        s0 = squares[a][2] + 30 if a >= 0 else 30
-        s1 = total - (squares[b][2] + 30 if b >= 0 else 30)
-        s = s0
-        acc, k = 0.0, 0
-        while s < s1:
-            while k < len(curve) - 2 and acc + math.hypot(curve[k + 1][0] - curve[k][0], curve[k + 1][1] - curve[k][1]) < s:
-                acc += math.hypot(curve[k + 1][0] - curve[k][0], curve[k + 1][1] - curve[k][1])
-                k += 1
-            (ax, ay), (bx, by) = curve[k], curve[k + 1]
-            seg = math.hypot(bx - ax, by - ay) or 1.0
-            t = (s - acc) / seg
-            across = (w / 2 - 6) * math.sin(s / 60.0)
-            x = ax + (bx - ax) * t - (by - ay) / seg * across
-            y = ay + (by - ay) * t + (bx - ax) / seg * across
-            coins.append((x, y, terrain.height(x, y) + 6))
-            s += 48
-    for x, y, z in coins:
-        m.add_entity("item", (x, y, z), [0, 1], name="coin")
 
     if start is None:
         if squares:
@@ -849,7 +819,7 @@ def build(path, root, name=None, out=print):
     graph = ["movepathclear"]
     for i, (x, y, r, cut, label, level) in enumerate(squares):
         graph.append("movenode %d %.1f %.1f %d %s %d" % (i + 1, x, y, r, cut or '""', level))
-    for (a, b, curve, w, cut, wantcoins, lvl), pview in zip(edges, edgeviews):
+    for (a, b, curve, w, cut, lvl), pview in zip(edges, edgeviews):
         # along a level, the camera in front of it, to the left as it goes
         graph.append('moveedge %d %d "%s" %d %s %d "%s"' % (a + 1 if a >= 0 else -1, b + 1 if b >= 0 else -1,
                                                              " ".join("%.1f %.1f" % p for p in curve), w, cut or '""',
@@ -867,7 +837,7 @@ def build(path, root, name=None, out=print):
     # the floors: the ground along the paths and on the squares, or the
     # water over it
     floors = []
-    for a, b, curve, w, cut, wantcoins, lvl in edges:
+    for a, b, curve, w, cut, lvl in edges:
         if lvl:
             # the ends, to the level; the level's own floors along it
             for seg in ([curve[0], curve[1]], [curve[2], curve[3]]):
@@ -907,8 +877,8 @@ def build(path, root, name=None, out=print):
             os.remove(p)
 
     register(root, name, out)
-    out("wrote %s: %d squares, %d paths, %d buildings, %d coins, %d actors, %d trees and plants" % (
-        os.path.join(mapdir, name + ".ogz"), len(squares), len(edges), len(houses), len(coins),
+    out("wrote %s: %d squares, %d paths, %d buildings, %d actors, %d trees and plants" % (
+        os.path.join(mapdir, name + ".ogz"), len(squares), len(edges), len(houses),
         actors.count + lctx.get("actors", 0), len(props.placed)))
     return name
 
