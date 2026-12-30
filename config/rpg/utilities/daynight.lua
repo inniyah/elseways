@@ -158,9 +158,34 @@ function daynight_apply(hour)
 	end
 	local sun, sky, ambient, bright = daynight_light(hour)
 	local yaw, pitch, up = daynight_sky(hour)
-	e.mapoverride(string.format(
-		"sunlight 0x%06X; skylight 0x%06X; ambient 0x%06X; atmobright %.3f; sunlightyaw %.2f; sunlightpitch %.2f",
-		scalecolour(sun, up), sky, ambient, bright, yaw % 360, pitch))
+	sun = scalecolour(sun, up)
+	local set = string.format("skylight 0x%06X; ambient 0x%06X; atmobright %.3f", sky, ambient, bright)
+	-- the sun's colour and where it is only when they have changed enough
+	-- to be seen: each change makes the engine light the world's bounced
+	-- light again (its radiance hints, a frame or several of work), and the
+	-- sun moves a little every quarter of a second
+	local last = daynight.sunnow
+	if not last or daynight_colourdiff(last.sun, sun) >= daynight.suncolourstep
+		or math.abs(((last.yaw - yaw + 180) % 360) - 180) >= daynight.sunstep
+		or math.abs(last.pitch - pitch) >= daynight.sunstep then
+		daynight.sunnow = { sun = sun, yaw = yaw, pitch = pitch }
+		last = daynight.sunnow
+	end
+	e.mapoverride(string.format("%s; sunlight 0x%06X; sunlightyaw %.2f; sunlightpitch %.2f",
+		set, last.sun, last.yaw % 360, last.pitch))
+end
+
+-- how much the sun's colour (in steps of 255) and place (degrees) change
+-- before they are applied (daynight_apply)
+daynight.suncolourstep = daynight.suncolourstep or 6
+daynight.sunstep = daynight.sunstep or 2
+
+function daynight_colourdiff(a, b)
+	local d = 0
+	for shift = 0, 16, 8 do
+		d = math.max(d, math.abs(((a >> shift) & 255) - ((b >> shift) & 255)))
+	end
+	return d
 end
 
 function daynight_update()
