@@ -229,3 +229,14 @@ doesn't keep the last one's.
 - The yards of a building put in a street or in the world.
 - The tops of the walls the cut goes through: dark, not a texture of their
   own.
+
+## What the cut costs
+
+A cut view draws back faces (the black section of what it opens), which
+draws every wall twice. In a cut by storeys the lids (cutcap.cpp) already
+cover all it opens, so there the back faces are left out (`cutbackfaces 1`,
+the default; 2 draws them always, as before; 0 never). Measured in the
+castle seen from above: about 2 ms less of g-buffer at 2560x1440. A cut from
+the side (streets) still draws them: there the section below the street
+floor is made of them. `nocut 1` draws the view whole, the camera where the
+cut has it, to compare.

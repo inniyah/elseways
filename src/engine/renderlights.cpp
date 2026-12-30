@@ -5235,7 +5235,11 @@ void preparegbuffer(bool depthclear)
 
 extern GLuint bbstencilmask;
 VAR(cutsectiondepth, 0, 1, 1); // the sections' depth on the cut (see rendergbuffer)
-VAR(cutbackfaces, 0, 1, 1); // (0: the cut drawn without back faces, only to measure what they cost)
+// The back faces of what a cut opens (drawn black: the section): 1, only
+// where the lids of a cut by storeys don't already cover them (cutcap.cpp),
+// as they cost much (every wall drawn twice, behind the cut too); 2, always,
+// as before the lids; 0, never (to compare)
+VAR(cutbackfaces, 0, 1, 2);
 
 void rendergbuffer(bool depthclear)
 {
@@ -5248,7 +5252,8 @@ void rendergbuffer(bool depthclear)
     if(viewcut > 0 && !drawtex)
     {
         cutcaps = true;
-        if(cutbackfaces) glDisable(GL_CULL_FACE);
+        extern bool cutlidscover();
+        if(cutbackfaces > 1 || (cutbackfaces && !cutlidscover())) glDisable(GL_CULL_FACE);
     }
 
     if(limitsky())

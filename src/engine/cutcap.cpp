@@ -153,6 +153,14 @@ void cleanupcutlids()
 // Draws the lids into the g-buffer, black and facing up, where the shaders
 // would cut it away anyway (outside the cut they are left out); the camera
 // must be above the cut
+// Whether the lids cover all the cut opens: a cut by storeys, the camera
+// above it. Then the back faces of what it cut (gnormpackdef) are hidden
+// under the lids, and needn't be drawn at all (rendergbuffer: cutbackfaces)
+bool cutlidscover()
+{
+    return cutlids && viewcut > 0 && viewcutsection && viewcutfloor >= -1e5f && worldroot && camera1->o.z > viewcutfloor + 1;
+}
+
 void rendercutlids()
 {
     if(!cutlids || viewcut <= 0 || !viewcutsection || viewcutfloor < -1e5f || !worldroot) return;
