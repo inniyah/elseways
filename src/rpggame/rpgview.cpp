@@ -1800,7 +1800,16 @@ namespace view
 
 		vec top(h->o.x, h->o.y, h->o.z + h->aboveeye + 3);
 		// grow with the distance so that it reads the same from a far camera
-		float size = clamp(camera1->o.dist(top) / 20, 2.0f, 16.0f);
+		float size = clamp(camera1->o.dist(top) / 30, 1.5f, 10.0f);
+		// and under it what E does with it (not while it is being talked to:
+		// E answers then)
+		if(!rpggui::chattingwith(h))
+		{
+			const char *verb = h->type() == ENT_CHAR ? "Talk" : h->type() == ENT_ITEM ? "Take" : h->type() == ENT_CONTAINER ? "Open" : "Use";
+			defformatstring(prompt, "[E] %s", verb);
+			particle_textcopy(top, prompt, PART_TEXT, 1, 0xC8D0D8, size * 0.7f);
+			top.z += size * 0.75f;
+		}
 		particle_textcopy(top, name, PART_TEXT, 1, 0xFFE080, size);
 	}
 

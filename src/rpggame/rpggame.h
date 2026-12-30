@@ -419,6 +419,16 @@ namespace rpggui
 	bool open();
 	void forcegui();
 	bool hotkey(int n);
+	// the conversation: a node opened (the text comes out anew, the first
+	// reply chosen); E or the gamepad's B on it (true if there is one)
+	void chatopened();
+	bool chatpick();
+	bool chattingwith(rpgent *who);
+	// a line said by someone, over their head for a while (ms; 0: as long as
+	// it takes to read)
+	void say(rpgent *who, const char *text, int ms = 0);
+	void drawbubbles();
+	void clearbubbles();
 }
 
 struct rpgentity : extentity

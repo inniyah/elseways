@@ -616,6 +616,7 @@ namespace game
 
 	void clearmap(mapinfo *map)
 	{
+		rpggui::clearbubbles();
 		colcache.setsize(0);
 		mergecache.setsize(0);
 		while(map->objs.ulen)

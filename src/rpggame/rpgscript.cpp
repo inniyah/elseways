@@ -657,6 +657,9 @@ namespace rpgscript
 
 		hover->setref(h, true);
 		view::markhover(h);
+		// what is said in passing, over the speakers' heads (as the name
+		// above, made before the frame is drawn)
+		if(!editmode && !camera::cutscene) rpggui::drawbubbles();
 	}
 
 	void doitemscript(item *invokee, rpgent *invoker, uint *code)
@@ -747,6 +750,8 @@ namespace rpgscript
 	// Utility Functions
 
 	ICOMMAND(worlduse, "", (),
+		// in a conversation: the reply chosen (or all the text at once)
+		if(rpggui::chatpick()) return;
 		if(hover && hover->getent(0) && hover->getent(0) != player1)
 		{
 			if(DEBUG_SCRIPT)
@@ -2080,11 +2085,13 @@ namespace rpgscript
 
 			if(!scr->curnode->choices.length())
 			{
-				//there are no destinations so just print the text and close...
-				game::hudline("%s: %s", t->getname(), scr->curnode->str);
+				// nothing to answer: a line said in passing, over the
+				// speaker's head, not a conversation
+				rpggui::say(t, scr->curnode->str);
 				scr->curnode->close();
 				scr->curnode = NULL;
 			}
+			else rpggui::chatopened();
 		}
 
 		if(!scr->curnode) talker->setnull(true);

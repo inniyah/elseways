@@ -474,7 +474,8 @@ function Actor:hurt(target, amount) ask(self.id, "hurt", target, amount) end
 -- puts something somewhere (a teleporter): place(target, pos)
 function Actor:place(target, pos) ask(self.id, "place", target, pos) end
 function Actor:animate(anim, ms) ask(self.id, "animate", anim, ms) end
-function Actor:say(text) ask(self.id, "say", tostring(text)) end
+-- a line said in passing, over its head for a while (ms: as long as it takes to read)
+function Actor:say(text, ms) ask(self.id, "say", tostring(text), ms) end
 function Actor:tell(id, data) ask(self.id, "tell", id, data) end
 function Actor:emit(name, data) ask(self.id, "emit", name, data) end
 -- the game's changes: give(item, n, to), take(item, n, from), pickup(by)
@@ -566,6 +567,8 @@ function game.trade(id) return done(api.trade(id)) end
 function game.fire(id) return done(api.fire(id)) end
 function game.chat(id, node) return done(api.chat(id, node or "main")) end
 function game.hud(text) engine.hudline(tostring(text)) end
+-- a line said in passing by id, over its head (ms: as long as it takes to read)
+function game.say(id, text, ms) api.say(id, tostring(text), ms) end
 function game.hurt(id, amount, by) return done(api.hurt(id, amount, by)) end
 -- puts an entity at a point, standing on it: game.place(id, {x, y, z})
 function game.place(id, pos)
@@ -723,7 +726,7 @@ function apply.watch(id, target) return api.apply(id, "watch", target) end
 function apply.attack(id, target) return api.apply(id, "attack", target) end
 function apply.stop(id) return api.apply(id, "stop") end
 function apply.animate(id, anim, ms) return api.apply(id, "animate", anim, ms) end
-function apply.say(id, text) api.say(id, text) return true end
+function apply.say(id, text, ms) api.say(id, text, ms) return true end
 function apply.tell(id, target, data)
 	local t = ensure(target)
 	if not t then return false, "no such actor" end

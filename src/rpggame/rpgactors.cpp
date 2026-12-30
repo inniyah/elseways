@@ -450,7 +450,8 @@ namespace actors
 	{
 		rpgent *d = checkent(L, 1);
 		const char *text = luaL_checkstring(L, 2);
-		if(d) game::hudline("%s: %s", d->getname() ? d->getname() : "?", text);
+		// over the speaker's head, for as long as it takes to read (ms, if given)
+		if(d) rpggui::say(d, text, int(luaL_optinteger(L, 3, 0)));
 		return 0;
 	}
 
