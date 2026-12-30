@@ -1661,6 +1661,9 @@ static void renderbatches(renderstate &cur, int pass)
     resetbatches();
 }
 
+VAR(cutprepass, 0, 1, 1);
+static Shader *nocolorcutshader = NULL;
+
 void renderzpass(renderstate &cur, vtxarray *va)
 {
     if(!cur.vattribs)
@@ -1680,7 +1683,12 @@ void renderzpass(renderstate &cur, vtxarray *va)
         xtravertsva += 3*numtris;
     }
     else xtravertsva += va->verts;
-    nocolorshader->set();
+    if(viewcut > 0)
+    {
+        if(!nocolorcutshader || !nocolorcutshader->loaded()) nocolorcutshader = lookupshaderbyname("nocolorcut");
+        if(nocolorcutshader) nocolorcutshader->set(); else nocolorshader->set();
+    }
+    else nocolorshader->set();
     drawvatris(va, 3*numtris, offset);
 }
 
@@ -1780,9 +1788,11 @@ VAR(oqgeom, 0, 1, 1);
 
 void rendergeom()
 {
-    // not while the view is cut: the depth-only pass would keep what the
-    // shaders leave out in front of the cut, and hide what is behind it
-    bool doOQ = oqfrags && oqgeom && !drawtex && viewcut <= 0, multipassing = false;
+    // While the view is cut, the depth-only pass leaves out what the cut may
+    // take away (nocolorcut, gviewcutprepass); without it (cutprepass 0) the
+    // g-buffer shades every surface drawn, one over another, as none hides
+    // what is behind it beforehand, and nothing is left out as hidden
+    bool doOQ = oqfrags && oqgeom && !drawtex && (viewcut <= 0 || cutprepass), multipassing = false;
     renderstate cur;
 
     int blends = 0;

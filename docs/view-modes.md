@@ -240,3 +240,16 @@ castle seen from above: about 2 ms less of g-buffer at 2560x1440. A cut from
 the side (streets) still draws them: there the section below the street
 floor is made of them. `nocut 1` draws the view whole, the camera where the
 cut has it, to compare.
+
+Before the g-buffer, the engine draws the world's depth alone, so that each
+pixel is then shaded once, by the surface that is seen, and asks the card
+what is hidden (occlusion queries). While the view was cut, it didn't: that
+pass knew nothing of the cut and would have kept what it takes away. Now it
+does (the shader nocolorcut, gviewcutprepass in config/glsl/shared.cfg):
+what the cut may take away doesn't go into the depth (a little more than the
+g-buffer takes, never less, or something seen would be hidden). `cutprepass
+0` goes back to no depth pass while the view is cut, to compare.
+
+And the world shaders test the cut first thing (gviewcutearly): what is
+surely cut away is thrown out before any texture is read; gnormpackdef
+decides the rest, as before.
