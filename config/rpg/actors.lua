@@ -586,8 +586,12 @@ function game.hud(text) engine.hudline(tostring(text)) end
 -- a line said in passing by id, over its head (ms: as long as it takes to read)
 function game.say(id, text, ms) api.say(id, tostring(text), ms) end
 -- what a character holds in sight: a model in its hand (tag: tag_rhand by
--- default, tag_lhand, tag_head); nil for nothing
-function game.hold(id, mdl, tag) api.hold(id, mdl or "", tag) end
+-- default, tag_lhand, tag_head; nil for nothing), and the light it gives,
+-- if any: light = { radius = 96, colour = 0xFFC080 }
+function game.hold(id, mdl, tag, light)
+	light = type(light) == "table" and light or {}
+	api.hold(id, mdl or "", tag, tonumber(light.radius) or 0, tonumber(light.colour) or 0xFFC080)
+end
 function game.hurt(id, amount, by) return done(api.hurt(id, amount, by)) end
 -- puts an entity at a point, standing on it: game.place(id, {x, y, z})
 function game.place(id, pos)
@@ -687,12 +691,13 @@ function world.holdable(base)
 	local idef = base and import("items/" .. base)
 	return type(idef) == "table" and (idef.hold == true or type(idef.hold) == "table")
 end
--- the model an item is seen held as, and at which tag (tag_rhand...)
+-- the model an item is seen held as, at which tag (tag_rhand...), and the
+-- light it gives (hold = { light = { radius, colour, night } }: a table, or nil)
 function world.holdmodel(base)
 	local idef = base and import("items/" .. base)
 	if type(idef) ~= "table" or not idef.hold then return nil end
 	local h = type(idef.hold) == "table" and idef.hold or {}
-	return h.mdl or idef.mdl, h.tag or "tag_rhand"
+	return h.mdl or idef.mdl, h.tag or "tag_rhand", type(h.light) == "table" and h.light or nil
 end
 -- an item's name, from its definition (its base if it has none)
 function world.itemname(base)

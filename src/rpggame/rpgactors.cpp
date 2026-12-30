@@ -455,17 +455,22 @@ namespace actors
 		return 0;
 	}
 
-	// hold(id, model, tag): what a character holds in sight, a model at
-	// its tag (tag_rhand by default); nil or "" for nothing
+	// hold(id, model, tag, radius, colour): what a character holds in
+	// sight, a model at its tag (tag_rhand by default; nil or "" for
+	// nothing), and the light it gives (radius, 0 none; colour 0xRRGGBB)
 	static int api_hold(lua_State *L)
 	{
 		rpgent *d = checkent(L, 1);
 		const char *mdl = luaL_optstring(L, 2, ""), *tag = luaL_optstring(L, 3, "tag_rhand");
+		float radius = float(luaL_optnumber(L, 4, 0));
+		int colour = int(luaL_optinteger(L, 5, 0xFFC080));
 		if(d && d->type() == ENT_CHAR)
 		{
 			rpgchar *c = (rpgchar *) d;
 			copystring(c->holdmdl, mdl);
 			copystring(c->holdtag, tag);
+			c->holdlight = vec4(((colour >> 16) & 0xFF) / 255.0f, ((colour >> 8) & 0xFF) / 255.0f, (colour & 0xFF) / 255.0f, mdl[0] ? max(radius, 0.0f) : 0);
+			if(c->holdlight.w <= 0) c->holdpos = vec(0, 0, -1e9f);
 		}
 		return 0;
 	}

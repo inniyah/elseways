@@ -1765,6 +1765,9 @@ struct rpgchar : rpgent
 	// Lua): a model in its hand ("" none), and which hand (tag_rhand...);
 	// not saved: the game puts it back from what it holds
 	string holdmdl, holdtag;
+	// and the light it gives (a lantern): colour (0-1) and radius (w, 0
+	// none), from where the hand is (holdpos, as last drawn; z -1e9 not yet)
+	vec4 holdlight; vec holdpos;
 
 	//AI functions
 
@@ -1806,6 +1809,8 @@ struct rpgchar : rpgent
 		mana = base.getmaxmp();
 		loopi(SLOT_NUM * 2) emitters[i] = vec(-1, -1, -1);
 		holdmdl[0] = '\0';
+		holdlight = vec4(0, 0, 0, 0);
+		holdpos = vec(0, 0, -1e9f);
 		copystring(holdtag, "tag_rhand");
 	}
 	~rpgchar()

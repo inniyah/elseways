@@ -680,6 +680,7 @@ void rpgchar::render(int flags)
 		}
 	}
 	if(holdmdl[0]) attachments.add(modelattach(holdtag, holdmdl));
+	if(holdlight.w > 0) attachments.add(modelattach(holdtag, &holdpos));
 	attachments.add(modelattach()); //delimitor
 
 	if(aiflags & AI_ANIM) hold = (forceanim & ANIM_INDEX) | ANIM_LOOP;

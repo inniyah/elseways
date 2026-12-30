@@ -93,19 +93,30 @@ local function label(name, default)
 	return (v and v ~= "") and v or default
 end
 
+-- whether it is dark out: night, by the day and night script (a light
+-- with night = true is lit only then); dark always without it
+function held.dark()
+	if type(daynight_hour) ~= "function" or type(daynight) ~= "table" then return true end
+	local h = daynight_hour()
+	return h < (daynight.sunrise or 6) + 0.5 or h > (daynight.sunset or 19.5) - 0.5
+end
+
 -- what the player is seen holding: the held item's model in their hand
--- (world.holdmodel), changed only when it changes
-local shown, shownby = nil, nil
+-- (world.holdmodel), and its light (a lantern's: at night, if it says so),
+-- changed only when it changes
+local shown, shownby, shownat = nil, nil, 0
 local function show()
 	local p = world.player()
 	if not p then return end
 	local cur = held.current()
-	local mdl, tag = nil, nil
-	if cur then mdl, tag = world.holdmodel(cur) end
-	local now = tostring(mdl) .. "|" .. tostring(tag)
-	if now == shown and p == shownby then return end
-	shown, shownby = now, p
-	game.hold(p, mdl, tag)
+	local mdl, tag, light = nil, nil, nil
+	if cur then mdl, tag, light = world.holdmodel(cur) end
+	if light and light.night and not held.dark() then light = nil end
+	local now = tostring(mdl) .. "|" .. tostring(tag) .. "|" .. (light and tostring(light.radius) or "")
+	-- (and again every second: a map or a saved game loaded holds nothing)
+	if now == shown and p == shownby and math.abs(world.time() - shownat) < 1000 then return end
+	shown, shownby, shownat = now, p, world.time()
+	game.hold(p, mdl, tag, light)
 end
 
 -- bottom left: the item in hand, how to use it and change it; above it, a

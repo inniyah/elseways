@@ -4,6 +4,7 @@ namespace game
 {
 	VARP(projallowlight, 0, 1, 1);
 	VARP(editdrawgame, 0, 0, 1);
+	FVAR(holdlightdrop, 0, 5, 100); // how far under the hand a held light is (the lantern's middle)
 	void adddynlights()
 	{
 		if(!curmap || (editmode && !editdrawgame)) return;
@@ -24,6 +25,21 @@ namespace game
 
 				adddynlight(pos, radius, col);
 			}
+		}
+
+		// what characters hold that gives light (a lantern, game.hold): from
+		// a little under the hand, where the lantern hangs, flickering a
+		// little; the world casts its shadows, the characters don't (theirs
+		// would be drawn again every frame, and the one holding it would
+		// hide it)
+		loopv(curmap->objs) if(curmap->objs[i]->type() == ENT_CHAR)
+		{
+			rpgchar *c = (rpgchar *) curmap->objs[i];
+			if(c->holdlight.w <= 0 || c->holdpos.z < -1e8f || c->state != CS_ALIVE) continue;
+			float t = lastmillis / 1000.0f + i * 1.7f,
+				k = 1 + 0.04f * sinf(t * 7.3f) + 0.03f * sinf(t * 13.1f + 1.3f) + 0.02f * sinf(t * 23.7f);
+			vec pos = vec(c->holdpos).sub(vec(0, 0, holdlightdrop * c->getscale()));
+			adddynlight(pos, c->holdlight.w * k, vec(c->holdlight.x, c->holdlight.y, c->holdlight.z).mul(k), 0, 0, L_NODYNSHADOW);
 		}
 
 		if(!projallowlight)

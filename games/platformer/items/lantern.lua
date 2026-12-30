@@ -4,6 +4,7 @@ return item {
 	name = "Lantern",
 	description = "An old oil lantern, still with some oil in it.",
 	mdl = "harmos/lantern",
-	hold = { mdl = "harmos/hand_lantern" }, -- (seen carried, hanging from the hand)
+	-- seen carried, hanging from the hand; and at night, lit
+	hold = { mdl = "harmos/hand_lantern", light = { radius = 96, colour = 0xFFB060, night = true } },
 	script = "lantern",
 }
