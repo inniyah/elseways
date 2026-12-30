@@ -126,6 +126,7 @@ namespace view
 	FVAR(camcutroof, 0, 256, 4096);    // with sidecut 1: how high above the player a roof makes a place indoors
 	FVAR(camliftmax, 0, 40, 80);       // the camera raised over what hides the player (sidelift, pathlift): how many degrees at most
 	FVAR(camliftwide, 0, 32, 256);
+	VAR(camliftnarrow, 0, 400, 5000);    // raised, how long what hides the player must be narrow (ms) to come down
 	// with moveprofile 3, off the paths and squares (yard, interior): a
 	// chase camera, the mouse turning it round the player and up and down,
 	// kept in front of walls; its pitch, dist, height and fov are the mode's
@@ -247,6 +248,7 @@ namespace view
 	static float liftnow = 0;   // degrees the camera is raised by to see the player
 	static float liftheld = 0;  // the lift wanted lately, and when
 	static int liftheldmillis = 0;
+	static int liftnarrowmillis = -1; // since when what hides the player, while raised, is narrow
 	static bool pathcamset = false;
 
 	static float freeyaw = 0, freepitch = 0, freemoveyaw = 0, freeup = 0, freeturn = 0;
@@ -269,6 +271,7 @@ namespace view
 		pathat = -1;
 		jumpsused = 0;
 		liftnow = liftheld = 0;
+		liftnarrowmillis = -1;
 	}
 
 	// on respawning or teleporting: the paths stay
@@ -1199,7 +1202,9 @@ namespace view
 		// Not indoors where the view is cut: the cut shows the player there
 		float wantlift = 0;
 		int lift = curview == VIEW_SIDE ? sidelift : curview == VIEW_PATH ? pathlift : curview == VIEW_AREA && !free ? arealift : 0;
-		if(effectivemove() == 3 && lift && cutamount <= 0 && dist > 0 && !(cutting && indoors) && !zones.inrange(curzone))
+		// (nor while one view changes to another: out of a building's door,
+		// its sides would seem a wall to rise over)
+		if(effectivemove() == 3 && lift && cutamount <= 0 && dist > 0 && !(cutting && indoors) && !zones.inrange(curzone) && blendmillis < 0)
 		{
 			// only what stands in front of the strip (or the node): what is in
 			// it (crates, steps) is where the player plays, and the player may
@@ -1225,15 +1230,20 @@ namespace view
 			};
 			// only over what is wide, as a hill or a wall: not a column or a
 			// post, which hide the player a moment as the player goes by, and
-			// beside which the camera sees along the path. Once up, it stays
-			// up while the player is hidden from below: the edge of a hill,
-			// going by, would make it seem narrow and wide by turns, and the
-			// camera jump up again and again
+			// beside which the camera sees along the path. Once up, it comes
+			// down for what is narrow only when it has been so a while: the
+			// edge of a hill, going by, would seem narrow and wide by turns,
+			// and the camera go up and down again and again
 			vec cam0 = vec(camfocus).sub(vec(yawnow * RAD, pitchnow * RAD).mul(dist));
 			bool narrow = false;
-			if(liftnow < 1)
-				for(int s = -1; s <= 1 && !narrow; s += 2)
-					if(sees(vec(waist).add(vec(side).mul(s * camliftwide)), cam0)) narrow = true;
+			for(int s = -1; s <= 1 && !narrow; s += 2)
+				if(sees(vec(waist).add(vec(side).mul(s * camliftwide)), cam0)) narrow = true;
+			if(!narrow) liftnarrowmillis = -1;
+			else if(liftnow >= 1)
+			{
+				if(liftnarrowmillis < 0 || lastmillis < liftnarrowmillis) liftnarrowmillis = lastmillis;
+				if(lastmillis - liftnarrowmillis < camliftnarrow) narrow = false;
+			}
 			if(!narrow) for(float lift = 0; lift <= camliftmax; lift += 5)
 			{
 				vec cam = vec(camfocus).sub(vec(yawnow * RAD, (pitchnow - lift) * RAD).mul(dist));

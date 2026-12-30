@@ -69,6 +69,10 @@ WALKS = [
      [("hold", (0, -1), 3.0)], ["side"]),
     ("brushing the castle's gate", None, (960, 935, 200),
      [("hold", (1, 0), 0.6), ("hold", (-1, 0), 0.6), ("wait", 0.5)], ["side"]),
+    # out of the castle's gate into the street, then behind the column by
+    # it: the camera stays level (the column hides the player a moment)
+    ("out of the county's castle, behind a column", None, (960, 900, 180),
+     [("go", (960, 942), 3.0), ("go", (1024, 942), 3.0), ("wait", 2.0)], ["interior", "side"], "level"),
     ("a path of the world", None, (478, 624, 175),
      [("hold", (0, -1), 2.0)], ["path"]),
     ("the map's view, and back", None, (340, 948, 200),
@@ -151,10 +155,17 @@ def towards(client, to):
     return (dx / n, dy / n) if n >= 8 else None
 
 
-def check(samples, expected, keep=False):
-    """What is wrong with these frames: jumps, the views gone through, and
-    (keep) the camera pulled in to the player."""
+def check(samples, expected, keep=False, level=False):
+    """What is wrong with these frames: jumps, the views gone through, (keep)
+    the camera pulled in to the player, and (level) the camera raised over
+    what hides the player in the last view (sidelift)."""
     problems = []
+    if level:
+        last = [sm["pitch"] for sm in samples if sm["view"] == expected[-1] and sm["blend"] < 0]
+        if os.environ.get("VIEWTEST_DEBUG"):
+            print("    pitches: " + " ".join("%.0f" % p for p in last))
+        if last and max(last) - min(last) > 10:
+            problems.append("the camera tilted from %.0f to %.0f degrees" % (max(last), min(last)))
     if keep and samples:
         dists = [math.dist(s["cam"], s["player"]) for s in samples]
         if os.environ.get("VIEWTEST_DEBUG"):
@@ -188,6 +199,7 @@ def main(argv):
     ap.add_argument("--root", default=os.path.dirname(HERE), help="the game's data (the repository)")
     ap.add_argument("--shots", help="a screenshot at each walk into this folder")
     ap.add_argument("--visible", action="store_true", help="on the screen, not under xvfb-run")
+    ap.add_argument("--only", help="only the walks whose names have this in them")
     ap.add_argument("--set", nargs=2, action="append", default=[], metavar=("NAME", "VALUE"),
                     help="a variable of the game, before the walks (viewblendtime 0, say)")
     args = ap.parse_args(argv)
@@ -203,9 +215,18 @@ def main(argv):
         time.sleep(4)
         for k, v in args.set:
             client.exec("%s %s" % (k, v))
+        onmap = None
         for walk in WALKS:
             name, mapname, place, steps, expected = walk[:5]
+            # (--only: the walks named so, each on its map)
+            if mapname:
+                onmap = mapname
+            if args.only and args.only not in name:
+                continue
+            if args.only and not mapname:
+                mapname = onmap
             keep = "keep" in walk[5:]
+            level = "level" in walk[5:]
             if mapname:
                 client.exec("map %s" % mapname)
                 time.sleep(5)
@@ -243,7 +264,7 @@ def main(argv):
                                     "player": tuple(float(m.group(i)) for i in (3, 4, 5)),
                                     "yaw": float(m.group(9)), "pitch": float(m.group(10)),
                                     "blend": int(m.group(15))})
-            problems, views = check(samples, expected, keep)
+            problems, views = check(samples, expected, keep, level)
             if not samples:
                 problems = ["no frames: camtrace said nothing"]
             print("%-40s %s  (%d frames: %s)" % (name, "ok" if not problems else "FAILED", len(samples),

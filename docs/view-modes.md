@@ -139,7 +139,11 @@ pitch: how far it looks down; dist: how far it keeps from what it looks at;
 height: that point is this far over the player's eyes (on a path, over its
 middle); fov: its field of view (0: the player's own); lift: on paths and
 in squares, where nothing is cut, it rises over the hills and walls that
-hide the player, by `camliftmax` degrees at most. A building (`movezone`)
+hide the player, by `camliftmax` degrees at most: not over what is narrow
+(a column, a post: the player seen `camliftwide` to either side), and once
+up, it comes down when what hides the player has been narrow for
+`camliftnarrow` ms; not while one view changes to another (out of a
+building's door, its sides would seem a wall). A building (`movezone`)
 may have its own storey, pitch and dist (0: the mode's).
 
 The chase camera of yards and interiors goes on a leash (`freecam`,
