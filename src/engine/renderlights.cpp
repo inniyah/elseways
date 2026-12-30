@@ -5235,6 +5235,7 @@ void preparegbuffer(bool depthclear)
 
 extern GLuint bbstencilmask;
 VAR(cutsectiondepth, 0, 1, 1); // the sections' depth on the cut (see rendergbuffer)
+VAR(cutbackfaces, 0, 1, 1); // (0: the cut drawn without back faces, only to measure what they cost)
 
 void rendergbuffer(bool depthclear)
 {
@@ -5247,7 +5248,7 @@ void rendergbuffer(bool depthclear)
     if(viewcut > 0 && !drawtex)
     {
         cutcaps = true;
-        glDisable(GL_CULL_FACE);
+        if(cutbackfaces) glDisable(GL_CULL_FACE);
     }
 
     if(limitsky())
