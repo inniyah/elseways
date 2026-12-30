@@ -473,6 +473,62 @@ def characters():
     cfg = open(os.path.join(d, "iqm.cfg")).read()
     assert 'iqmanim "idle" mannequin.iqm:Idle_Loop' in cfg and "iqmtag rhand tag_rhand" in cfg and "mdlyaw 0" in cfg, cfg
     assert os.path.exists(os.path.join(d, "skin.png"))
+
+    def meshes(path):
+        data = open(path, "rb").read()
+        h = struct.unpack_from("<16s27I", data, 0)
+        text = data[h[5]:h[5] + h[4]]
+        names = [text[o:text.index(b"\0", o)].decode() for o in
+                 (struct.unpack_from("<6I", data, h[7] + 24 * k)[0] for k in range(h[6]))]
+        kinds = [struct.unpack_from("<5I", data, h[10] + 20 * k)[0] for k in range(h[8])]
+        return names, kinds
+    here = os.path.join(HERE, "characters", "mannequin")
+    clips = os.path.join(HERE, "autorig", "animations", "quaternius", "clips_humanoid", "Idle_Loop.yaml")
+
+    # dressed by parts: one texture of the parts' colours, by UVs
+    work = tempfile.mkdtemp()
+    with open(os.path.join(work, "character.yaml"), "w") as f:
+        f.write("name: parts\nmesh: %s\nrig: %s\nlicense: CC0-1.0\nanimations:\n  - files: %s\n"
+                "engine:\n  colours: {skin: '#C8946A', shirt: '#336699'}\n  parts: {neck: shirt}\n"
+                % (os.path.join(here, "mannequin.obj"), os.path.join(here, "mannequin_weights.npz"), clips))
+    model = make_character.build(os.path.join(work, "character.yaml"), root, cache, out=said.append)
+    d = os.path.join(root, "media", "models", *model.split("/"))
+    names, kinds = meshes(os.path.join(d, "parts.iqm"))
+    assert names == ["body"] and 1 in kinds, (names, kinds)
+    assert "iqmskin body skin.png" in open(os.path.join(d, "iqm.cfg")).read()
+    assert struct.unpack_from(">II", open(os.path.join(d, "skin.png"), "rb").read(), 16) == (20, 4)
+
+    # the OBJ's own UVs and materials: a mesh for each, with its texture or colour
+    obj = open(os.path.join(here, "mannequin.obj")).read().split("\n")
+    nv = sum(1 for l in obj if l.startswith("v "))
+    out, nf = ["mtllib dressed.mtl"], 0
+    for l in obj:
+        if l.startswith("f "):
+            nf += 1
+            if nf == 1:
+                out.append("usemtl cloth")
+            out.append("f " + " ".join("%s/%s" % (t.split("/")[0], t.split("/")[0]) for t in l.split()[1:]))
+        elif l.startswith("v "):
+            out.append(l)
+    half = len(out) // 2
+    out.insert(half, "usemtl skin")
+    out[1:1] = ["vt %g %g" % (k / nv, 0.5) for k in range(nv)]
+    with open(os.path.join(work, "dressed.obj"), "w") as f:
+        f.write("\n".join(out) + "\n")
+    with open(os.path.join(work, "dressed.mtl"), "w") as f:
+        f.write("newmtl cloth\nmap_Kd cloth.png\nnewmtl skin\nKd 0.8 0.6 0.4\n")
+    make_character.png(os.path.join(work, "cloth.png"), (40, 60, 120))
+    with open(os.path.join(work, "dressed.yaml"), "w") as f:
+        f.write("name: dressed\nmesh: dressed.obj\nrig: %s\nlicense: CC0-1.0\nanimations:\n  - files: %s\n"
+                % (os.path.join(here, "mannequin_weights.npz"), clips))
+    model = make_character.build(os.path.join(work, "dressed.yaml"), root, cache, out=said.append)
+    d = os.path.join(root, "media", "models", *model.split("/"))
+    names, kinds = meshes(os.path.join(d, "dressed.iqm"))
+    assert names == ["cloth", "skin"] and 1 in kinds, (names, kinds)
+    cfg = open(os.path.join(d, "iqm.cfg")).read()
+    assert "iqmskin cloth cloth.png" in cfg and "iqmskin skin skin.png" in cfg, cfg
+    assert os.path.exists(os.path.join(d, "cloth.png")) and os.path.exists(os.path.join(d, "skin.png"))
+    shutil.rmtree(work)
     shutil.rmtree(root)
     shutil.rmtree(cache)
     return "characters: ok"

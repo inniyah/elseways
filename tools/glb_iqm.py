@@ -77,7 +77,12 @@ class Glb:
         return out
 
 
-def convert(src, dst, scale):
+def convert(src, dst, scale, surfaces=None):
+    """The GLB src as the IQM dst. surfaces, if given, makes the mesh's
+    surfaces from its vertices: surfaces(joints' names, joints, weights)
+    gives a list of (mesh name, vertices: the GLB's they are, uv: theirs,
+    triangles: in them), each a mesh of the IQM with its own skin; else
+    the GLB's one mesh is "body", with its own UVs if it has them."""
     g = Glb(src)
     js = g.json
     nodes = js["nodes"]
@@ -91,7 +96,6 @@ def convert(src, dst, scale):
                 parent[order[c]] = i
     if any(p >= i for i, p in enumerate(parent)):
         raise ValueError("%s: a joint before its parent" % src)
-    names = [nodes[n].get("name", "joint%d" % i) for i, n in enumerate(joints)]
     rest_t = np.array([nodes[n].get("translation", [0, 0, 0]) for n in joints], dtype=np.float64)
     rest_r = np.array([nodes[n].get("rotation", [0, 0, 0, 1]) for n in joints], dtype=np.float64)
 
@@ -105,6 +109,25 @@ def convert(src, dst, scale):
     ji = g.accessor(at["JOINTS_0"]).astype(int)
     jw = g.accessor(at["WEIGHTS_0"])
     tris = g.accessor(prim["indices"]).astype(np.uint32).reshape(-1, 3)
+    names = [nodes[n].get("name", "joint%d" % i) for i, n in enumerate(joints)]
+    # the surfaces: the GLB's vertices again, once for each UV they have
+    meshes = [("body", 0, len(pos), 0, len(tris))]
+    if surfaces is not None:
+        parts = surfaces(names, ji, jw)
+        meshes, vs, uvs, ts, nv0, nt0 = [], [], [], [], 0, 0
+        for mname, verts, puv, ptris in parts:
+            verts, ptris = np.asarray(verts, int), np.asarray(ptris, int).reshape(-1, 3)
+            meshes.append((mname, nv0, len(verts), nt0, len(ptris)))
+            vs.append(verts)
+            uvs.append(np.asarray(puv, np.float64).reshape(-1, 2))
+            ts.append(ptris + nv0)
+            nv0 += len(verts)
+            nt0 += len(ptris)
+        sel = np.concatenate(vs)
+        pos, ji, jw = pos[sel], ji[sel], jw[sel]
+        norm = norm[sel] if norm is not None else None
+        uv = np.concatenate(uvs)
+        tris = np.concatenate(ts).astype(np.uint32)
     if len(pos) > 0x10000:
         raise ValueError("%s: %d vertices; the engine takes 65536 in a mesh" % (src, len(pos)))
     # weights in bytes, adding up to 255
@@ -163,7 +186,7 @@ def convert(src, dst, scale):
         text += s.encode("utf-8") + b"\0"
         return o
     jn = [name(n) for n in names]
-    mesh_name, mat_name = name("body"), name("skin")
+    mesh_names = [(name(mn), name(mn)) for mn, _, _, _, _ in meshes]
     an = [name(a[0]) for a in anims]
 
     # the frames: each joint's channels over all the animations
@@ -220,7 +243,8 @@ def convert(src, dst, scale):
         placed.append((kind, fmt, size, place(blob)))
     ofs_vertexarrays = place(b"".join(struct.pack("<5I", k, 0, f, s, o) for k, f, s, o in placed))
     ofs_triangles = place(tris.astype("<u4").tobytes())
-    ofs_meshes = place(struct.pack("<6I", mesh_name, mat_name, 0, nv, 0, len(tris)))
+    ofs_meshes = place(b"".join(struct.pack("<6I", mesh_names[k][0], mesh_names[k][1], v0, vn, t0, tn)
+                                for k, (_, v0, vn, t0, tn) in enumerate(meshes)))
     ofs_joints = place(b"".join(struct.pack("<Ii3f4f3f", jn[j], parent[j], *rest_t2[j], *rest_r2[j], 1, 1, 1)
                                 for j in range(nj)))
     ofs_poses = place(b"".join(struct.pack("<iI10f10f", p[0], p[1], *p[2], *p[3]) for p in poses))
@@ -231,13 +255,13 @@ def convert(src, dst, scale):
     ofs_anims = place(bytes(ab))
     ofs_frames = place(bytes(framedata))
     header = struct.pack("<16s27I", b"INTERQUAKEMODEL\0", 2, len(out), 0,
-                         len(text), ofs_text, 1, ofs_meshes, len(placed), nv, ofs_vertexarrays,
+                         len(text), ofs_text, len(meshes), ofs_meshes, len(placed), nv, ofs_vertexarrays,
                          len(tris), ofs_triangles, 0, nj, ofs_joints, nj, ofs_poses,
                          len(anims), ofs_anims, len(allt) if anims else 0, numchan, ofs_frames, 0, 0, 0, 0, 0)
     out[:124] = header
     with open(dst, "wb") as f:
         f.write(out)
-    return {"joints": names, "vertices": nv, "triangles": len(tris),
+    return {"joints": names, "vertices": nv, "triangles": len(tris), "meshes": [mm[0] for mm in meshes],
             "animations": [(a[0], len(a[1]), a[3], a[4]) for a in anims],
             "height": float(pos[:, 2].max() - pos[:, 2].min())}
 

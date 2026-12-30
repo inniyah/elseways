@@ -595,7 +595,13 @@ It writes `media/models/harmos/characters/NAME/`: `NAME.iqm` (the mesh, the
 skeleton and the animations, by `glb_iqm.py` from autorig's GLB), `iqm.cfg`
 (the game's animations by name: `idle` from `Idle_Loop`, `forward` from
 `Walk_Loop`...; tags for what it holds and wears, `tag_rhand`...) and its
-skin (one colour: the meshes have no UVs yet). A character's definition
+skins. A mesh with UVs (`vt` in the OBJ) keeps them: each of its materials
+(`usemtl`; in its `.mtl`, `map_Kd` is the texture, or `Kd` a colour) is a
+mesh of its own with its texture, copied next to the model. A mesh with no
+UVs is painted by the parts of the body: `engine: colours: {skin, shirt,
+trousers, shoes}`, each part the joints that move it most (`PARTS` in
+`make_character.py`; `parts: {neck: shirt}` moves a joint to another), or
+one colour all over (`colour`). A character's definition
 uses it with `mdl = "harmos/characters/NAME"`. When the manifest asks for
 the rig to be computed (`rig: {family: human}`), it takes some seconds,
 and it is kept in `~/.cache/harmos-characters` with autorig's GLB, made

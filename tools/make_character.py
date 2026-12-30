@@ -15,8 +15,18 @@ height, animations, license, attribution), and engine: for the game:
       model: harmos/characters/NAME   # under media/models (by default)
       scale: 10                       # units of the game in a metre
       yaw: 0                          # turned so that it faces forward (autorig's do)
-      colour: "#B08060"               # one colour all over (no UVs yet)
-      texture: path.png               # or a texture, by the model's UVs
+      colour: "#B08060"               # one colour all over, for a mesh with no UVs
+      colours:                        # or one for each part of the body (PARTS)
+        skin: "#C8946A"
+        shirt: "#7A8C6A"
+        trousers: "#5A4A3A"
+        shoes: "#3A2E26"
+      parts: {neck: shirt}            # a joint in another part than PARTS says
+      texture: path.png               # for a mesh with UVs and no material's own
+
+A mesh with UVs (vt in the OBJ) keeps them: each of its materials (usemtl,
+its .mtl's map_Kd, or Kd as a colour) is a mesh of the IQM with its own
+texture, copied next to it.
       anims:                          # the game's names (src/rpggame/rpggame.h)
         idle: Idle_Loop               # an animation of the manifest
         forward: [Walk_Loop, 36]      # and its frames a second (its own)
@@ -109,6 +119,184 @@ def colour(text):
     return ((v >> 16) & 255, (v >> 8) & 255, v & 255)
 
 
+# What each part of the body is dressed in, for a mesh with no UVs of its
+# own: the joint that moves most of a face says which (autorig's humanoid
+# template's names), and the part's colour, engine.colours, paints it
+PARTS = {
+    "skin": ("head", "neck", "lwrist", "rwrist", "lhand", "rhand"),
+    "shirt": ("shoulders", "back", "lshoulder", "rshoulder", "lelbow", "relbow"),
+    "trousers": ("hips", "lthigh", "rthigh", "lknee", "rknee"),
+    "shoes": ("lankle", "rankle", "lfoot", "rfoot"),
+}
+PART_COLOURS = {"skin": "#C8946A", "shirt": "#7A8C6A", "trousers": "#5A4A3A", "shoes": "#3A2E26", "body": "#B08060"}
+
+
+def read_obj(path):
+    """The OBJ's faces, fan-triangulated as autorig reads them: each
+    triangle's vertices (the file's numbering), UVs (or None) and material."""
+    nv, uvs, tris, mat, mtllibs = 0, [], [], None, []
+    with open(path, "r", encoding="utf-8", errors="replace") as fh:
+        for line in fh:
+            parts = line.split()
+            if not parts:
+                continue
+            if parts[0] == "v":
+                nv += 1
+            elif parts[0] == "vt":
+                uvs.append([float(x) for x in parts[1:3]])
+            elif parts[0] == "usemtl":
+                mat = " ".join(parts[1:])
+            elif parts[0] == "mtllib":
+                mtllibs.append(" ".join(parts[1:]))
+            elif parts[0] == "f":
+                vi, ti = [], []
+                for tok in parts[1:]:
+                    f = tok.split("/")
+                    i = int(f[0])
+                    vi.append(i - 1 if i > 0 else nv + i)
+                    if len(f) > 1 and f[1]:
+                        j = int(f[1])
+                        ti.append(j - 1 if j > 0 else len(uvs) + j)
+                    else:
+                        ti.append(None)
+                for k in range(1, len(vi) - 1):
+                    c = (0, k, k + 1)
+                    tris.append(([vi[x] for x in c], [ti[x] for x in c], mat))
+    return uvs, tris, mtllibs
+
+
+def read_mtl(path):
+    """Each material's texture (map_Kd) and colour (Kd)."""
+    mats, cur = {}, None
+    if not os.path.exists(path):
+        return mats
+    with open(path, "r", encoding="utf-8", errors="replace") as fh:
+        for line in fh:
+            parts = line.split()
+            if not parts:
+                continue
+            if parts[0] == "newmtl":
+                cur = mats.setdefault(" ".join(parts[1:]), {})
+            elif cur is not None and parts[0] == "map_Kd":
+                cur["texture"] = parts[-1]
+            elif cur is not None and parts[0] == "Kd":
+                cur["colour"] = tuple(int(round(min(max(float(x), 0), 1) * 255)) for x in parts[1:4])
+    return mats
+
+
+def mesh_name(text):
+    out = "".join(c if c.isalnum() or c in "_-" else "_" for c in str(text))
+    return out or "body"
+
+
+def surfaces(manifest, m, eng, mdir):
+    """How the character is dressed: the OBJ's own UVs and materials (each
+    a mesh with its texture, or its colour), or, with none, a colour for
+    each part of the body (engine.colours, PARTS), or one all over
+    (engine.colour). Gives glb_iqm's surfaces and the skins (mesh, file)."""
+    import numpy as np
+    uvs, tris, mtllibs = read_obj(m.mesh)
+    # the GLB keeps the OBJ's vertices that faces use, in its order (autorig)
+    used = np.unique(np.array([t[0] for t in tris], np.int64).ravel())
+    remap = {int(v): k for k, v in enumerate(used)}
+    here = os.path.dirname(os.path.abspath(m.mesh))
+    textured = uvs and all(None not in t[1] for t in tris)
+    skins = []
+
+    def solid(path, rgb):
+        png(path, rgb)
+        return os.path.basename(path)
+
+    if textured and not eng.get("colours"):
+        mats = {}
+        for lib in mtllibs:
+            mats.update(read_mtl(os.path.join(here, lib)))
+        groups = {}
+        for t in tris:
+            groups.setdefault(t[2], []).append(t)
+        names = {}
+        for mat, group in groups.items():
+            mn = mesh_name(mat or "body")
+            while mn in names.values():
+                mn += "_"
+            names[mat] = mn
+            info = mats.get(mat, {})
+            tex = info.get("texture") or (eng.get("texture") if len(groups) == 1 else None)
+            if tex:
+                src = os.path.join(os.path.dirname(os.path.abspath(manifest)) if tex == eng.get("texture") else here, tex)
+                dst = os.path.join(mdir, mn + os.path.splitext(src)[1].lower())
+                with open(src, "rb") as a, open(dst, "wb") as b:
+                    b.write(a.read())
+                skins.append((mn, os.path.basename(dst)))
+            else:
+                skins.append((mn, solid(os.path.join(mdir, mn + ".png"),
+                                        info.get("colour") or colour(eng.get("colour", PART_COLOURS["body"])))))
+
+        def make(names_, ji, jw):
+            out = []
+            for mat, group in groups.items():
+                corners, verts, puv, ptris = {}, [], [], []
+                for vi, ti, _ in group:
+                    tri = []
+                    for v, t in zip(vi, ti):
+                        key = (v, t)
+                        if key not in corners:
+                            corners[key] = len(verts)
+                            verts.append(remap[v])
+                            u = uvs[t]
+                            puv.append((u[0], 1.0 - u[1]))   # the OBJ's v goes up, the engine's down
+                        tri.append(corners[key])
+                    ptris.append(tri)
+                out.append((names[mat], verts, puv, ptris))
+            return out
+        return make, skins
+
+    # no UVs: a colour for each part, side by side in one small texture
+    given = {str(k): v for k, v in (eng.get("colours") or {}).items()}
+    if not given:
+        rgb = colour(eng.get("colour", PART_COLOURS["body"]))
+        return None, [("body", solid(os.path.join(mdir, "skin.png"), rgb))]
+    order = list(PARTS) + ["body"]
+    cols = [colour(given.get(p, PART_COLOURS[p])) for p in order]
+    cell = 4
+    raw = b"".join(b"\0" + b"".join(bytes(c) * cell for c in cols) for _ in range(cell))
+    path = os.path.join(mdir, "skin.png")
+    with open(path, "wb") as f:
+        def chunk(kind, data):
+            return struct.pack(">I", len(data)) + kind + data + struct.pack(">I", zlib.crc32(kind + data) & 0xFFFFFFFF)
+        f.write(b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", struct.pack(">IIBBBBB", cell * len(cols), cell, 8, 2, 0, 0, 0))
+                + chunk(b"IDAT", zlib.compress(raw)) + chunk(b"IEND", b""))
+    skins.append(("body", "skin.png"))
+    extra = {str(k): str(v) for k, v in (eng.get("parts") or {}).items()}   # joint: part
+
+    def make(names_, ji, jw):
+        part_of = {}
+        for j, n in enumerate(names_):
+            p = extra.get(n) or next((p for p, js in PARTS.items() if n in js), "body")
+            part_of[j] = order.index(p)
+        corners, verts, puv, ptris = {}, [], [], []
+        for vi, _, _ in tris:
+            g = [remap[v] for v in vi]
+            # the joint that moves the face most
+            score = {}
+            for v in g:
+                for k in range(4):
+                    score[int(ji[v, k])] = score.get(int(ji[v, k]), 0) + float(jw[v, k])
+            p = part_of.get(max(score, key=score.get), order.index("body"))
+            u = ((p + 0.5) / len(order), 0.5)
+            tri = []
+            for v in g:
+                key = (v, p)
+                if key not in corners:
+                    corners[key] = len(verts)
+                    verts.append(v)
+                    puv.append(u)
+                tri.append(corners[key])
+            ptris.append(tri)
+        return [("body", verts, puv, ptris)]
+    return make, skins
+
+
 def build(manifest, root, cache=None, out=print):
     from autorig import assetbuild as ab
     m = ab.Manifest(manifest)
@@ -126,7 +314,12 @@ def build(manifest, root, cache=None, out=print):
     mdir = os.path.join(root, "media", "models", *model.split("/"))
     os.makedirs(mdir, exist_ok=True)
     scale = float(eng.get("scale", 10))
-    got = glb_iqm.convert(glb, os.path.join(mdir, m.name + ".iqm"), scale)
+    # (what an earlier build left: textures of meshes it no longer has)
+    for f in os.listdir(mdir):
+        if os.path.splitext(f)[1].lower() in (".png", ".jpg", ".jpeg"):
+            os.remove(os.path.join(mdir, f))
+    make, skins = surfaces(manifest, m, eng, mdir)
+    got = glb_iqm.convert(glb, os.path.join(mdir, m.name + ".iqm"), scale, make)
     have = {a[0]: a for a in got["animations"]}
     joints = set(got["joints"])
 
@@ -140,15 +333,8 @@ def build(manifest, root, cache=None, out=print):
             "mdlyaw %g" % float(eng.get("yaw", 0)),
             "mdlbb %g %g .9" % (float(eng.get("radius", 3)), got["height"]),
             "mdlcolor -1"]
-    if eng.get("texture"):
-        tex = os.path.join(os.path.dirname(os.path.abspath(manifest)), str(eng["texture"]))
-        dst = os.path.join(mdir, "skin" + os.path.splitext(tex)[1])
-        with open(tex, "rb") as a, open(dst, "wb") as b:
-            b.write(a.read())
-    else:
-        dst = os.path.join(mdir, "skin.png")
-        png(dst, colour(eng.get("colour", "#B08060")))
-    cfg.append("iqmskin body %s" % os.path.basename(dst))
+    for mn, fname in skins:
+        cfg.append("iqmskin %s %s" % (mn, fname))
     # what it holds and wears
     for tag, choices in TAGS:
         bone = next((b for b in choices if b in joints), None)

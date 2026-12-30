@@ -10,4 +10,5 @@ from a mesh: autorig"):
 - `mannequin`: Quaternius, Universal Animation Library (Standard), CC0.
 - `male`: "Low poly human male", VideroBoy, CC0
   (https://opengameart.org/content/low-poly-human-male); its rig is
-  computed when it is made.
+  computed when it is made; it has no UVs, so it is dressed by parts
+  (`engine: colours` in its manifest).
