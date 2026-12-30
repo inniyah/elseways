@@ -1,0 +1,19 @@
+name: theropod
+description: "Bipedal dinosaur / large bird: horizontal body balanced over the hips, long tail, bird-like legs (high ankle), short arms. Own design from general anatomical knowledge; no data from the reference program or from any rig."
+# Template space: roughly [-1, 1], +Y up, facing +Z. Only proportions and
+# directions matter: the skeleton is scaled and fitted to the mesh.
+joints:
+  - {name: hips, position: [0.0, 0.0, 0.0], fat: true}
+  - {name: back, parent: hips, position: [0.0, 0.04, 0.32]}
+  - {name: shoulders, parent: back, position: [0.0, 0.02, 0.62], fat: true}
+  - {name: neck, parent: shoulders, position: [0.0, 0.30, 0.88], snap: narrowing}
+  - {name: head, parent: neck, position: [0.0, 0.28, 1.22], fat: true}
+  - {name: tail, parent: hips, position: [0.0, 0.02, -0.55]}
+  - {name: tailend, parent: tail, position: [0.0, -0.10, -1.25]}
+  - {name: lthigh, parent: hips, position: [-0.14, -0.04, 0.02], mirror: rthigh}
+  - {name: lknee, parent: lthigh, position: [-0.16, -0.40, 0.16], mirror: rknee}
+  - {name: lankle, parent: lknee, position: [-0.16, -0.78, -0.04], mirror: rankle}
+  - {name: lfoot, parent: lankle, position: [-0.16, -0.98, 0.12], mirror: rfoot, foot: true}
+  - {name: lshoulder, parent: shoulders, position: [-0.11, -0.10, 0.66], mirror: rshoulder}
+  - {name: lelbow, parent: lshoulder, position: [-0.13, -0.22, 0.72], mirror: relbow}
+  - {name: lhand, parent: lelbow, position: [-0.13, -0.26, 0.84], mirror: rhand}

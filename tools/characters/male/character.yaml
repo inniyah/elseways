@@ -1,0 +1,13 @@
+# A low poly man, rigged by autorig when it is made (the rig is cached):
+# tools/make_character.py
+name: male
+mesh: male.obj
+rig: {family: human}
+height: 1.75
+license: CC0-1.0
+attribution: '"Low poly human male", VideroBoy, CC0, https://opengameart.org/content/low-poly-human-male'
+redistributable: true
+animations:
+  - files: ../../autorig/animations/quaternius/clips_humanoid/*.yaml
+engine:
+  colour: "#7A8C6A"

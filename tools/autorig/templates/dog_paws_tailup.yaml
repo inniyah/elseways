@@ -1,0 +1,28 @@
+name: dog_paws_tailup
+description: "Dog-like quadruped (raised tail) with hocks, elbows, paws and a three-part tail (tail, tailmid, taillow, tailend) (fetlock joint at the base of the toes, as in horse_fetlock). Own design: average proportions of hand-made rigs: jack, wolf, ghese, whippet (CC0 / CC-BY, see CREDITOS_MODELOS.md)."
+# Template space: roughly [-1, 1], +Y up, facing +Z. Only proportions and
+# directions matter: the skeleton is scaled and fitted to the mesh.
+# Overall size matched to the other quadruped templates (chain-length penalty).
+# Paws: lhfetlock / lffetlock (base of the toes) added by design to the dog template: toe length
+# 0.25 of the metatarsus (hind) and 0.55 of the pastern (front), toes 25 / 15 degrees below the
+# horizontal, as measured on the side-view reference animation (dog_gaits_from_video).
+joints:
+  - {name: shoulders, position: [0.000, 0.000, 0.409], fat: true}
+  - {name: back, parent: shoulders, position: [0.000, -0.045, 0.000]}
+  - {name: hips, parent: back, position: [0.000, -0.089, -0.409], fat: true}
+  - {name: neck, parent: shoulders, position: [0.000, 0.229, 0.704]}
+  - {name: head, parent: neck, position: [0.000, 0.111, 1.045], fat: true}
+  - {name: lthigh, parent: hips, position: [-0.127, -0.231, -0.449], mirror: rthigh}
+  - {name: lhknee, parent: lthigh, position: [-0.133, -0.520, -0.428], mirror: rhknee}
+  - {name: lhheel, parent: lhknee, position: [-0.119, -0.707, -0.671], mirror: rhheel}
+  - {name: lhfetlock, parent: lhheel, position: [-0.131, -0.982, -0.648], mirror: rhfetlock}
+  - {name: lhfoot, parent: lhfetlock, position: [-0.132, -1.011, -0.586], mirror: rhfoot, foot: true}
+  - {name: lshoulder, parent: shoulders, position: [-0.134, -0.236, 0.482], mirror: rshoulder}
+  - {name: lfelbow, parent: lshoulder, position: [-0.150, -0.543, 0.367], mirror: rfelbow}
+  - {name: lfknee, parent: lfelbow, position: [-0.141, -0.894, 0.387], mirror: rfknee}
+  - {name: lffetlock, parent: lfknee, position: [-0.139, -1.002, 0.435], mirror: rffetlock}
+  - {name: lffoot, parent: lffetlock, position: [-0.139, -1.019, 0.498], mirror: rffoot, foot: true}
+  - {name: tail, parent: hips, position: [0.000, 0.084, -0.582]}
+  - {name: tailmid, parent: tail, position: [0.000, 0.142, -0.640]}
+  - {name: taillow, parent: tailmid, position: [0.000, 0.200, -0.697]}
+  - {name: tailend, parent: taillow, position: [0.000, 0.258, -0.755]}

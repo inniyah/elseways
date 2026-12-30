@@ -1,0 +1,26 @@
+name: horse_alex_tail
+description: "Horse with elbows and fetlocks and a hanging tail (tail, tailmid, taillow, tailend: three bending segments, so it can wave) and a joint at the base of the neck (neckbase), so the neck can be raised or lowered without moving the back. Variant of horse_alex (own design); proportions from the CC-BY 3.0 'Alex' horse rig by waylow (opengameart.org/content/blender-horse-rig-alex); no data from the reference program."
+# Template space: roughly [-1, 1], +Y up, facing +Z. Only proportions and
+# directions matter: the skeleton is scaled and fitted to the mesh.
+# Overall size matched to the other quadruped templates (chain-length penalty).
+joints:
+  - {name: shoulders, position: [0.000, 0.000, 0.373], fat: true}
+  - {name: back, parent: shoulders, position: [0.000, 0.057, -0.060]}
+  - {name: hips, parent: back, position: [0.000, 0.060, -0.373], fat: true}
+  - {name: neckbase, parent: shoulders, position: [0.000, 0.130, 0.500]}
+  - {name: neck, parent: neckbase, position: [0.000, 0.449, 0.749]}
+  - {name: head, parent: neck, position: [0.000, 0.220, 0.984], fat: true}
+  - {name: lthigh, parent: hips, position: [-0.082, 0.028, -0.388], mirror: rthigh}
+  - {name: lhknee, parent: lthigh, position: [-0.108, -0.241, -0.326], mirror: rhknee}
+  - {name: lhheel, parent: lhknee, position: [-0.108, -0.499, -0.433], mirror: rhheel}
+  - {name: lhfetlock, parent: lhheel, position: [-0.111, -0.721, -0.417], mirror: rhfetlock}
+  - {name: lhfoot, parent: lhfetlock, position: [-0.111, -0.831, -0.303], mirror: rhfoot, foot: true}
+  - {name: lshoulder, parent: shoulders, position: [-0.146, -0.061, 0.471], mirror: rshoulder}
+  - {name: lfelbow, parent: lshoulder, position: [-0.138, -0.234, 0.413], mirror: rfelbow}
+  - {name: lfknee, parent: lfelbow, position: [-0.138, -0.524, 0.407], mirror: rfknee}
+  - {name: lffetlock, parent: lfknee, position: [-0.138, -0.721, 0.398], mirror: rffetlock}
+  - {name: lffoot, parent: lffetlock, position: [-0.137, -0.831, 0.514], mirror: rffoot, foot: true}
+  - {name: tail, parent: hips, position: [0.000, 0.037, -0.616]}
+  - {name: tailmid, parent: tail, position: [0.000, -0.120, -0.690]}
+  - {name: taillow, parent: tailmid, position: [0.000, -0.290, -0.700]}
+  - {name: tailend, parent: taillow, position: [0.000, -0.450, -0.680]}

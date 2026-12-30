@@ -1,0 +1,21 @@
+name: dog
+description: "Dog-like quadruped (hanging tail) with hocks and elbows. Own design: average proportions of hand-made rigs: jack, wolf, ghese, whippet (CC0 / CC-BY, see CREDITOS_MODELOS.md)."
+# Template space: roughly [-1, 1], +Y up, facing +Z. Only proportions and
+# directions matter: the skeleton is scaled and fitted to the mesh.
+# Overall size matched to the other quadruped templates (chain-length penalty).
+joints:
+  - {name: shoulders, position: [0.000, 0.000, 0.402], fat: true}
+  - {name: back, parent: shoulders, position: [0.000, -0.044, 0.000]}
+  - {name: hips, parent: back, position: [0.000, -0.088, -0.402], fat: true}
+  - {name: neck, parent: shoulders, position: [0.000, 0.225, 0.693]}
+  - {name: head, parent: neck, position: [0.000, 0.109, 1.028], fat: true}
+  - {name: lthigh, parent: hips, position: [-0.125, -0.227, -0.442], mirror: rthigh}
+  - {name: lhknee, parent: lthigh, position: [-0.131, -0.512, -0.421], mirror: rhknee}
+  - {name: lhheel, parent: lhknee, position: [-0.117, -0.696, -0.661], mirror: rhheel}
+  - {name: lhfoot, parent: lhheel, position: [-0.129, -0.995, -0.577], mirror: rhfoot, foot: true}
+  - {name: lshoulder, parent: shoulders, position: [-0.132, -0.232, 0.474], mirror: rshoulder}
+  - {name: lfelbow, parent: lshoulder, position: [-0.147, -0.534, 0.361], mirror: rfelbow}
+  - {name: lfknee, parent: lfelbow, position: [-0.139, -0.880, 0.381], mirror: rfknee}
+  - {name: lffoot, parent: lfknee, position: [-0.137, -1.003, 0.490], mirror: rffoot, foot: true}
+  - {name: tail, parent: hips, position: [0.000, -0.243, -0.587]}
+  - {name: tailend, parent: tail, position: [0.000, -0.398, -0.772]}

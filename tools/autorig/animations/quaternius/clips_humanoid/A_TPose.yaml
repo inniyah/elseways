@@ -1,0 +1,42 @@
+name: A_TPose
+skeleton: humanoid
+duration: 2.5
+loop: false
+interpolation: cubic
+root_units: height
+joints:
+  shoulders:
+    - {t: 0.0, axis: [-1.0, -0.0, -0.0], angle: 12.98}
+  back:
+    - {t: 0.0, axis: [1.0, 0.0, 0.0], angle: 14.99}
+  hips:
+    - {t: 0.0, axis: [1.0, -0.0, -0.0], angle: 24.37}
+  neck:
+    - {t: 0.0, axis: [1.0, 0.0, 0.0], angle: 9.92}
+  lthigh:
+    - {t: 0.0, axis: [-1.0, 0.0, 0.0], angle: 25.32}
+  lknee:
+    - {t: 0.0, axis: [-1.0, 0.0, 0.0], angle: 1.91}
+  lankle:
+    - {t: 0.0, axis: [1.0, 0.0, 0.0], angle: 4.61}
+  lshoulder:
+    - {t: 0.0, axis: [0.2774, 0.0924, -0.9563], angle: 47.15}
+  lelbow:
+    - {t: 0.0, axis: [0.2945, -0.9519, 0.0841], angle: 15.73}
+  lwrist:
+    - {t: 0.0, axis: [0.7512, -0.6596, -0.0224], angle: 6.05}
+  rthigh:
+    - {t: 0.0, axis: [-1.0, 0.0, 0.0], angle: 25.32}
+  rknee:
+    - {t: 0.0, axis: [-1.0, 0.0, 0.0], angle: 1.91}
+  rankle:
+    - {t: 0.0, axis: [1.0, 0.0, 0.0], angle: 4.61}
+  rshoulder:
+    - {t: 0.0, axis: [0.2774, -0.0924, 0.9563], angle: 47.15}
+  relbow:
+    - {t: 0.0, axis: [0.2946, 0.9519, -0.0841], angle: 15.73}
+  rwrist:
+    - {t: 0.0, axis: [0.7512, 0.6596, 0.0224], angle: 6.05}
+root:
+  - {t: 0.0, position: [0.0, -0.0, 0.0]}
+  - {t: 2.5, position: [0.0, -0.0, 0.0]}

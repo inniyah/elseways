@@ -1,0 +1,264 @@
+{
+ "source": "Quaternius, Universal Animation Library (Standard), CC0 1.0",
+ "skeleton": "Unreal style, 65 joints",
+ "animations": [
+  {
+   "name": "A_TPose",
+   "frames": 76,
+   "duration": 2.533,
+   "advance_m": 0.0
+  },
+  {
+   "name": "Crouch_Fwd_Loop",
+   "frames": 61,
+   "duration": 2.033,
+   "advance_m": 1.5
+  },
+  {
+   "name": "Crouch_Idle_Loop",
+   "frames": 89,
+   "duration": 2.967,
+   "advance_m": 0.0
+  },
+  {
+   "name": "Dance_Loop",
+   "frames": 31,
+   "duration": 1.033,
+   "advance_m": 0.0
+  },
+  {
+   "name": "Death01",
+   "frames": 73,
+   "duration": 2.433,
+   "advance_m": 0.65
+  },
+  {
+   "name": "Driving_Loop",
+   "frames": 51,
+   "duration": 1.7,
+   "advance_m": 0.0
+  },
+  {
+   "name": "Fixing_Kneeling",
+   "frames": 157,
+   "duration": 5.233,
+   "advance_m": 0.0
+  },
+  {
+   "name": "Hit_Chest",
+   "frames": 11,
+   "duration": 0.367,
+   "advance_m": 0.0
+  },
+  {
+   "name": "Hit_Head",
+   "frames": 14,
+   "duration": 0.467,
+   "advance_m": 0.0
+  },
+  {
+   "name": "Idle_Loop",
+   "frames": 76,
+   "duration": 2.533,
+   "advance_m": 0.0
+  },
+  {
+   "name": "Idle_Talking_Loop",
+   "frames": 89,
+   "duration": 2.967,
+   "advance_m": 0.0
+  },
+  {
+   "name": "Idle_Torch_Loop",
+   "frames": 39,
+   "duration": 1.3,
+   "advance_m": 0.0
+  },
+  {
+   "name": "Interact",
+   "frames": 61,
+   "duration": 2.033,
+   "advance_m": 0.0
+  },
+  {
+   "name": "Jog_Fwd_Loop",
+   "frames": 29,
+   "duration": 0.967,
+   "advance_m": 5.0
+  },
+  {
+   "name": "Jump_Land",
+   "frames": 39,
+   "duration": 1.3,
+   "advance_m": 0.0
+  },
+  {
+   "name": "Jump_Loop",
+   "frames": 76,
+   "duration": 2.533,
+   "advance_m": 0.0
+  },
+  {
+   "name": "Jump_Start",
+   "frames": 41,
+   "duration": 1.367,
+   "advance_m": 0.0
+  },
+  {
+   "name": "PickUp_Table",
+   "frames": 26,
+   "duration": 0.867,
+   "advance_m": 0.0
+  },
+  {
+   "name": "Pistol_Aim_Down",
+   "frames": 6,
+   "duration": 0.2,
+   "advance_m": 0.0
+  },
+  {
+   "name": "Pistol_Aim_Neutral",
+   "frames": 6,
+   "duration": 0.2,
+   "advance_m": 0.0
+  },
+  {
+   "name": "Pistol_Aim_Up",
+   "frames": 6,
+   "duration": 0.2,
+   "advance_m": 0.0
+  },
+  {
+   "name": "Pistol_Idle_Loop",
+   "frames": 51,
+   "duration": 1.7,
+   "advance_m": 0.0
+  },
+  {
+   "name": "Pistol_Reload",
+   "frames": 51,
+   "duration": 1.7,
+   "advance_m": 0.0
+  },
+  {
+   "name": "Pistol_Shoot",
+   "frames": 20,
+   "duration": 0.667,
+   "advance_m": 0.0
+  },
+  {
+   "name": "Punch_Cross",
+   "frames": 31,
+   "duration": 1.033,
+   "advance_m": 0.0
+  },
+  {
+   "name": "Punch_Jab",
+   "frames": 27,
+   "duration": 0.9,
+   "advance_m": 0.0
+  },
+  {
+   "name": "Push_Loop",
+   "frames": 81,
+   "duration": 2.7,
+   "advance_m": 0.8
+  },
+  {
+   "name": "Roll",
+   "frames": 45,
+   "duration": 1.5,
+   "advance_m": 4.991
+  },
+  {
+   "name": "Sitting_Enter",
+   "frames": 40,
+   "duration": 1.333,
+   "advance_m": 0.0
+  },
+  {
+   "name": "Sitting_Exit",
+   "frames": 32,
+   "duration": 1.067,
+   "advance_m": 0.0
+  },
+  {
+   "name": "Sitting_Idle_Loop",
+   "frames": 51,
+   "duration": 1.7,
+   "advance_m": 0.0
+  },
+  {
+   "name": "Sitting_Talking_Loop",
+   "frames": 89,
+   "duration": 2.967,
+   "advance_m": 0.0
+  },
+  {
+   "name": "Spell_Simple_Enter",
+   "frames": 17,
+   "duration": 0.567,
+   "advance_m": 0.0
+  },
+  {
+   "name": "Spell_Simple_Exit",
+   "frames": 14,
+   "duration": 0.467,
+   "advance_m": 0.0
+  },
+  {
+   "name": "Spell_Simple_Idle_Loop",
+   "frames": 64,
+   "duration": 2.133,
+   "advance_m": 0.0
+  },
+  {
+   "name": "Spell_Simple_Shoot",
+   "frames": 16,
+   "duration": 0.533,
+   "advance_m": 0.0
+  },
+  {
+   "name": "Sprint_Loop",
+   "frames": 21,
+   "duration": 0.7,
+   "advance_m": 5.5
+  },
+  {
+   "name": "Swim_Fwd_Loop",
+   "frames": 41,
+   "duration": 1.367,
+   "advance_m": 2.9
+  },
+  {
+   "name": "Swim_Idle_Loop",
+   "frames": 101,
+   "duration": 3.367,
+   "advance_m": 0.0
+  },
+  {
+   "name": "Sword_Attack",
+   "frames": 47,
+   "duration": 1.567,
+   "advance_m": 1.501
+  },
+  {
+   "name": "Sword_Idle",
+   "frames": 51,
+   "duration": 1.7,
+   "advance_m": 0.0
+  },
+  {
+   "name": "Walk_Formal_Loop",
+   "frames": 41,
+   "duration": 1.367,
+   "advance_m": 1.3
+  },
+  {
+   "name": "Walk_Loop",
+   "frames": 41,
+   "duration": 1.367,
+   "advance_m": 1.3
+  }
+ ]
+}

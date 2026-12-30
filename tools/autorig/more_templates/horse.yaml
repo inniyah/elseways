@@ -1,0 +1,35 @@
+# ---------------------------------------------------------------------------
+# Template skeleton derived from Pinocchio (automatic rigging, Ilya Baran and
+# Jovan Popović, 2007), distributed under the GNU Lesser General Public License
+# version 2.1 (full text in LICENSE-LGPL-2.1.txt, in this directory).
+# Copyright (C) 2007 Ilya Baran (copyright notice of the original code; the
+# team must confirm it against the copy of Pinocchio it comes from).
+#
+# This file is distributed under the LGPL-2.1, WITHOUT ANY WARRANTY.
+#
+# Changes (LGPL-2.1, section 2b):
+#   - (date to be confirmed by the team) Skeleton data converted from the
+#     original code to this YAML format and provided by the project team
+#     (Annex B of the functional specification).
+#   - 15-11-2026 (autorig): header translated from Spanish to English;
+#     directory renamed from plantillas_lgpl/ to templates_lgpl/. The skeleton
+#     data are unchanged.
+# ---------------------------------------------------------------------------
+name: horse
+description: "Quadruped with an extra joint (hock) in the hind legs."
+# Template space: roughly [-1, 1], +Y up, facing +Z. Only proportions and
+# directions matter: the skeleton is scaled and fitted to the mesh.
+joints:
+  - {name: shoulders, position: [0.0, 0.0, 0.5], fat: true}
+  - {name: back, parent: shoulders, position: [0.0, 0.0, 0.0]}
+  - {name: hips, parent: back, position: [0.0, 0.0, -0.5], fat: true}
+  - {name: neck, parent: shoulders, position: [0.0, 0.2, 0.63]}
+  - {name: head, parent: neck, position: [0.0, 0.2, 0.9], fat: true}
+  - {name: lthigh, parent: hips, position: [-0.15, 0.0, -0.5], mirror: rthigh}
+  - {name: lhknee, parent: lthigh, position: [-0.2, -0.2, -0.45], mirror: rhknee}
+  - {name: lhheel, parent: lhknee, position: [-0.2, -0.4, -0.5], mirror: rhheel}
+  - {name: lhfoot, parent: lhheel, position: [-0.2, -0.8, -0.5], mirror: rhfoot, foot: true}
+  - {name: lshoulder, parent: shoulders, position: [-0.2, 0.0, 0.5], mirror: rshoulder}
+  - {name: lfknee, parent: lshoulder, position: [-0.2, -0.4, 0.5], mirror: rfknee}
+  - {name: lffoot, parent: lfknee, position: [-0.2, -0.8, 0.5], mirror: rffoot, foot: true}
+  - {name: tail, parent: hips, position: [0.0, 0.0, -0.7]}

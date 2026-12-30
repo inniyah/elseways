@@ -12,9 +12,12 @@ import glob
 import gzip
 import math
 import os
+import shutil
 import sys
+import tempfile
 
-sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, HERE)
 import harmosmap as lm
 
 
@@ -444,6 +447,37 @@ def tiled_maps():
     return "tiled: ok"
 
 
+def characters():
+    """A character from an OBJ with its rig saved (tools/make_character.py,
+    autorig): its IQM, read back as the engine reads it, and its iqm.cfg."""
+    try:
+        import numpy  # noqa: F401
+    except ImportError:
+        return "characters: skipped (no NumPy)"
+    import struct
+    import make_character
+    root = tempfile.mkdtemp()
+    cache = tempfile.mkdtemp()
+    said = []
+    model = make_character.build(os.path.join(HERE, "characters", "mannequin", "character.yaml"), root, cache,
+                                 out=said.append)
+    d = os.path.join(root, "media", "models", *model.split("/"))
+    data = open(os.path.join(d, "mannequin.iqm"), "rb").read()
+    h = struct.unpack_from("<16s27I", data, 0)
+    assert h[0] == b"INTERQUAKEMODEL\0" and h[1] == 2 and h[2] == len(data), h[:3]
+    nj, nposes, nanims, nframes, nchan = h[14], h[16], h[18], h[20], h[21]
+    assert nj == nposes == 21 and nanims == 53 and nframes > 1000 and nchan > nj, (nj, nposes, nanims, nframes, nchan)
+    # the joints: each after its parent
+    for i in range(nj):
+        assert struct.unpack_from("<Ii", data, h[15] + 48 * i)[1] < i
+    cfg = open(os.path.join(d, "iqm.cfg")).read()
+    assert 'iqmanim "idle" mannequin.iqm:Idle_Loop' in cfg and "iqmtag rhand tag_rhand" in cfg and "mdlyaw 90" in cfg, cfg
+    assert os.path.exists(os.path.join(d, "skin.png"))
+    shutil.rmtree(root)
+    shutil.rmtree(cache)
+    return "characters: ok"
+
+
 def main(paths):
     root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
     if not paths:
@@ -466,6 +500,7 @@ def main(paths):
     print(walking())
     print(props())
     print(tiled_maps())
+    print(characters())
     return 1 if failed else 0
 
 

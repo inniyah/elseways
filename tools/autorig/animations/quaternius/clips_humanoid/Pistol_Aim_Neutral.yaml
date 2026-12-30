@@ -1,0 +1,42 @@
+name: Pistol_Aim_Neutral
+skeleton: humanoid
+duration: 0.1667
+loop: false
+interpolation: cubic
+root_units: height
+joints:
+  shoulders:
+    - {t: 0.0, axis: [0.0356, -0.9884, -0.1475], angle: 37.69}
+  back:
+    - {t: 0.0, axis: [-0.1678, 0.9523, 0.2549], angle: 24.95}
+  hips:
+    - {t: 0.0, axis: [1.0, -0.0, -0.0], angle: 24.37}
+  neck:
+    - {t: 0.0, axis: [1.0, 0.0, 0.0], angle: 9.92}
+  lthigh:
+    - {t: 0.0, axis: [-0.683, -0.1683, -0.7108], angle: 17.95}
+  lknee:
+    - {t: 0.0, axis: [0.1777, -0.9808, 0.0801], angle: 43.07}
+  lankle:
+    - {t: 0.0, axis: [-0.17, 0.7058, 0.6877], angle: 19.99}
+  lshoulder:
+    - {t: 0.0, axis: [-0.3596, 0.9189, -0.1621], angle: 129.14}
+  lelbow:
+    - {t: 0.0, axis: [-0.6997, -0.7133, 0.0413], angle: 63.27}
+  lwrist:
+    - {t: 0.0, axis: [-0.1913, 0.0169, 0.9814], angle: 76.69}
+  rthigh:
+    - {t: 0.0, axis: [-0.9472, 0.0739, 0.312], angle: 40.98}
+  rknee:
+    - {t: 0.0, axis: [0.7515, 0.653, -0.0939], angle: 19.88}
+  rankle:
+    - {t: 0.0, axis: [0.6289, -0.5219, -0.5762], angle: 14.18}
+  rshoulder:
+    - {t: 0.0, axis: [-0.2727, -0.9421, 0.1949], angle: 66.02}
+  relbow:
+    - {t: 0.0, axis: [-0.9935, 0.05, 0.1023], angle: 49.34}
+  rwrist:
+    - {t: 0.0, axis: [-0.5957, 0.8029, 0.0224], angle: 85.57}
+root:
+  - {t: 0.0, position: [-0.00228, 0.00225, -0.00962]}
+  - {t: 0.1667, position: [-0.00228, 0.00225, -0.00962]}

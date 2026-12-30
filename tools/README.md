@@ -576,6 +576,34 @@ point, with a name; `radius`, 24). The map's `hour` property starts its
 day and night. `tools/tiled/county.tmx` has three people with days of
 their own (`games/platformer/scripts/townsfolk.lua`).
 
+## Characters from a mesh: autorig
+
+`tools/autorig/` is autorig (MIT): from a character's mesh (an OBJ, standing,
++Y up, facing +Z) it finds its skeleton among its templates (humanoid,
+dog, horse...), the weight of each joint on each vertex, and moves it with
+animations made for its template; `tools/autorig/README.md`, `GUIDE.md`
+and `INTEGRATION.md` tell how. It comes with Quaternius's humanoid
+animations (CC0), as its clips (`tools/autorig/animations/quaternius/`).
+
+`make_character.py` makes the model the engine loads from autorig's
+manifest, `character.yaml` (its keys in `tools/autorig/autorig/assetbuild.py`,
+and `engine:` for the game):
+
+    python3 tools/make_character.py tools/characters/male/character.yaml ~/.harmos
+
+It writes `media/models/harmos/characters/NAME/`: `NAME.iqm` (the mesh, the
+skeleton and the animations, by `glb_iqm.py` from autorig's GLB), `iqm.cfg`
+(the game's animations by name: `idle` from `Idle_Loop`, `forward` from
+`Walk_Loop`...; tags for what it holds and wears, `tag_rhand`...) and its
+skin (one colour: the meshes have no UVs yet). A character's definition
+uses it with `mdl = "harmos/characters/NAME"`. When the manifest asks for
+the rig to be computed (`rig: {family: human}`), it takes some seconds,
+and it is kept in `~/.cache/harmos-characters` with autorig's GLB, made
+again only when what they come from changes.
+
+`tools/characters/` has two: `mannequin` (Quaternius's, with its rig saved)
+and `male` (a low poly man, rigged when it is made). Both CC0.
+
 ## Grass, rays of light and particles
 
 The material `grass` grows blades of grass on its tops, that sway

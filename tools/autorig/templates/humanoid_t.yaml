@@ -1,0 +1,19 @@
+name: humanoid_t
+description: "Humanoid with neck and wrists, arms horizontal (T-pose). Own design: average proportions of the CC0 Quaternius rigs (Universal Base Characters, Universal Animation Library); no data from the reference program."
+# Template space: roughly [-1, 1], +Y up, facing +Z. Only proportions and
+# directions matter: the skeleton is scaled and fitted to the mesh.
+# Overall size matched to human_neck (chain-length penalty).
+joints:
+  - {name: shoulders, position: [0.000, 0.000, 0.000], fat: true}
+  - {name: back, parent: shoulders, position: [0.000, -0.322, 0.021]}
+  - {name: hips, parent: back, position: [0.000, -0.476, -0.013], fat: true}
+  - {name: neck, parent: shoulders, position: [0.000, 0.063, 0.019], snap: narrowing}
+  - {name: head, parent: neck, position: [0.000, 0.252, 0.023], fat: true}
+  - {name: lthigh, parent: hips, position: [-0.088, -0.462, 0.002], mirror: rthigh}
+  - {name: lknee, parent: lthigh, position: [-0.088, -0.809, 0.006], mirror: rknee, snap: bend}
+  - {name: lankle, parent: lknee, position: [-0.088, -1.187, -0.030], mirror: rankle}
+  - {name: lfoot, parent: lankle, position: [-0.088, -1.248, 0.090], mirror: rfoot, foot: true}
+  - {name: lshoulder, parent: shoulders, position: [-0.156, -0.050, -0.026], mirror: rshoulder}
+  - {name: lelbow, parent: lshoulder, position: [-0.370, -0.050, -0.026], mirror: relbow, snap: bend}
+  - {name: lwrist, parent: lelbow, position: [-0.585, -0.050, 0.035], mirror: rwrist}
+  - {name: lhand, parent: lwrist, position: [-0.676, -0.050, 0.065], mirror: rhand}

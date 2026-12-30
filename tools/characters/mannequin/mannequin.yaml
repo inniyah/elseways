@@ -1,0 +1,58 @@
+template: humanoid_t
+success: true
+residual: 0.000904
+coordinates: model   # same units and axes as the input OBJ
+weights_file: mannequin_weights.npz
+influences_per_vertex: 4
+joints:
+  - {name: shoulders, position: [0.000000, 1.496995, -0.059193]}
+  - {name: back, parent: shoulders, position: [0.000000, 1.085988, 0.027690]}
+  - {name: hips, parent: back, position: [0.000000, 0.879107, 0.011534]}
+  - {name: neck, parent: shoulders, position: [0.000000, 1.579314, -0.024646]}
+  - {name: head, parent: neck, position: [0.000000, 1.726272, 0.004029]}
+  - {name: lthigh, parent: hips, position: [-0.109016, 0.910279, 0.007523]}
+  - {name: lknee, parent: lthigh, position: [-0.090350, 0.489656, -0.014918]}
+  - {name: lankle, parent: lknee, position: [-0.085781, 0.062722, -0.034739]}
+  - {name: lfoot, parent: lankle, position: [-0.071134, 0.016366, 0.169214]}
+  - {name: lshoulder, parent: shoulders, position: [-0.197465, 1.445270, -0.067050]}
+  - {name: lelbow, parent: lshoulder, position: [-0.463333, 1.437272, -0.065671]}
+  - {name: lwrist, parent: lelbow, position: [-0.725582, 1.435118, -0.065856]}
+  - {name: lhand, parent: lwrist, position: [-0.838242, 1.438054, -0.041675]}
+  - {name: rthigh, parent: hips, position: [0.109016, 0.910279, 0.007523]}
+  - {name: rknee, parent: rthigh, position: [0.090350, 0.489656, -0.014918]}
+  - {name: rankle, parent: rknee, position: [0.085781, 0.062722, -0.034739]}
+  - {name: rfoot, parent: rankle, position: [0.071134, 0.016366, 0.169214]}
+  - {name: rshoulder, parent: shoulders, position: [0.197465, 1.445270, -0.067050]}
+  - {name: relbow, parent: rshoulder, position: [0.463333, 1.437272, -0.065671]}
+  - {name: rwrist, parent: relbow, position: [0.725582, 1.435118, -0.065856]}
+  - {name: rhand, parent: rwrist, position: [0.838242, 1.438054, -0.041675]}
+bones:   # each bone goes from the parent to the named joint
+  - back
+  - hips
+  - neck
+  - head
+  - lthigh
+  - lknee
+  - lankle
+  - lfoot
+  - lshoulder
+  - lelbow
+  - lwrist
+  - lhand
+  - rthigh
+  - rknee
+  - rankle
+  - rfoot
+  - rshoulder
+  - relbow
+  - rwrist
+  - rhand
+notes:
+  - "neck: clear narrowing at 38 % of the segment (radius 0.0281 versus 0.0341 and 0.0396); placed there"
+  - "lknee: no clear bend (14°, polyline/straight 0.87, at 75 %); template position kept"
+  - "lelbow: no clear bend (4°, polyline/straight 0.47, at 68 %); template position kept"
+  - "rknee: no clear bend (15°, polyline/straight 0.77, at 75 %); template position kept"
+  - "relbow: no clear bend (4°, polyline/straight 0.47, at 68 %); template position kept"
+  - "symmetric model: mirror joints averaged (largest change 0.2 % of the model's size)"
+  - "template chosen by lowest residual among: humanoid (0.0155), humanoid_t (0.0009)"
+timings_seconds: {distance_field: 0.00, discretization: 0.00, embedding: 0.34, refinement: 0.54, weights: 0.77}
