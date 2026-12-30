@@ -1,6 +1,6 @@
 return char {
 	name = "Guide",
 	script = "guide",
-	mdl = "xonotic/pyria",
+	mdl = "harmos/characters/male",
 	faction = "player",
 }

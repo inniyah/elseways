@@ -7,6 +7,10 @@ from a mesh: autorig"):
 
     python3 tools/make_character.py tools/characters/male/character.yaml ~/.harmos
 
+Both are made into the repository too (`media/models/harmos/characters/`,
+with `.` as the root), as the game's townsfolk wear them: made again
+there when their manifest changes. A copy in `~/.harmos` goes first.
+
 - `mannequin`: Quaternius, Universal Animation Library (Standard), CC0.
 - `male`: "Low poly human male", VideroBoy, CC0
   (https://opengameart.org/content/low-poly-human-male); its rig is
