@@ -471,7 +471,7 @@ def characters():
     for i in range(nj):
         assert struct.unpack_from("<Ii", data, h[15] + 48 * i)[1] < i
     cfg = open(os.path.join(d, "iqm.cfg")).read()
-    assert 'iqmanim "idle" mannequin.iqm:Idle_Loop' in cfg and "iqmtag rhand tag_rhand" in cfg and "mdlyaw 90" in cfg, cfg
+    assert 'iqmanim "idle" mannequin.iqm:Idle_Loop' in cfg and "iqmtag rhand tag_rhand" in cfg and "mdlyaw 0" in cfg, cfg
     assert os.path.exists(os.path.join(d, "skin.png"))
     shutil.rmtree(root)
     shutil.rmtree(cache)

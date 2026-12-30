@@ -14,7 +14,7 @@ height, animations, license, attribution), and engine: for the game:
     engine:
       model: harmos/characters/NAME   # under media/models (by default)
       scale: 10                       # units of the game in a metre
-      yaw: 90                         # turned so that it faces forward
+      yaw: 0                          # turned so that it faces forward (autorig's do)
       colour: "#B08060"               # one colour all over (no UVs yet)
       texture: path.png               # or a texture, by the model's UVs
       anims:                          # the game's names (src/rpggame/rpggame.h)
@@ -137,7 +137,7 @@ def build(manifest, root, cache=None, out=print):
     if m.license:
         cfg.append("// license: %s" % m.license)
     cfg += ["", "iqmload %s.iqm" % m.name,
-            "mdlyaw %g" % float(eng.get("yaw", 90)),
+            "mdlyaw %g" % float(eng.get("yaw", 0)),
             "mdlbb %g %g .9" % (float(eng.get("radius", 3)), got["height"]),
             "mdlcolor -1"]
     if eng.get("texture"):
