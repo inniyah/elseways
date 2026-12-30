@@ -87,7 +87,8 @@ WALKS = [
      [("go", (1028, 620), 1.2), ("go", (1028, 880), 4.0), ("wait", 1.0)], ["interior", "area"], "keep"),
     ("a room of the castle", None, (792, 1144, 140), [("wait", 1.5)], ["interior"]),
     ("under the stairs of the castle's yard", None, (1170, 992, 140),
-     [("go", (1268, 992), 2.5), ("wait", 1.0)], ["area", "interior"], "keep"),
+     [("go", (1285, 992), 2.5), ("wait", 1.0)], ["area", "interior"], "keep"),
+    ("the yard of the county's castle", "county", (808, 700, 200), [("wait", 1.5)], ["area"]),
     ("a street seen from the side", "lane", None, [("wait", 1.0), ("hold", (0, 1), 1.5)], ["side"]),
     ("the side level after a level of paths", "side", None, [("wait", 1.0)], ["side"]),
 ]

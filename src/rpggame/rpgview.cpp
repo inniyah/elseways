@@ -299,6 +299,7 @@ namespace view
 			return p.x >= lo.x + margin && p.x <= hi.x - margin && p.y >= lo.y + margin && p.y <= hi.y - margin &&
 			       p.z >= lo.z && p.z <= hi.z;
 		}
+		float size() const { return (hi.x - lo.x) * (hi.y - lo.y) * max(hi.z - lo.z, 1.0f); }
 	};
 	static vector<movezone> zones;
 	static int curzone = -1;
@@ -481,17 +482,22 @@ namespace view
 	{
 		if(zones.empty()) return;
 		vec feet = vec(d->o).sub(vec(0, 0, d->eyeheight));
-		if(zones.inrange(curzone))
+		// the smallest the player is in: a place may be in another (a
+		// building's yard in it); in by 2 units to go in, out by 2 to leave
+		int best = -1;
+		float bestsize = 1e30f;
+		loopv(zones) if(zones[i].inside(feet, i == curzone ? -2 : 2) && zones[i].size() < bestsize)
 		{
-			if(zones[curzone].inside(feet, -2)) return;
-			leavezone();
+			best = i;
+			bestsize = zones[i].size();
 		}
-		loopv(zones) if(zones[i].inside(feet, 2))
+		if(best == curzone) return;
+		leavezone();
+		if(best >= 0)
 		{
-			curzone = i;
+			curzone = best;
 			curedge = curnode = -1;
 			storeyz = -1e6f;
-			return;
 		}
 	}
 

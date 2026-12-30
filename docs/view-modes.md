@@ -42,15 +42,17 @@ Where a site says nothing, its shape does: a zone with a storey is an
 interior, one without an area; a level node (`level`) is side, another an
 area; a path with a side (`side`, `movecamleft`), or a path alone with no
 nodes, is side, another a path; with no site, `viewdefault`, or an
-interior if the map has a storey (`interiorstorey`), or an area.
+interior if the map has a storey (`interiorstorey`), or an area. Where
+zones overlap (a building's yard in the building), the player is in the
+smallest of them.
 
 The tools of `tools/` write them:
 
 - `tiled_world.py`: a square's `view` (`high` or `area`, `side`), a path's
   `view` (`side`, `path`), buildings as interiors, and rectangles of class
-  `yard` as areas.
+  `yard` as areas, its own and those of its buildings (the county's castle).
 - `tiled_side.py`: its streets, side; its squares, level; its buildings,
-  interiors.
+  interiors, and their yards, areas.
 - `tiled_building.py`: a map that is all one building, by storeys
   (`mapview = "storey"`), and its rectangles of class `yard` (a courtyard,
   open to the sky) as areas. The castle's courtyard is two of them.

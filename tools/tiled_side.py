@@ -775,6 +775,9 @@ def place_building(ctx, frame, back, x, b, which, base):
     ctx["actors"] = ctx.get("actors", 0) + got["actors"]
     ctx["lights"] += got["lights"]
     ctx["built"] += got["built"]
+    # its yards, open to the sky: areas, in it (src/rpggame/rpgview.cpp
+    # takes the smallest place the player is in)
+    ctx.setdefault("yards", []).extend(got["yards"])
     (ax, ay), (bx, by) = world(x0, y0), world(x1, y1)
     return ((min(ax, bx), min(ay, by), base - 16), (max(ax, bx), max(ay, by), b.tops[-1] + 64), got["storey"])
 
@@ -878,6 +881,9 @@ def build(path, root, name=None, out=print):
     art += "\n// made by tools/tiled_side.py from %s\n" % os.path.basename(path)
     zonecmds = ["movezone %d %d %d %d %d %d %d" % (lo[0], lo[1], lo[2], hi[0], hi[1], hi[2], storey)
                 for lo, hi, storey in zones]
+    # the yards of its buildings (a castle's courtyard): areas, nothing cut
+    zonecmds += ['movezone %d %d %d %d %d %d 0 0 0 "area"' % (lo[0], lo[1], lo[2], hi[0], hi[1], hi[2])
+                 for lo, hi in ctx.get("yards", [])]
     if nodes or zones:
         # the camera on the left of each street, as it goes, where its front
         # is; and the view cut always, above the ground: the streets that

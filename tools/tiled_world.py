@@ -837,8 +837,9 @@ def build(path, root, name=None, out=print):
     # the buildings, off the paths: walked freely, by storeys
     for lo, hi, storey in zones:
         graph.append("movezone %d %d %d %d %d %d %d" % (lo[0], lo[1], lo[2], hi[0], hi[1], hi[2], storey))
-    # the yards: open places off the paths, seen as areas (the chase camera)
-    for lo, hi in yards:
+    # the yards: open places off the paths, and those in its buildings (a
+    # castle's courtyard), seen as areas (the chase camera, nothing cut)
+    for lo, hi in yards + lctx.get("yards", []):
         graph.append('movezone %d %d %d %d %d %d 0 0 0 "area"' % (lo[0], lo[1], lo[2], hi[0], hi[1], hi[2]))
     art += "\n// made by tools/tiled_world.py from %s\n" % os.path.basename(path)
     art += "// the squares and the paths between them (mapscripts/pathlevel.lua)\n"
