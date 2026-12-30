@@ -44,7 +44,7 @@ struct extentity : entity                       // part of the entity that doesn
     void clearnopickup() { flags &= ~EF_NOPICKUP; }
 };
 
-#define MAXENTS 10000
+#define MAXENTS 0x40000 // (a big world has tens of thousands: its trees and plants)
 
 //extern vector<extentity *> ents;                // map entities
 
