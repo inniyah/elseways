@@ -651,6 +651,7 @@ def build(path, root, name=None, out=print):
             bbase = got["ground"](bx)
             b = tiled_building.Building(b.path, base=bbase)
             zones.append(ts.build_building(lvl["lv"], lctx, lvl["frame"], 0, bx, b, which, bbase))
+        ts.finish_lamps(lctx)
     homes = []      # each building's ways and the place inside it
     for b, which, frame, base, box, oid in houses:
         zones.append(ts.place_building(lctx, frame, 0, 0, b, which, base))

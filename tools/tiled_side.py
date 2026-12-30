@@ -191,6 +191,12 @@ class FrameMap:
         lo, hi = self.f.box(lo, hi)
         self.m.set_material(lo, hi, material)
 
+    def solid(self, x, y, z):
+        """Whether the point is in something solid (a cube not empty)."""
+        wx, wy = self.f.pt(x, y)
+        got = self.m.cube_at(wx, wy, z)
+        return got is not None and not got[4].is_empty
+
     def add_entity(self, type, pos, attrs=(), name=None):
         x, y = self.f.pt(pos[0], pos[1])
         attrs = list(attrs)
@@ -611,14 +617,18 @@ def build_level(lv, ctx, frame, Y):
                 # a lamp: its model, its light, and a torch's flame
                 L = lm.LAMPS[kind]
                 d = depth(o, L["depth"])
-                if L["on"] == "wall":
-                    at = bands[d][1]          # on the face of the wall, towards the camera
-                else:
-                    at = y
-                    z = ground_under(x, z)    # standing on the ground under the point
                 c = nprop(o.properties, "colour")
-                lm.place_lamp(m, props, kind, x, at, z, float(nprop(o.properties, "scale", 100)) / 100.0,
-                              colour(c) if c else None, nprop(o.properties, "radius"), nprop(o.properties, "rays"))
+                args = (kind, x, None, z, float(nprop(o.properties, "scale", 100)) / 100.0,
+                        colour(c) if c else None, nprop(o.properties, "radius"), nprop(o.properties, "rays"))
+                if L["on"] == "wall":
+                    # on the face of the wall, towards the camera: the first
+                    # one from the path back to its depth's, once the
+                    # buildings are there too (one behind the street may
+                    # stand out of the street's wall: finish_lamps)
+                    ctx.setdefault("walllamps", []).append((m, props, args, bands["behind"][1], bands[d][1]))
+                else:
+                    z = ground_under(x, z)    # standing on the ground under the point
+                    lm.place_lamp(m, props, kind, x, y, z, *args[4:])
                 lights += 1
                 if L["night"]:
                     glows.update(lm.lamp_models(kind))
@@ -742,6 +752,22 @@ def building_frame(frame, back, x, b, which):
     return bf, (x0, y0, x1, y1), ((min(ax, bx), min(ay, by)), (max(ax, bx), max(ay, by))), bf.pt(fx, fy)
 
 
+def finish_lamps(ctx):
+    """The lamps on walls of the levels built (build_level): each on the
+    face of the first wall from its path back to its depth's (that of a
+    building behind the street, if it stands out of the street's wall: else
+    the lamp would be in it, and only its light seen). Once the buildings
+    are built."""
+    for m, props, (kind, x, _, z, scale, col, radius, rays), start, face in ctx.pop("walllamps", []):
+        at, y = face, int(start)
+        while y > face:
+            if m.solid(x, y, z) and m.solid(x, y - 1, z):
+                at = y + 1
+                break
+            y -= 1
+        lm.place_lamp(m, props, kind, x, at, z, scale, col, radius, rays)
+
+
 def build_building(lv, ctx, frame, Y, x, b, which, base):
     """A building of tools/tiled_building.py behind lv's path (in its frame,
     the path along x at y = Y), its door which (of b.outer_doors()) at x on
@@ -846,6 +872,7 @@ def build(path, root, name=None, out=print):
             base = got["ground"](bx)
             b = tiled_building.Building(b.path, base=base)
             zones.append(build_building(lv, ctx, frame, Yl, bx, b, which, base))
+        finish_lamps(ctx)
         pts = [got["from"]] if start_node < 0 else [nodes[start_node - 1][:2]]
         prev = start_node
         for px, radius, cut, exits, level in lv.squares:
