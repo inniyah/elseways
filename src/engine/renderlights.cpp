@@ -864,6 +864,8 @@ extern void cleanupssr();
 void cleanupgbuffer()
 {
     cleanupssr();
+    extern void cleanupcutlids();
+    cleanupcutlids();
     if(gfbo) { glDeleteFramebuffers_(1, &gfbo); gfbo = 0; }
     if(gdepthtex) { glDeleteTextures(1, &gdepthtex); gdepthtex = 0; }
     if(gcolortex) { glDeleteTextures(1, &gcolortex); gcolortex = 0; }
@@ -5269,6 +5271,14 @@ void rendergbuffer(bool depthclear)
     }
     rendergeom();
     GLERROR;
+    // the lids of the cut by storeys, over the back faces (and, drawn
+    // facing the camera, clearing their mark: the depth is already on it)
+    if(cutcaps)
+    {
+        extern void rendercutlids();
+        rendercutlids();
+        GLERROR;
+    }
     if(cutdepth)
     {
         // where it is marked, the depth goes up to the cut, and the mark goes

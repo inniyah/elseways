@@ -610,6 +610,11 @@ static inline void gencubevert(const cube &c, int i, T &v)
     }
 }
 
+void gencubecorners(const cube &c, ivec v[8])
+{
+    loopi(8) gencubevert(c, i, v[i]);
+}
+
 void genfaceverts(const cube &c, int orient, ivec v[4])
 {
     switch(orient)

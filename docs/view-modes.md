@@ -107,7 +107,14 @@ Each cut is the site's, fixed in the world, not to the camera:
   building's box (and 12 units round it, for the windows' frames on its
   walls); only under a roof, or where walls hide the player. It comes down
   from above going in (`interiorstoreyopen`) and follows the player up and
-  down the stairs (`interiorstoreytime`).
+  down the stairs (`interiorstoreytime`). Where it goes through something
+  solid it puts a flat black lid on the cut (`src/engine/cutcap.cpp`,
+  `cutlids`): made from the world's cubes, since a world of cubes has no
+  faces where solids meet (a wall's foot on the floor), and through the cut
+  top of a thin or hollow wall (a well) the view would go down to what is
+  below. They are made again only when the cut moves, its box changes or
+  the world does (about 0.05 ms over the whole county); `cutlidtris` says
+  how many triangles they have.
 - **path, area, map**: nothing.
 
 In the engine these are the shaders' cut: `viewcutwall` (the upright plane:

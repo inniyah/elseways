@@ -634,6 +634,7 @@ void commitchanges(bool force)
 
 void changed(const ivec &bbmin, const ivec &bbmax, bool commit)
 {
+    worldchanges++;
     readychanges(bbmin, bbmax, worldroot, ivec(0, 0, 0), worldsize/2);
     haschanged = true;
 

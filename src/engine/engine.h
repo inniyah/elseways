@@ -239,6 +239,8 @@ extern int classifyface(const cube &c, int orient, const ivec &co, int size);
 extern int visibletris(const cube &c, int orient, const ivec &co, int size, uint vmat = MAT_AIR, uint nmat = MAT_ALPHA, uint matmask = MAT_ALPHA);
 extern int visibleorient(const cube &c, int orient);
 extern void genfaceverts(const cube &c, int orient, ivec v[4]);
+extern void gencubecorners(const cube &c, ivec v[8]); // its 8 corners, 0 to 8 of its size each way
+extern int worldchanges; // how many times the world's cubes have changed (edits, a new map)
 extern int calcmergedsize(int orient, const ivec &co, int size, const vertinfo *verts, int numverts);
 extern void invalidatemerges(cube &c, const ivec &co, int size, bool msg);
 extern void calcmerges();

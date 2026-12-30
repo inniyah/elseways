@@ -196,6 +196,7 @@ set(ENGINE_SOURCES
     engine/rendermodel.cpp engine/renderparticles.cpp engine/rendersky.cpp
     engine/rendertext.cpp engine/renderva.cpp engine/server.cpp
     engine/serverbrowser.cpp engine/shader.cpp engine/stain.cpp engine/sound.cpp engine/surfaces.cpp
+    engine/cutcap.cpp
     engine/texture.cpp engine/ui.cpp engine/water.cpp engine/world.cpp
     engine/worldio.cpp
 )
