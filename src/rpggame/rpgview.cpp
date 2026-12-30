@@ -1651,6 +1651,12 @@ namespace view
 	// movekeys FWD SIDE: the player's movement keys held, as by a script or
 	// a test (tools/test_view.py) rather than the keyboard: FWD 1 up, -1
 	// down, SIDE 1 right, -1 left, 0 none. movekeys 0 0 lets go
+	// how far the player means to go: 1 the keys, or the gamepad's left
+	// stick as far as it is tilted (0 to 1); for moving more or less fast,
+	// later (r_movetilt reads it)
+	static float movetilt = 0;
+	ICOMMAND(r_movetilt, "", (), floatret(movetilt));
+
 	// movedir DX DY: the player goes that way in the world, whatever the
 	// keys and the view say (a script walking the player somewhere, a test);
 	// movedir 0 0 lets go
@@ -1690,6 +1696,24 @@ namespace view
 
 		int fwd = profile == 2 ? 0 : int(d->k_up) - int(d->k_down),
 		    side = int(d->k_right) - int(d->k_left);
+		// The gamepad's left stick, analog: any way, not only the eight of
+		// the keys, and how far it is tilted (movetilt, for moving more or
+		// less fast: kept for later, the player goes at full speed now). The
+		// eight ways are still what fwd and side say, so that a way held
+		// keeps the player going on while the camera swings round
+		float stickx = 0, sticky = 0;
+		bool stick = gamepadleft(stickx, sticky);
+		if(stick)
+		{
+			float a = atan2f(sticky, stickx) / (M_PI / 4);
+			int oct = int(floorf(a + 0.5f)) & 7;
+			static const int ofwd[8] = { 0, 1, 1, 1, 0, -1, -1, -1 }, oside[8] = { 1, 1, 0, -1, -1, -1, 0, 1 };
+			fwd = profile == 2 ? 0 : ofwd[oct];
+			side = oside[oct];
+			if(profile == 2) sticky = 0;
+			movetilt = min(sqrtf(stickx*stickx + sticky*sticky), 1.0f);
+		}
+		else movetilt = fwd || side ? 1 : 0;
 
 		vec forward(camyaw * RAD, 0.0f), right(-forward.y, forward.x, 0); // what strafing right does at this yaw
 		if(infree() || inmapview())
@@ -1721,7 +1745,7 @@ namespace view
 				right = vec(-forward.y, forward.x, 0);
 			}
 		}
-		vec want = vec(forward).mul(fwd).add(vec(right).mul(side));
+		vec want = stick ? vec(forward).mul(sticky).add(vec(right).mul(stickx)) : vec(forward).mul(fwd).add(vec(right).mul(side));
 		if(!movedirection.iszero()) want = vec(movedirection.x, movedirection.y, 0);
 
 		if(want.iszero())
@@ -1806,7 +1830,9 @@ namespace view
 		if(!rpggui::chattingwith(h))
 		{
 			const char *verb = h->type() == ENT_CHAR ? "Talk" : h->type() == ENT_ITEM ? "Take" : h->type() == ENT_CONTAINER ? "Open" : "Use";
-			defformatstring(prompt, "[E] %s", verb);
+			// the button of the action (config/rpg/gamepad.cfg)
+			const char *key = getalias("label_interact");
+			defformatstring(prompt, "[%s] %s", key && *key ? key : "B", verb);
 			particle_textcopy(top, prompt, PART_TEXT, 1, 0xC8D0D8, size * 0.7f);
 			top.z += size * 0.75f;
 		}

@@ -750,8 +750,6 @@ namespace rpgscript
 	// Utility Functions
 
 	ICOMMAND(worlduse, "", (),
-		// in a conversation: the reply chosen (or all the text at once)
-		if(rpggui::chatpick()) return;
 		if(hover && hover->getent(0) && hover->getent(0) != player1)
 		{
 			if(DEBUG_SCRIPT)

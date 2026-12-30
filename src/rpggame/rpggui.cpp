@@ -290,6 +290,8 @@ namespace rpggui
 	}
 
 	ICOMMAND(chatpick, "", (), chatpick());
+	// chatstop: the conversation left (the gamepad's B)
+	ICOMMAND(chatstop, "", (), { if(chatscript()) chatend(); });
 	ICOMMAND(chatmove, "i", (int *d),
 	{
 		script *scr = chatscript();

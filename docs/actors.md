@@ -241,12 +241,13 @@ talk), with optional `when = function(self, player)` (show it?) and
 A node with replies is a conversation: a band at the bottom of the screen
 (`config/rpg/ui.cfg`, `chat`) that takes no input, so that the world goes
 on and the player may walk away, which ends it (`chatleave` units, 112).
-Its text comes out `chatspeed` letters a second (60; 0: at once); E (the
-gamepad's B) shows it all, then takes the chosen reply; the wheel
-(`chatmove`) chooses, and a number key takes that reply. A node with no
-replies (at the start, or as the last word) is a line said in passing,
-over the speaker's head, as `say` is. Over what the player would use, its
-name and what E does with it (talk, take, open, use).
+Its text comes out `chatspeed` letters a second (60; 0: at once). With the
+gamepad (`config/rpg/gamepad.cfg`): A shows it all, then takes the chosen
+reply (`chatpick`); the cross chooses (`chatmove`); B leaves (`chatstop`).
+A node with no replies (at the start, or as the last word) is a line said
+in passing, over the speaker's head, as `say` is. Over what the player
+would use, its name and what the interact button does with it (`[B] Talk`,
+take, open, use).
 
 ## The game's rules
 

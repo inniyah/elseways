@@ -272,6 +272,9 @@ extern void renderentattachment(const extentity &e);
 extern void renderentsphere(const extentity &e, float radius);
 extern void renderentring(const extentity &e, float radius, int axis = 0);
 
+// gamepad
+extern bool gamepadleft(float &x, float &y); // the left stick, for moving analog: right and up, -1 to 1; false if let go
+
 // main
 extern void fatal(const char *s, ...) PRINTFARGS(1, 2);
 

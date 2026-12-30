@@ -27,6 +27,7 @@ enum
 
 static vector<SDL_Gamepad *> pads;
 static bool axisdown[PADKEY_AXES]; // the stick and trigger keys pressed now
+static float leftx = 0, lefty = 0;  // the left stick, past the dead zone: right and up, from -1 to 1
 static float lookremx = 0, lookremy = 0, cursorremx = 0, cursorremy = 0;
 
 static void openpad(SDL_JoystickID id)
@@ -47,6 +48,7 @@ static void closepad(SDL_JoystickID id)
         SDL_CloseGamepad(pads.remove(i));
         break;
     }
+    if(pads.empty()) leftx = lefty = 0;
     if(pads.empty()) loopi(PADKEY_AXES) if(axisdown[i])
     {
         axisdown[i] = false;
@@ -109,6 +111,16 @@ void updategamepads()
         TAKE(rt, SDL_GAMEPAD_AXIS_RIGHT_TRIGGER);
         #undef TAKE
     }
+    // the left stick as it is, for moving analog (gamepadleft): its way,
+    // and how far it is tilted, past the dead zone, round as the stick goes
+    float tilt = sqrtf(lx*lx + ly*ly);
+    if(tilt > gamepaddeadzone && !UI::hascursor(false))
+    {
+        float k = min((tilt - gamepaddeadzone) / (1 - gamepaddeadzone), 1.0f) / tilt;
+        leftx = lx * k;
+        lefty = -ly * k;
+    }
+    else leftx = lefty = 0;
     setaxiskey(0, -ly); setaxiskey(1, ly); setaxiskey(2, -lx); setaxiskey(3, lx);
     setaxiskey(4, -ry); setaxiskey(5, ry); setaxiskey(6, -rx); setaxiskey(7, rx);
     setaxiskey(8, lt); setaxiskey(9, rt);
@@ -135,6 +147,16 @@ void updategamepads()
     lookremx = fx - dx;
     lookremy = fy - dy;
     if(dx || dy) mousemove(dx, dy);
+}
+
+// The left stick, for moving analog: right and up, from -1 to 1, 0 inside
+// the dead zone (and with no gamepad, or in a menu); false if it is let go.
+// Its length is how far it is tilted.
+bool gamepadleft(float &x, float &y)
+{
+    x = gamepad && pads.length() ? leftx : 0;
+    y = gamepad && pads.length() ? lefty : 0;
+    return x || y;
 }
 
 // the gamepad events among SDL's; true if it was one
