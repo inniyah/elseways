@@ -391,12 +391,14 @@ void rpgchar::doai(equipment *eleft, equipment *eright, equipment *quiver)
 	}
 	else
 	{
-		// look along the route, or at the destination when there is no route
-		// (no waypoints, none to get there, or the last stretch after them)
+		// look where it is walking to: the next waypoint of its route, or
+		// the destination when there is no route (no waypoints, none to get
+		// there, or the last stretch after them). It walks forward only (below),
+		// as people do, turning to its way: not sideways nor backwards
 		vec ahead;
 		bool looking = false;
-		if(route.length() > 1) { ahead = ai::waypoints[route[route.length() - 2]].o; looking = true; }
-		else if(aiflags & AI_MOVE && !route.length() && vec2(dest).dist(vec2(feetpos())) > 4) { ahead = dest; looking = true; }
+		if(route.length()) { ahead = ai::waypoints[route.last()].o; looking = true; }
+		else if(aiflags & AI_MOVE && vec2(dest).dist(vec2(feetpos())) > 4) { ahead = dest; looking = true; }
 		if(looking)
 		{
 			vec dir = vec(ahead).sub(feetpos());
@@ -454,10 +456,17 @@ void rpgchar::doai(equipment *eleft, equipment *eright, equipment *quiver)
 		dir.z = 0; dir.normalize();
 		dir.rotate_around_z(-yaw * RAD);
 
-		if(fabs(dir.y) >= .7f)
-			move = dir.y < 0 ? -1 : 1;
-		if(fabs(dir.x) >= .7f)
-			strafe = dir.x < 0 ? -1 : 1;
+		if(target && target != this && aiflags & (AI_ATTACK | AI_ALERT))
+		{
+			// facing what it fights: any way, sideways and backwards too
+			if(fabs(dir.y) >= .7f)
+				move = dir.y < 0 ? -1 : 1;
+			if(fabs(dir.x) >= .7f)
+				strafe = dir.x < 0 ? -1 : 1;
+		}
+		// else forward, once turned to its way (within 50 degrees); until
+		// then it turns where it stands
+		else if(dir.y >= .64f) move = 1;
 
 		// no headway for a while: jump, over a step, out of a dip, off a wall
 		if(stuckpos.dist(o) > 4) { stuckpos = o; stuckmillis = lastmillis; }
