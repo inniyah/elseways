@@ -169,6 +169,17 @@ def prop(props, name, default=None):
     return default
 
 
+def base_art():
+    """The texture slots every map shares: the side level's art
+    (games/platformer/maps/side-art.cfg, in the repository)."""
+    path = os.path.normpath(os.path.join(HERE, "..", "games", "platformer", "maps", "side-art.cfg"))
+    if not os.path.exists(path):
+        raise Problem("%s is missing: the tools take the textures from it. Bring it back with\n"
+                      "    git checkout games/platformer/maps/side-art.cfg" % path)
+    with open(path) as f:
+        return f.read()
+
+
 class Problem(Exception):
     pass
 
@@ -611,8 +622,7 @@ def build(path, root, name=None, out=print):
     # the levels along the paths, and their buildings, of cubes on the
     # flattened ground; their props, materials, floors and the rest with
     # the world's
-    with open(os.path.join(HERE, "..", "games", "platformer", "maps", "side-art.cfg")) as f:
-        sideart = f.read()
+    sideart = base_art()
     pal, material = tiled_building.palette(sideart)
     props = lm.Props(seed=7)
     lctx = {"out": out, "root": root, "name": name, "map": m, "props": props, "material": material,

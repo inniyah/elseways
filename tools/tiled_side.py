@@ -799,8 +799,7 @@ def build(path, root, name=None, out=print):
         size *= 2
         Y = size // 2
 
-    with open(os.path.join(HERE, "..", "games", "platformer", "maps", "side-art.cfg")) as f:
-        art = f.read()
+    art = tw.base_art()
     pal = materials.Palette(art)
     known = set(materials.names())
 

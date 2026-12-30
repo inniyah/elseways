@@ -219,8 +219,7 @@ def build(path, root, name=None, out=print):
     ox, oy = (size - W * cell) // 2, (size - H * cell) // 2
     ox, oy = ox - ox % cell, oy - oy % cell
 
-    with open(os.path.join(HERE, "..", "games", "platformer", "maps", "side-art.cfg")) as f:
-        art = f.read()
+    art = tw.base_art()
     pal, material = palette(art)
 
     m = lm.Map.new(size)
