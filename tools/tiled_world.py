@@ -11,6 +11,7 @@ writes, under ROOT (the repository, or your home folder for the engine):
   media/models/generated/<mapname>/      the ground
   games/platformer/maps/<mapname>.ogz    the map
   games/platformer/maps/<mapname>-art.cfg
+  games/platformer/maps/<mapname>.wpt    where its characters walk
 
 and adds the map to games/platformer/game.lua if it isn't there. mapname is the
 map's "name" property, or the file's name. Then, in the game:
@@ -30,7 +31,9 @@ tools/README.md):
                   the gentle rises and hollows over the ground are, 16 (0:
                   none); relief_size: how far apart, 384; wild: how much
                   grows in the wild, 0 to 1, 0.5 (groves and meadows, bushes,
-                  rocks, flowers by the ways; pines on snow and rock)
+                  rocks, flowers by the ways; pines on snow and rock);
+                  hour: the hour its day starts at (day and night go by;
+                  none: always noon)
   terrain         a tile layer of the terrain.tsx tileset: each tile's
                   height and ground: the name of a material of
                   config/materials.cfg (grass, dirt, sand, rock, snow,
@@ -56,7 +59,17 @@ tools/README.md):
                   of its doors, 0; it faces the square or path nearest,
                   by a path with a doorstep, a little square, to it), yard
                   (a rectangle: an open place off the paths, walked freely,
-                  seen as an area by the chase camera)
+                  seen as an area by the chase camera), location (a point:
+                  a place the characters go to, by its name; radius, 24),
+                  and the characters and the rest of tools/tiled_actors.py
+                  (critter, item, obstacle...)
+
+Where its characters walk (the .wpt, tools/tiled_ways.py): across the
+squares, along the paths (but not along a level: its street is for the
+player), and in its buildings, in and out of their doors and up their
+stairs. The places they go to, by name (world.place in Lua): each square,
+each building (its name, or its plan and number: inside it; and NAME door:
+out of its door), and each location.
 
 1 pixel in Tiled is scale units in the game (1 by default); the world is
 the smallest the engine has that holds it (1024, 2048, ... 65536 a side),
@@ -440,6 +453,7 @@ def build(path, root, name=None, out=print):
     import tiled_building
     import tiled_side as ts
     houses = []      # (building, which door, frame, base, its box)
+    housenames = []  # each one's name (the object's), for its locations
     ol = src.layer("objects")
     for o in (ol.objects if isinstance(ol, tiled.ObjectLayer) else []):
         if norm(o.kind or o.name) != "building":
@@ -575,6 +589,7 @@ def build(path, root, name=None, out=print):
                   for y in (lo[1] - 40, (lo[1] + hi[1]) / 2, hi[1] + 40))
         terrain.flatten(lo, hi, base - 1, margin=max(40, min(160, 3 * off)))
         houses.append((b, which, frame, base, (lo, hi), o.id))
+        housenames.append(str(o.name or "").strip() or "%s %d" % (os.path.splitext(f)[0], o.id))
 
     # how steep the paths are, once the ground is cut level across them
     for a, b, curve, w, cut, lvl in edges:
@@ -636,8 +651,10 @@ def build(path, root, name=None, out=print):
             bbase = got["ground"](bx)
             b = tiled_building.Building(b.path, base=bbase)
             zones.append(ts.build_building(lvl["lv"], lctx, lvl["frame"], 0, bx, b, which, bbase))
+    homes = []      # each building's ways and the place inside it
     for b, which, frame, base, box, oid in houses:
         zones.append(ts.place_building(lctx, frame, 0, 0, b, which, base))
+        homes.append(lctx["ways"][-1])
 
     # special materials (the layer special, tiles of specials.tsx), each
     # tile over its cell of the terrain: kinds of water (a river, a swamp)
@@ -670,6 +687,7 @@ def build(path, root, name=None, out=print):
     start = None
     forests = []
     yards = []
+    places = []     # (name, (x, y, z), radius): the locations
     fogs = []
     ol = src.layer("objects") or src.layer("objects")
     actors = tiled_actors.Actors(m, prop, Problem)
@@ -695,6 +713,13 @@ def build(path, root, name=None, out=print):
             yards.append(((min(xs), min(ys), min(hs) - 32), (max(xs), max(ys), max(hs) + 256)))
         elif kind == "start":
             start = world(*o.points()[0])
+        elif kind == "location":
+            # a place the characters go to, by its name (world.place in Lua)
+            if not str(o.name or "").strip():
+                raise Problem("the location at %s needs a name" % where(o.x, o.y))
+            x, y = world(*o.points()[0])
+            places.append((str(o.name).strip(), (x, y, terrain.height(x, y)),
+                           float(prop(o.properties, "radius", 24))))
         elif kind == "tree":
             x, y = world(*o.points()[0])
             if any(lo[0] <= x <= hi[0] and lo[1] <= y <= hi[1] for lo, hi in views):
@@ -739,6 +764,11 @@ def build(path, root, name=None, out=print):
     sz = max([terrain.height(*start)] + [z for x, y, z in lctx["floors"]
                                          if abs(x - start[0]) <= 24 and abs(y - start[1]) <= 48])
     m.add_entity("playerstart", (start[0], start[1], sz + 4), [0])
+    ways, places = walkways(squares, edges, terrain, water, zones, homes, housenames, places, out)
+    locations = []
+    for tag, (pname, (x, y, z), r) in enumerate(places, 1):
+        m.add_entity("location", (x, y, z + 4), [tag, int(r)])
+        locations.append("%s=%d" % (pname, tag))
     m.optimize()
 
     boxes = [l["box"] for l in levels] + [(lo[:2], hi[:2]) for lo, hi, st in zones]
@@ -873,6 +903,13 @@ def build(path, root, name=None, out=print):
     art += lm.surface_cfg(lctx["surfaces"])
     art += "// doors to other levels: x1 y1 x2 y2 level arrival (mapscripts/pathlevel.lua)\n"
     art += 'mapdoors = "%s"\n' % "; ".join(lctx["doors"])
+    # the places the characters go to, by name (world.place in Lua)
+    art += "// the locations: name=tag; ... (config/rpg/actors.lua, world.place)\n"
+    art += 'maplocations = "%s"\n' % ";".join(locations)
+    # the hour the day starts at (day and night: mapscripts/pathlevel.lua)
+    if prop(src.properties, "hour") is not None:
+        art += "maphour = %s\n" % float(prop(src.properties, "hour"))
+    ways.write(os.path.join(mapdir, name + ".wpt"))
     with open(os.path.join(mapdir, name + "-art.cfg.new"), "w") as f:
         f.write(art)
     os.replace(os.path.join(mapdir, name + "-art.cfg.new"), os.path.join(mapdir, name + "-art.cfg"))
@@ -888,10 +925,110 @@ def build(path, root, name=None, out=print):
             os.remove(p)
 
     register(root, name, out)
-    out("wrote %s: %d squares, %d paths, %d buildings, %d actors, %d trees and plants" % (
+    out("wrote %s: %d squares, %d paths, %d buildings, %d actors, %d trees and plants, %d waypoints, %d locations" % (
         os.path.join(mapdir, name + ".ogz"), len(squares), len(edges), len(houses),
-        actors.count + lctx.get("actors", 0), len(props.placed)))
+        actors.count + lctx.get("actors", 0), len(props.placed), len(ways.nodes), len(locations)))
     return name
+
+
+def walkways(squares, edges, terrain, water, zones, homes, housenames, places, out=print):
+    """Where the characters walk (tools/tiled_ways.py): a waypoint every 32
+    units across each square, every 24 along each path (not along a level:
+    its street is the player's to cross), and the ways of the buildings,
+    their doors linked to the nearest of those outside. Not under the water
+    nor in a building's box. And the places they go to: each square (its
+    name), each building (its name: inside it; NAME door: out of its door),
+    then the map's locations. Returns the ways and the places, (name, (x, y,
+    z), radius) each."""
+    import tiled_ways
+    w = tiled_ways.Ways()
+
+    def ok(x, y):
+        z = terrain.height(x, y)
+        if z < water + 2:
+            return None
+        if any(lo[0] - 2 <= x <= hi[0] + 2 and lo[1] - 2 <= y <= hi[1] + 2 for lo, hi, st in zones):
+            return None
+        return z
+
+    outside = []
+    insq = []
+    for sx, sy, r, cut, label, level in squares:
+        grid = {}
+        n = int((r - 8) // 32)
+        for a in range(-n, n + 1):
+            for b in range(-n, n + 1):
+                x, y = sx + a * 32, sy + b * 32
+                if math.hypot(x - sx, y - sy) > r - 8:
+                    continue
+                z = ok(x, y)
+                if z is not None:
+                    grid[(a, b)] = w.add((x, y, z))
+        for (a, b), i in grid.items():
+            for da, db in ((1, 0), (0, 1), (1, 1), (1, -1)):
+                j = grid.get((a + da, b + db))
+                if j is not None and abs(w.nodes[i][2] - w.nodes[j][2]) <= 16:
+                    w.link(i, j)
+        insq.append(list(grid.values()))
+        outside += grid.values()
+    squarenodes = [i for g in insq for i in g]
+
+    def insquare(x, y):
+        return any(math.hypot(x - sx, y - sy) <= r - 8 for sx, sy, r, _, _, _ in squares)
+
+    for a, b, curve, width, cut, lvl in edges:
+        segs = [[curve[0], curve[1]], [curve[2], curve[3]]] if lvl else [curve]
+        for seg in segs:
+            pts = []
+            for (ax, ay), (bx, by) in zip(seg, seg[1:]):
+                d = math.hypot(bx - ax, by - ay)
+                n = max(1, int(math.ceil(d / 24.0)))
+                for k in range(n):
+                    pts.append((ax + (bx - ax) * k / n, ay + (by - ay) * k / n))
+            pts.append(seg[-1])
+            prev = None
+            for x, y in pts:
+                z = None if insquare(x, y) else ok(x, y)
+                if z is None:
+                    if prev is not None:
+                        # into a square: to the nearest of its waypoints
+                        for j in w.near(w.nodes[prev], squarenodes, 48, 24, 2):
+                            w.link(prev, j)
+                    prev = None
+                    continue
+                i = w.add((x, y, z))
+                outside.append(i)
+                if prev is not None:
+                    w.link(prev, i)
+                else:
+                    for j in w.near((x, y, z), squarenodes, 48, 24, 2):
+                        w.link(i, j)
+                prev = i
+
+    for (hw, spot), hname, (lo, hi, st) in zip(homes, housenames, zones[-len(homes):] if homes else []):
+        got = w.extend(hw)
+        linked = False
+        for e in hw.exits:
+            p = w.nodes[got[e]]
+            for j in w.near(p, outside, 48, 24, 2) or w.near(p, outside, 96, 32, 1):
+                w.link(got[e], j)
+                linked = True
+        if not linked:
+            out("aviso: the building %s: no square or path by its door for its characters to come and go" % hname)
+        if spot:
+            places.insert(0, (hname, spot, 16))
+        if hw.exits:
+            places.insert(0, (hname + " door", w.nodes[got[hw.exits[len(hw.exits) // 2]]], 16))
+    for sx, sy, r, cut, label, level in reversed(squares):
+        if label.startswith("doorstep "):
+            continue
+        places.insert(0, (label, (sx, sy, terrain.height(sx, sy)), max(16, r * 0.5)))
+    seen = set()
+    for pname, p, r in places:
+        if pname in seen:
+            out("aviso: two places called %s: the first is the one" % pname)
+        seen.add(pname)
+    return w, places
 
 
 def register(root, name, out=print):

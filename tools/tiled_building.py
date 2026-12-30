@@ -269,6 +269,8 @@ def build(path, root, name=None, out=print):
         f.write(art)
     os.replace(os.path.join(mapdir, name + "-art.cfg.new"), os.path.join(mapdir, name + "-art.cfg"))
     os.replace(os.path.join(mapdir, name + ".ogz.new"), os.path.join(mapdir, name + ".ogz"))
+    # where its characters walk (tools/tiled_ways.py): what its doors lead to
+    got["ways"].write(os.path.join(mapdir, name + ".wpt"))
     tw.register(root, name, out)
     out("wrote %s: %d floors, %d tiles, %d pieces, %d lights, %d actors"
         % (os.path.join(mapdir, name + ".ogz"), b.count, got["count"], got["built"], got["lights"], got["actors"]))
@@ -655,6 +657,8 @@ def build_into(b, m, props, material, ox=0, oy=0, name=None, world=None, out=pri
                 if floored(k, i, j) and not walled(k, i, j):
                     m.add_entity("envmap", (X(i) + cell // 2, Y(j) + cell // 2, zc), [192])
 
+    ways, spot = walkways(b, flights, X, Y, world, piece_of, floored)
+
     # the floors, each at its storey's height, every other tile (the engine
     # looks 48 round the player)
     floors = []
@@ -666,7 +670,120 @@ def build_into(b, m, props, material, ox=0, oy=0, name=None, world=None, out=pri
     floors = [world(x, y) + (z,) for x, y, z in floors + stairfloors]
     return {"start": (world(start[0], start[1]) + (start[2],)) if start else None, "floors": floors,
             "fogs": fogs, "glows": glows, "doors": doors, "count": count, "built": built, "lights": lights,
-            "actors": actors.count, "yards": yards, "storey": int(nprop(src.properties, "cut", max(24, b.height - 20)))}
+            "actors": actors.count, "yards": yards, "storey": int(nprop(src.properties, "cut", max(24, b.height - 20))),
+            "ways": ways, "spot": spot}
+
+
+def walkways(b, flights, X, Y, world, piece_of, floored):
+    """Where its characters walk (tools/tiled_ways.py): a waypoint in the
+    middle of each tile one can stand on, on each floor, linked to those
+    next to it (across a corner only if both sides are free too), up each
+    flight of stairs, and out of its doors to the outside, a tile out of
+    each door and another beyond. Only what the doors lead to is kept.
+    Returns the ways, in the world, with the waypoints out of the doors as
+    ways.exits; and a place inside, on floor 0, under its roof (the
+    middle of where one walks there), or None."""
+    import tiled_ways
+    cell = b.cell
+    i0, j0, i1, j1 = b.extent()
+    stairs, opened = set(), set()
+    for k, l, a0, c0, a1, c1, up, t in flights:
+        for i in range(a0, a1):
+            for j in range(c0, c1):
+                stairs.add((k, i, j))
+                opened.add((k + 1, i, j))
+
+    def free(k, i, j):
+        if not (i0 <= i < i1 and j0 <= j < j1) or (k, i, j) in stairs or (k, i, j) in opened:
+            return False
+        if k == 0:
+            l = b.floors.get(0)
+            t = l.tile(i, j) if l is not None else None
+            if t is not None and piece_of(t) == "empty":
+                return False                     # dug into the ground: a well, a moat
+        elif not floored(k, i, j):
+            return False
+        sp = b.specials.get(k)
+        if sp is not None and sp.tile(i, j) is not None:
+            return False                         # water, lava, what kills
+        l = b.storeys.get(k)
+        t = l.tile(i, j) if l is not None else None
+        return t is None or piece_of(t) in ("door", "empty")
+
+    def at(k, i, j, z=None):
+        x, y = world(X(i) + cell / 2.0, Y(j) + cell / 2.0)
+        return (x, y, b.tops[k] if z is None else z)
+
+    w = tiled_ways.Ways()
+    idx = {}
+    for k in range(b.count + 1):
+        for j in range(j0, j1):
+            for i in range(i0, i1):
+                if free(k, i, j):
+                    idx[(k, i, j)] = w.add(at(k, i, j))
+    for (k, i, j), n in idx.items():
+        for di, dj in ((1, 0), (0, 1), (1, 1), (1, -1)):
+            m = idx.get((k, i + di, j + dj))
+            if m is None:
+                continue
+            if di and dj and ((k, i + di, j) not in idx or (k, i, j + dj) not in idx):
+                continue
+            w.link(n, m)
+    # up the stairs: along the middle of each flight, from the tile before
+    # its first step on its floor to the tile after its last on the next
+    for k, l, a0, c0, a1, c1, up, t in flights:
+        di, dj = up
+        if di:
+            j = (c0 + c1 - 1) // 2
+            cells = [(i, j) for i in (range(a0, a1) if di > 0 else range(a1 - 1, a0 - 1, -1))]
+        else:
+            i = (a0 + a1 - 1) // 2
+            cells = [(i, j) for j in (range(c0, c1) if dj > 0 else range(c1 - 1, c0 - 1, -1))]
+        first, last = cells[0], cells[-1]
+        below = idx.get((k, first[0] - di, first[1] - dj))
+        above = idx.get((k + 1, last[0] + di, last[1] + dj))
+        if below is None or above is None:
+            continue
+        z0, z1 = b.tops[k], b.tops[k + 1]
+        prev = below
+        for s, (i, j) in enumerate(cells):
+            n = w.add(at(k, i, j, z0 + (z1 - z0) * (s + 0.5) / len(cells)))
+            w.link(prev, n)
+            prev = n
+        w.link(prev, above)
+    # out of its doors: a tile out of each tile of a door, and one beyond
+    exits = []
+    for (a0, c0, a1, c1), (di, dj) in b.outer_doors():
+        for i in range(a0, a1):
+            for j in range(c0, c1):
+                inside = idx.get((0, i, j))
+                if inside is None:
+                    continue
+                o1 = w.add(at(0, i + di, j + dj))
+                o2 = w.add(at(0, i + 2 * di, j + 2 * dj))
+                w.link(inside, o1)
+                w.link(o1, o2)
+                exits.append(o2)
+    for a, bb in [(a, bb) for a in exits for bb in exits if a < bb]:
+        if math.dist(w.nodes[a][:2], w.nodes[bb][:2]) <= cell * 1.5:
+            w.link(a, bb)
+    if not exits:
+        w.exits = []
+        return w, None
+    # only what the doors lead to
+    new = w.keep(w.reached(exits))
+    w.exits = [new[e] for e in exits]
+    # a place inside: under the roof on floor 0, the nearest to the middle
+    # of those tiles
+    inner = [(i, j) for (k, i, j), n in idx.items() if k == 0 and n in new
+             and any(floored(m, i, j) for m in range(1, b.count + 1))]
+    spot = None
+    if inner:
+        mi = sum(c[0] for c in inner) / float(len(inner))
+        mj = sum(c[1] for c in inner) / float(len(inner))
+        i, j = min(inner, key=lambda c: (c[0] - mi) ** 2 + (c[1] - mj) ** 2)
+        spot = at(0, i, j)
+    return w, spot
 
 def main(argv):
     return tw.run(build, argv, __doc__)

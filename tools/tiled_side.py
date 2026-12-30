@@ -778,6 +778,8 @@ def place_building(ctx, frame, back, x, b, which, base):
     # its yards, open to the sky: areas, in it (src/rpggame/rpgview.cpp
     # takes the smallest place the player is in)
     ctx.setdefault("yards", []).extend(got["yards"])
+    # where its characters walk, and a place inside it (tools/tiled_ways.py)
+    ctx.setdefault("ways", []).append((got["ways"], got["spot"]))
     (ax, ay), (bx, by) = world(x0, y0), world(x1, y1)
     return ((min(ax, bx), min(ay, by), base - 16), (max(ax, bx), max(ay, by), b.tops[-1] + 64), got["storey"])
 

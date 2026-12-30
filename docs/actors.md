@@ -208,6 +208,20 @@ in the main state, at once, with an item for `self`: `{ base, owner, use,
 charges, quantity, data }` (`data` is the table of `items/BASE.lua`). See
 `scripts/default item.lua`, which uses up consumables.
 
+## People with a day
+
+`scripts/townsfolk.lua` is a base for people who live somewhere: a type
+built on it says where it goes from each hour (`routine = { { 6, "inn" },
+{ 8, "village", 48 } }`: the hour of `config/rpg/utilities/daynight.lua`,
+a place by its name, and a radius to walk about there), what it says when
+the player comes near (`greeting`) and now and then (`chatter`). They walk
+along the map's waypoints (`tools/tiled_ways.py`), in and out of the doors
+of the buildings. A place's name is the map's (`world.place(name)`, its
+location's tag; `self:go`, `patrol` and `wander` take names too). In
+`county`: Mara of the inn, Tobias of the market and Old Bern of the lake.
+A day is ten minutes, so a walk across the county takes hours of it: the
+places of a day are near one another.
+
 ## Held items
 
 An item with `hold = true` in `items/BASE.lua` is one the player can hold

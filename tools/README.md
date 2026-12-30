@@ -554,7 +554,27 @@ these classes are; what they do is the game's Lua (`docs/actors.md`):
 
 `tools/tiled/lane.tmx` has one of each kind the platformer has: the guide
 at the start, a spike trap before the pit, a lift up to the upper floor and
-a waterwheel that turns at the back.
+a waterwheel that turns at the back; and a barrel with a padlock
+that the guide's key opens.
+
+## Where the characters walk, and the places they go to
+
+`tiled_world.py` writes the ways of its characters as waypoints
+(`<map>.wpt`, `tools/tiled_ways.py`; the engine finds their routes over
+them, `src/rpggame/rpgroutes.cpp`): a waypoint every 32 units across each
+square, every 24 along each path (not along a level: its street is the
+player's), and in each building a waypoint on each tile one can stand on,
+on each floor, up its stairs and out of its doors, linked to the nearest
+square or path. `tiled_building.py` writes a building's own, what its doors
+lead to.
+
+The places they go to have names (`world.place("inn")` in Lua, and any
+place a script names: `self:go("market")`): each square, each building
+(its object's name, or its plan and number: a place inside it under its
+roof; and `NAME door`, out of its door), and each `location` object (a
+point, with a name; `radius`, 24). The map's `hour` property starts its
+day and night. `tools/tiled/county.tmx` has three people with days of
+their own (`games/platformer/scripts/townsfolk.lua`).
 
 ## Grass, rays of light and particles
 

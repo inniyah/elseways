@@ -1,9 +1,10 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<map version="1.10" tiledversion="1.10.2" orientation="orthogonal" renderorder="right-down" width="64" height="64" tilewidth="32" tileheight="32" infinite="0" nextlayerid="5" nextobjectid="23">
+<map version="1.10" tiledversion="1.10.2" orientation="orthogonal" renderorder="right-down" width="64" height="64" tilewidth="32" tileheight="32" infinite="0" nextlayerid="5" nextobjectid="26">
  <properties>
   <property name="water" type="int" value="144"/>
   <property name="width" type="int" value="32"/>
   <property name="name" value="county"/>
+  <property name="hour" type="float" value="7"/>
  </properties>
  <tileset firstgid="1" source="terrain.tsx"/>
  <layer id="1" name="terrain" width="64" height="64">
@@ -115,23 +116,26 @@
   <object id="13" type="tree" x="150" y="960">
    <point/>
   </object>
-  <object id="20" type="building" x="196" y="1100">
+  <object id="20" name="inn" type="building" x="196" y="1100">
    <properties>
     <property name="plan" value="inn"/>
    </properties>
    <point/>
   </object>
-  <object id="21" type="building" x="1700" y="1100">
+  <object id="21" name="trader's house" type="building" x="1700" y="1100">
    <properties>
     <property name="plan" value="cottage"/>
    </properties>
    <point/>
   </object>
-  <object id="22" type="building" x="470" y="1440">
+  <object id="22" name="bern's house" type="building" x="470" y="1440">
    <properties>
     <property name="plan" value="cottage"/>
    </properties>
    <point/>
   </object>
+  <object id="23" name="innkeeper" type="critter" x="300" y="1100"><point/></object>
+  <object id="24" name="trader" type="critter" x="1600" y="1100"><point/></object>
+  <object id="25" name="bern" type="critter" x="580" y="1580"><point/></object>
  </objectgroup>
 </map>

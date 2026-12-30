@@ -510,7 +510,22 @@ function world.name(id) return select(3, api.info(id)) end
 function world.alive(id) return api.state(id) == "alive" end
 function world.relation(a, b) return api.relation(a, b) end
 function world.faction(id) return api.faction(id) end
-function world.location(tag) return api.location(tag) end
+function world.location(tag)
+	if type(tag) == "string" then tag = world.place(tag) if not tag then return nil end end
+	return api.location(tag)
+end
+-- a place of the map by its name: its location's tag. The tools name them
+-- (tools/tiled_world.py: each square, each building and NAME door, the
+-- locations), in the map's maplocations ("name=tag;...")
+local placecache = { text = nil, tags = {} }
+function world.place(name)
+	local text = engine.getalias("maplocations") or ""
+	if text ~= placecache.text then
+		placecache.text, placecache.tags = text, {}
+		for pname, tag in string.gmatch(text, "([^;=]+)=(%d+)") do placecache.tags[pname] = tonumber(tag) end
+	end
+	return placecache.tags[name]
+end
 function world.nearest_location(pos) return api.nearest_location(pos.x, pos.y, pos.z) end
 function world.player() return api.player() end
 function world.time() return H.now end
@@ -717,6 +732,11 @@ end
 
 local function resolveplace(self, place)
 	local t = type(place)
+	if t == "string" then
+		local tag = world.place(place)
+		if not tag then return nil, "no place called " .. place .. " on this map (maplocations)" end
+		place, t = tag, "number"
+	end
 	if t == "number" then
 		if place == 0 then local p = api.pos(self) return p and p.x, p and p.y, p and p.z, 8 end
 		local p, r = api.location(place)
