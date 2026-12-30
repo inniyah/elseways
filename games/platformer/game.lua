@@ -25,5 +25,5 @@ return gameinfo {
 	compat = 1,
 	friendlyfire = 1,
 	-- day and night (mapscripts/village.lua), and what floors do
-	utilities = { "daynight", "surfaces" },
+	utilities = { "daynight", "surfaces", "held" },
 }

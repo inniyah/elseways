@@ -403,7 +403,7 @@ def tiled_maps():
                      out=said.append)
     art = open(os.path.join(root, "games", "platformer", "maps", "lane-art.cfg")).read()
     assert "mat_brick" in art and "maphour = 20.0" in art and 'mappath = "40 384 984 384"' in art, art[-400:]
-    assert said[-1].endswith("674 tiles, 4 actors, 12 lights, 19 windows, arches, beams and columns"), said
+    assert said[-1].endswith("674 tiles, 5 actors, 12 lights, 19 windows, arches, beams and columns"), said
     # its puddle, of the layer special, in the hole in the street
     m = lm.Map.load(os.path.join(root, "games", "platformer", "maps", "lane.ogz"))
     assert m.cube_at(MARGIN_SIDE + 21 * 16 + 8, 384, 88)[4].material & lm.MATF_VOLUME == lm.MAT_WATER

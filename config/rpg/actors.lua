@@ -269,7 +269,8 @@ local function call(cmd, ...)
 end
 
 -- not commands: what the host or the scripts use
-local special = { __kind = true, uses = true, locals = true, data = true, statuses = true }
+-- (hold: an item the player can hold and use on things, config/rpg/utilities/held.lua)
+local special = { __kind = true, uses = true, locals = true, data = true, statuses = true, hold = true }
 
 -- each field is a command of the kind: name = "Apple" is r_item_name "Apple";
 -- a list gives the arguments (spin = {0, 50, 4}); a field whose name
@@ -638,6 +639,39 @@ function game.noise(pos, radius, from, data)
 	end
 end
 
+
+-- by uses the item base (one it carries) on target (an entity, or nil):
+-- target's type answers it, if it has on.use_item (an event with by and
+-- item, on its next tick); else the item's own script, if it has on.use_on
+-- (at once, with the item for self, as in an inventory, and an event with
+-- by and target: true if it did something). False if neither did.
+function game.use_on(by, base, target)
+	if world.amount(by, base) <= 0 then return false, "not carried" end
+	local a = target and ensure(target)
+	if a and a.def.on.use_item then
+		post(a, { name = "use_item", by = by, item = base })
+		return true
+	end
+	local idef = import("items/" .. base)
+	local def = type(idef) == "table" and type(idef.script) == "string" and resolve(idef.script)
+	local f = def and def.on.use_on
+	if not f then return false end
+	local it = { base = base, owner = by, quantity = world.amount(by, base),
+		data = idef.data or {}, type = idef.script }
+	local ok, did = pcall(f, it, { name = "use_on", by = by, target = target })
+	if not ok then report("%s (%s), on.use_on: %s", idef.script, base, tostring(did)) return false end
+	return did and true or false
+end
+-- whether an item can be held and used on things (hold = true in items/BASE.lua)
+function world.holdable(base)
+	local idef = base and import("items/" .. base)
+	return type(idef) == "table" and idef.hold == true
+end
+-- an item's name, from its definition (its base if it has none)
+function world.itemname(base)
+	local idef = base and import("items/" .. base)
+	return type(idef) == "table" and idef.name or base
+end
 
 -- the node its dialogue starts at when the player interacts: talk = false
 -- for none, a node's name, or function(self, player) giving one; "main"

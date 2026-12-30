@@ -1822,11 +1822,14 @@ namespace view
 		marked = h && !editmode && !camera::cutscene && hovermarker && (hovermarker == 2 || usenearby());
 		if(!marked) return;
 
+		// (obstacles, triggers and platforms have no name: only the prompt)
+		const char *given = h->getname();
+		if(!given) given = "";
 		string name;
 		if(h->type() == ENT_ITEM && ((rpgitem *) h)->quantity > 1)
-			formatstring(name, "%s (%d)", h->getname(), ((rpgitem *) h)->quantity);
+			formatstring(name, "%s (%d)", given, ((rpgitem *) h)->quantity);
 		else
-			copystring(name, h->getname());
+			copystring(name, given);
 
 		vec top(h->o.x, h->o.y, h->o.z + h->aboveeye + 3);
 		// grow with the distance so that it reads the same from a far camera
@@ -1842,7 +1845,7 @@ namespace view
 			particle_textcopy(top, prompt, PART_TEXT, 1, 0xC8D0D8, size * 0.7f);
 			top.z += size * 0.75f;
 		}
-		particle_textcopy(top, name, PART_TEXT, 1, 0xFFE080, size);
+		if(name[0]) particle_textcopy(top, name, PART_TEXT, 1, 0xFFE080, size);
 	}
 
 	// 1 when the thing the player would use is named above it, so the HUD

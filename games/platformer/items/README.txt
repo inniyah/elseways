@@ -11,6 +11,8 @@ fields are the r_item_use_FIELD ones, with statuses = { {status, element,
 strength}, ... }; category is a key of categories.lua; data = { ... } is
 for its script (data.consume uses it up, see scripts/default item.lua).
 locals = { ... } sets its locals.
+hold = true makes it an item the player can hold and use on things (a
+key, a tool: config/rpg/utilities/held.lua, docs/actors.md).
 
 ---- the fields
 

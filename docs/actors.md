@@ -208,11 +208,30 @@ in the main state, at once, with an item for `self`: `{ base, owner, use,
 charges, quantity, data }` (`data` is the table of `items/BASE.lua`). See
 `scripts/default item.lua`, which uses up consumables.
 
+## Held items
+
+An item with `hold = true` in `items/BASE.lua` is one the player can hold
+and use on things: a key, a letter, a tool
+(`config/rpg/utilities/held.lua`, which a game loads among its utilities).
+The player holds one of those they carry: the cross (left and right) changes
+it, Y uses it on what is in front of them (what B would talk to, take or
+open), or on nothing. The HUD shows it bottom left, and an item new to hold
+for a while ("Got: Lantern"); one is taken in hand if none is. Which is held
+is the player's local `held`, so it is saved.
+
+Using it is `game.use_on(by, item, target)`: the target's type answers, if
+it has `on.use_item` (an event with `by` and `item`, on its next tick);
+else the item's own script, if it has `on.use_on` (at once, with the item
+for `self` and an event with `by` and `target`; it returns true if it did
+something); else the player says it does nothing. In the platformer's
+lane, the guide gives a rusty key that opens a padlocked barrel
+(`scripts/old barrel.lua`), with a lantern inside (`scripts/lantern.lua`).
+
 ## The main state: game
 
 The rules, dialogue, map scripts and items in an inventory change the game
 at once, with the `game` table (done by the engine itself, no CubeScript
-in between): `game.give`, `game.take`, `game.amount`,
+in between): `game.give`, `game.take`, `game.amount`, `game.use_on`,
 `game.pickup`, `game.loot`, `game.trade`, `game.fire`, `game.chat`,
 `game.get`, `game.set`, `game.hurt`, `game.place`, `game.noise(pos,
 radius, from, data)`, `game.var` and `game.setvar` (locals, as CubeScript

@@ -241,9 +241,11 @@ namespace game
 		drawimage(i, *x, *y, *dx, *dy, *c);
 	)
 
+	// colour: 0xRRGGBB, opaque, or 0xAARRGGBB with its opacity (AA not 0)
 	void drawsolid(float x, float y, float dx, float dy, int colour)
 	{
-		gle::colorub((colour >> 16) & 255, (colour >> 8) & 255, colour & 255);
+		int alpha = (colour >> 24) & 255;
+		gle::colorub((colour >> 16) & 255, (colour >> 8) & 255, colour & 255, alpha ? alpha : 255);
 		gle::defvertex(2);
 
 		gle::begin(GL_TRIANGLE_STRIP);
