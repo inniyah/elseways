@@ -1560,6 +1560,9 @@ FVAR(nearplane, 0.01f, 0.54f, 2.0f);
 // the main view shows nothing nearer than this, when the game sets it: a cut
 // through what stands between the camera and the player (0: off)
 float viewcut = 0, viewcutnear = 0, modelcut = 0, viewcutfloor = -1e6f;
+// To measure what the cut costs: the view drawn whole, with the camera where
+// the cut would have it (only for looking; the game sets the cut every frame)
+VAR(nocut, 0, 0, 1);
 vec4 viewcutbox(-1e9f, -1e9f, 1e9f, 1e9f), viewcutwall(0, 0, 0, 0), viewcutspan(0, 0, 0, 0);
 
 // whether the cut may take away what is at this point, seen from above:
@@ -2577,6 +2580,7 @@ void gl_drawview()
     // on the screen (-1 to 1), is level*d*(cos pitch - sin pitch*tan(fovy/2)*ndcy)
     // from the camera; the near plane goes as far as the plane allows anywhere
     // on the screen, which leaves the shaders little to do.
+    if(nocut) viewcut = modelcut = 0;
     viewcutnear = 0;
     float cuta = cosf(camera1->pitch*RAD), cutb = -sinf(camera1->pitch*RAD)*tanf(fovy/2*RAD);
     // (less what may stand out in front of it whole: small models, which it
