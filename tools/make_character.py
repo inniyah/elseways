@@ -77,9 +77,11 @@ HUMANOID = [
     ("pain", "Hit_Head", None, 0, 1),
     ("dying", "Death01", None, 0, 0),
     ("dead", "Death01", None, -1, 0),
-    ("melee hold", "Sword_Idle", None, 0, -1),
+    # (a character with nothing in hand holds "melee" all the same
+    # (src/rpggame/rpgchar.cpp): standing as it stands, not on guard)
+    ("melee hold", "Idle_Loop", None, 0, -1),
     ("melee strike", "Sword_Attack", None, 0, 1),
-    ("melee charge", "Sword_Idle", None, 0, -1),
+    ("melee charge", "Idle_Loop", None, 0, -1),
     ("range hold", "Pistol_Idle_Loop", None, 0, -1),
     ("range strike", "Pistol_Shoot", None, 0, 1),
     ("range charge", "Pistol_Aim_Neutral", None, 0, -1),
@@ -98,6 +100,9 @@ TAGS = [("tag_rhand", ("rhand", "rwrist", "hand_r", "righthand")),
         ("tag_arms", ("rshoulder", "shoulder_r")),
         ("tag_feet", ("rfoot", "rankle", "foot_r")),
         ("tag_quiver", ("back", "spine", "shoulders"))]
+
+
+LEVEL_TAGS = ("tag_rhand", "tag_lhand", "tag_head")
 
 
 def png(path, rgb, size=4):
@@ -129,6 +134,44 @@ PARTS = {
     "shoes": ("lankle", "rankle", "lfoot", "rfoot"),
 }
 PART_COLOURS = {"skin": "#C8946A", "shirt": "#7A8C6A", "trousers": "#5A4A3A", "shoes": "#3A2E26", "body": "#B08060"}
+
+
+def qmul(p, o):
+    px, py, pz, pw = p
+    ox, oy, oz, ow = o
+    return (pw * ox + px * ow + py * oz - pz * oy, pw * oy - px * oz + py * ow + pz * ox,
+            pw * oz + px * oy - py * ox + pz * ow, pw * ow - px * ox - py * oy - pz * oz)
+
+
+def level_tag(got, bone, pose="Idle_Loop"):
+    """The turn (iqmtag's rx ry rz, in degrees) that undoes the joint's own,
+    as the engine has it standing still (src/engine/iqm.h: y mirrored) in
+    the pose it stands still in (its idle animation's first frame, or its
+    rest), so that what it holds hangs upright and faces where the
+    character faces, and then moves with the hand"""
+    import math
+    names, parents = got["joints"], got["parents"]
+    rest = got.get("first", {}).get(pose) or got["rest"]
+    j = names.index(bone)
+    chain = []
+    while j >= 0:
+        chain.append(j)
+        j = parents[j]
+    q = (0.0, 0.0, 0.0, 1.0)
+    for j in reversed(chain):
+        x, y, z, w = rest[j]
+        q = qmul(q, (-x, y, -z, w))
+    x, y, z, w = -q[0], -q[1], -q[2], q[3]   # its inverse
+    # as iqmtag builds it: turned about z, then y, then x (rz ry rx)
+    r20 = 2 * (x * z - w * y)
+    r21 = 2 * (y * z + w * x)
+    r22 = 1 - 2 * (x * x + y * y)
+    r10 = 2 * (x * y + w * z)
+    r00 = 1 - 2 * (y * y + z * z)
+    ry = math.degrees(math.asin(max(-1.0, min(1.0, -r20))))
+    rx = math.degrees(math.atan2(r21, r22))
+    rz = math.degrees(math.atan2(r10, r00))
+    return rx, ry, rz
 
 
 def read_obj(path):
@@ -336,9 +379,12 @@ def build(manifest, root, cache=None, out=print):
     for mn, fname in skins:
         cfg.append("iqmskin %s %s" % (mn, fname))
     # what it holds and wears
+    # (the hands and the head: level, for what is held and worn there)
     for tag, choices in TAGS:
         bone = next((b for b in choices if b in joints), None)
-        if bone:
+        if bone and tag in LEVEL_TAGS:
+            cfg.append("iqmtag %s %s 0 0 0 %.2f %.2f %.2f" % ((bone, tag) + level_tag(got, bone)))
+        elif bone:
             cfg.append("iqmtag %s %s" % (bone, tag))
     # its animations, by the game's names
     given = eng.get("anims") or {}

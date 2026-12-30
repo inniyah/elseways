@@ -601,7 +601,9 @@ mesh of its own with its texture, copied next to the model. A mesh with no
 UVs is painted by the parts of the body: `engine: colours: {skin, shirt,
 trousers, shoes}`, each part the joints that move it most (`PARTS` in
 `make_character.py`; `parts: {neck: shirt}` moves a joint to another), or
-one colour all over (`colour`). A character's definition
+one colour all over (`colour`). The hands and the head are tags made level
+in the pose it stands in (its idle animation): what it holds hangs from its
+hand, upright, and faces where it faces. A character's definition
 uses it with `mdl = "harmos/characters/NAME"`. When the manifest asks for
 the rig to be computed (`rig: {family: human}`), it takes some seconds,
 and it is kept in `~/.cache/harmos-characters` with autorig's GLB, made

@@ -1761,6 +1761,10 @@ struct rpgchar : rpgent
 	int routewant; // the waypoint a route was last asked for to (rpgroutes.cpp), -1 none
 	vec stuckpos; int stuckmillis; // where it last made headway while walking, and when
 	vector<directive *> directives;
+	// what it holds, in sight (config/rpg/utilities/held.lua, game.hold in
+	// Lua): a model in its hand ("" none), and which hand (tag_rhand...);
+	// not saved: the game puts it back from what it holds
+	string holdmdl, holdtag;
 
 	//AI functions
 
@@ -1801,6 +1805,8 @@ struct rpgchar : rpgent
 		health = base.getmaxhp();
 		mana = base.getmaxmp();
 		loopi(SLOT_NUM * 2) emitters[i] = vec(-1, -1, -1);
+		holdmdl[0] = '\0';
+		copystring(holdtag, "tag_rhand");
 	}
 	~rpgchar()
 	{

@@ -6,6 +6,6 @@ return item {
 	description = "Old and rusty. It still turns, probably.",
 	mdl = "hirato/dagger", -- (no key model yet)
 	scale = .5,
-	hold = true,
+	hold = { mdl = "harmos/key" },
 	script = "default item",
 }

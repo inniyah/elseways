@@ -21,6 +21,8 @@ wall: placed on a wall's face, facing out, it stands out of it.
   streetlamp        a street lamp: an iron post with a lantern on top, 67 high
   <lamp>_lit        the glass and the floor of a lamp's lantern, in the same
                     place, which cast no shadows: its light is inside
+  hand_lantern      a lantern carried in the hand, hanging from its handle
+  key               a big old key, held by its bow
 """
 
 import math
@@ -214,7 +216,31 @@ def street_lamp(m, lit):
     lantern(m, lit, 0, 0, 56, 8, 11)
 
 
+def hand_lantern(m):
+    """hand_lantern: a lantern carried by its handle: the origin is where the
+    hand holds it, the lantern hangs under it (as held: up is up, and it
+    faces where the one who carries it faces, +y)."""
+    m.solid("iron", -1.2, -0.25, -0.5, 1.2, 0.25, 0)            # the handle
+    m.solid("iron", -1.2, -0.25, -2.2, -0.8, 0.25, -0.5)         # and its sides
+    m.solid("iron", 0.8, -0.25, -2.2, 1.2, 0.25, -0.5)
+    lantern(m, m, 0, 0, -7.2, 2.4, 3.0)                          # its knob's top at -1.2
+
+
+def key(m):
+    """key: a big old key held by its bow: the origin is in the hand, the
+    shaft points ahead (+y)."""
+    m.solid("iron", -1.0, -1.0, -0.3, 1.0, -0.6, 0.3)            # the bow: a ring of four bars
+    m.solid("iron", -1.0, 0.6, -0.3, 1.0, 1.0, 0.3)
+    m.solid("iron", -1.0, -0.6, -0.3, -0.6, 0.6, 0.3)
+    m.solid("iron", 0.6, -0.6, -0.3, 1.0, 0.6, 0.3)
+    m.solid("iron", -0.25, 1.0, -0.25, 0.25, 6.0, 0.25)          # the shaft
+    m.solid("iron", 0.25, 4.6, -0.25, 1.3, 5.2, 0.25)            # the bit
+    m.solid("iron", 0.25, 5.4, -0.25, 1.0, 6.0, 0.25)
+
+
 MODELS = {
+    "hand_lantern": hand_lantern,
+    "key": key,
     "window": lambda m: frame(m, 16, 22),
     "window_arch": lambda m: frame(m, 16, 26, top_round=True),
     "window_shutters": lambda m: (frame(m, 16, 22), shutters(m, 16, 22)),

@@ -242,7 +242,10 @@ def convert(src, dst, scale, surfaces=None):
     for kind, fmt, size, blob in arrays:
         placed.append((kind, fmt, size, place(blob)))
     ofs_vertexarrays = place(b"".join(struct.pack("<5I", k, 0, f, s, o) for k, f, s, o in placed))
-    ofs_triangles = place(tris.astype("<u4").tobytes())
+    # the other way round: the engine mirrors the model (y, src/engine/iqm.h),
+    # which turns its faces inside out; so the faces seen are the front ones
+    # (a cut view draws the back ones black, as sections)
+    ofs_triangles = place(tris[:, ::-1].astype("<u4").tobytes())
     ofs_meshes = place(b"".join(struct.pack("<6I", mesh_names[k][0], mesh_names[k][1], v0, vn, t0, tn)
                                 for k, (_, v0, vn, t0, tn) in enumerate(meshes)))
     ofs_joints = place(b"".join(struct.pack("<Ii3f4f3f", jn[j], parent[j], *rest_t2[j], *rest_r2[j], 1, 1, 1)
@@ -262,6 +265,8 @@ def convert(src, dst, scale, surfaces=None):
     with open(dst, "wb") as f:
         f.write(out)
     return {"joints": names, "vertices": nv, "triangles": len(tris), "meshes": [mm[0] for mm in meshes],
+            "parents": list(parent), "rest": [tuple(map(float, q)) for q in rest_r2],
+            "first": {a[0]: [tuple(map(float, q)) for q in frames_q[k][0]] for k, a in enumerate(anims)},
             "animations": [(a[0], len(a[1]), a[3], a[4]) for a in anims],
             "height": float(pos[:, 2].max() - pos[:, 2].min())}
 

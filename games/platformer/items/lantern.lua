@@ -4,6 +4,6 @@ return item {
 	name = "Lantern",
 	description = "An old oil lantern, still with some oil in it.",
 	mdl = "harmos/lantern",
-	hold = true,
+	hold = { mdl = "harmos/hand_lantern" }, -- (seen carried, hanging from the hand)
 	script = "lantern",
 }

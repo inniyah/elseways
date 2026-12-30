@@ -585,6 +585,9 @@ function game.chat(id, node) return done(api.chat(id, node or "main")) end
 function game.hud(text) engine.hudline(tostring(text)) end
 -- a line said in passing by id, over its head (ms: as long as it takes to read)
 function game.say(id, text, ms) api.say(id, tostring(text), ms) end
+-- what a character holds in sight: a model in its hand (tag: tag_rhand by
+-- default, tag_lhand, tag_head); nil for nothing
+function game.hold(id, mdl, tag) api.hold(id, mdl or "", tag) end
 function game.hurt(id, amount, by) return done(api.hurt(id, amount, by)) end
 -- puts an entity at a point, standing on it: game.place(id, {x, y, z})
 function game.place(id, pos)
@@ -677,10 +680,19 @@ function game.use_on(by, base, target)
 	if not ok then report("%s (%s), on.use_on: %s", idef.script, base, tostring(did)) return false end
 	return did and true or false
 end
--- whether an item can be held and used on things (hold = true in items/BASE.lua)
+-- whether an item can be held and used on things (hold = true in
+-- items/BASE.lua, or a table: hold = { mdl = ..., tag = ... }, the model
+-- seen in the hand, if not its own, and which hand)
 function world.holdable(base)
 	local idef = base and import("items/" .. base)
-	return type(idef) == "table" and idef.hold == true
+	return type(idef) == "table" and (idef.hold == true or type(idef.hold) == "table")
+end
+-- the model an item is seen held as, and at which tag (tag_rhand...)
+function world.holdmodel(base)
+	local idef = base and import("items/" .. base)
+	if type(idef) ~= "table" or not idef.hold then return nil end
+	local h = type(idef.hold) == "table" and idef.hold or {}
+	return h.mdl or idef.mdl, h.tag or "tag_rhand"
 end
 -- an item's name, from its definition (its base if it has none)
 function world.itemname(base)

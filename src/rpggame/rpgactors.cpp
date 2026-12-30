@@ -455,6 +455,21 @@ namespace actors
 		return 0;
 	}
 
+	// hold(id, model, tag): what a character holds in sight, a model at
+	// its tag (tag_rhand by default); nil or "" for nothing
+	static int api_hold(lua_State *L)
+	{
+		rpgent *d = checkent(L, 1);
+		const char *mdl = luaL_optstring(L, 2, ""), *tag = luaL_optstring(L, 3, "tag_rhand");
+		if(d && d->type() == ENT_CHAR)
+		{
+			rpgchar *c = (rpgchar *) d;
+			copystring(c->holdmdl, mdl);
+			copystring(c->holdtag, tag);
+		}
+		return 0;
+	}
+
 	// save(id, record): keeps the actor's record in its locals, which are saved
 	static int api_save(lua_State *L)
 	{
@@ -835,7 +850,7 @@ namespace actors
 			{ "player", api_player }, { "relation", api_relation }, { "faction", api_faction },
 			{ "intent", api_intent }, { "sees", api_sees }, { "near", api_near }, { "location", api_location },
 			{ "nearest_location", api_nearest_location }, { "talker", api_talker },
-			{ "apply", api_apply }, { "change_relation", api_change_relation }, { "say", api_say },
+			{ "apply", api_apply }, { "change_relation", api_change_relation }, { "say", api_say }, { "hold", api_hold },
 			{ "save", api_save }, { "define_node", api_define_node },
 			{ "budget", api_budget }, { "inventory", api_inventory },
 			{ "find", api_find }, { "locals", api_locals }, { "import", api_import }, { "ref", api_ref }, { "here", api_here },

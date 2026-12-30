@@ -12,7 +12,8 @@
 -- A game loads it among its utilities (game.lua: utilities = { "held" });
 -- the controls call held.use() and held.cycle(1 or -1)
 -- (config/rpg/gamepad.cfg). Which item is held is the player's local
--- "held", so saved games keep it. A new item to hold is shown for a while
+-- "held", so saved games keep it; it is seen in their hand (world.holdmodel:
+-- hold = { mdl = ..., tag = ... } in the item, or its own model). A new item to hold is shown for a while
 -- and, if nothing is held, taken in hand.
 
 local e = engine
@@ -92,10 +93,26 @@ local function label(name, default)
 	return (v and v ~= "") and v or default
 end
 
+-- what the player is seen holding: the held item's model in their hand
+-- (world.holdmodel), changed only when it changes
+local shown, shownby = nil, nil
+local function show()
+	local p = world.player()
+	if not p then return end
+	local cur = held.current()
+	local mdl, tag = nil, nil
+	if cur then mdl, tag = world.holdmodel(cur) end
+	local now = tostring(mdl) .. "|" .. tostring(tag)
+	if now == shown and p == shownby then return end
+	shown, shownby = now, p
+	game.hold(p, mdl, tag)
+end
+
 -- bottom left: the item in hand, how to use it and change it; above it, a
 -- new item for a while. Not in a conversation.
 e.r_hud("held", handler(function()
 	watch()
+	show()
 	if e.r_chatting() ~= 0 then return end
 	local x, y = 40, e.hud_bottom - 150
 	if notice and world.time() - noticeat < held.noticetime then
