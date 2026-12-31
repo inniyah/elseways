@@ -2073,7 +2073,7 @@ VARF(csmmaxsize, 256, 1024, 2048, clearshadowcache());
 // of each of the sun's maps, the outer part (as a part of its size) where
 // its shadow is mixed with the next's (0: none, it jumps from one to the next)
 FVAR(csmblend, 0, 0.2f, 0.5f);
-VARF(csmsplits, 1, 4, CSM_MAXSPLITS, { cleardeferredlightshaders(); clearshadowcache(); });
+VARF(csmsplits, 1, 2, CSM_MAXSPLITS, { cleardeferredlightshaders(); clearshadowcache(); });
 FVAR(csmsplitweight, 0.20f, 0.75f, 0.95f);
 VARF(csmshadowmap, 0, 1, 1, { cleardeferredlightshaders(); clearshadowcache(); });
 

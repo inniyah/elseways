@@ -7,8 +7,15 @@ CVAR1R(skylight, 0);
 FVARR(skylightscale, 0, 1, 16);
 
 extern void setupsunlight();
+// (set again unchanged, as a day going by does every quarter of a second
+// with its other values, nothing to light again)
+static bvec lastsunlight(0, 0, 0);
+static bool sunlightset = false;
 CVAR1FR(sunlight, 0,
 {
+    if(sunlightset && sunlight == lastsunlight) return;
+    sunlightset = true;
+    lastsunlight = sunlight;
     setupsunlight();
     cleardeferredlightshaders();
     clearshadowcache();
@@ -20,12 +27,23 @@ extern void setsunlightdir();
 FVARFR(sunlightyaw, 0, 0, 360, setsunlightdir());
 FVARFR(sunlightpitch, -90, 90, 90, setsunlightdir());
 
+// How far the sun moves (degrees) before the world's bounced light is lit
+// again (its radiance hints: a frame or several of work), so that a sun
+// that moves a little at a time (a day going by) moves its shadows as it
+// goes, the bounced light following in steps, soft as it is
+FVAR(rhsunstep, 0, 3, 90);
+static vec rhsundir(0, 0, 0);
+
 void setsunlightdir()
 {
     sunlightdir = vec(sunlightyaw*RAD, sunlightpitch*RAD);
     loopk(3) if(fabs(sunlightdir[k]) < 1e-5f) sunlightdir[k] = 0;
     sunlightdir.normalize();
-    setupsunlight();
+    if(rhsundir.iszero() || rhsundir.dot(sunlightdir) < cosf(rhsunstep*RAD))
+    {
+        rhsundir = sunlightdir;
+        setupsunlight();
+    }
 }
 
 void setupsunlight()
@@ -613,8 +631,17 @@ ICOMMAND(calclight, "", (), mpcalclight(true));
 VAR(fullbright, 0, 0, 1);
 VAR(fullbrightlevel, 0, 160, 255);
 
+// a new map, or its lights again: the sun lit anew, whatever it was before
+static void resetsunlight()
+{
+    sunlightset = false;
+    rhsundir = vec(0, 0, 0);
+    clearradiancehintscache();
+}
+
 void clearlights()
 {
+    resetsunlight();
     dynlightpropcache.clear();
     clearshadowcache();
     cleardeferredlightshaders();
@@ -623,6 +650,7 @@ void clearlights()
 
 void initlights()
 {
+    resetsunlight();
     dynlightpropcache.clear();
     clearshadowcache();
     loaddeferredlightshaders();
