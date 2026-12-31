@@ -88,6 +88,7 @@ namespace view
 	// path still
 	FVAR(pathlook, 0, 1, 10);           // how fast; 0: not by hand
 	FVAR(pathlookpitch, 0, 40, 90);     // how far up or down from its slope
+	FVAR(pathlooklow, -90, -8, 0);      // but no lower than this slope (unless its own is)
 	VAR(pathlookwait, 0, 700, 10000);
 	FVAR(pathlookback, 1, 900, 10000);
 	// in a street (the side view), only in its half, the one it is seen
@@ -653,6 +654,12 @@ namespace view
 		if(squareview() && areaturn > 0)
 		{
 			freeturn += dx * cursens * areaturn;
+			// and up and down, for a moment (pathlook, as on paths)
+			if(pathlook > 0)
+			{
+				lookpitch = clamp(lookpitch - dy * cursens * pathlook, -pathlookpitch, pathlookpitch);
+				if(dy) lookmillis = lastmillis;
+			}
 			return true;
 		}
 
@@ -847,6 +854,12 @@ namespace view
 	VARP(viewoutdist, 0, 8, 1024);
 	VARP(viewmovetime, 0, 500, 5000);  // between the others: a path, a street, a square
 	VARP(viewmovedist, 0, 32, 1024);
+	// into a square from a path or a street: only after this long in it, or
+	// once the player has stood still viewareastill ms; not by the way gone,
+	// so that crossing a square from one path to another, the view doesn't go
+	// up and down again
+	VARP(viewareatime, 0, 1500, 10000);
+	VARP(viewareastill, 0, 250, 5000);
 	VARP(viewblendtime, 0, 600, 5000); // ms from one view's camera to the next's
 	static int curview = VIEW_NONE, nextview = VIEW_NONE, nextmillis = 0;
 	static int viewzone = -1;    // the building the view is in: the player's, and a moment longer going out
@@ -950,9 +963,14 @@ namespace view
 			if(!go)
 			{
 				int t = viewmovetime, dist = viewmovedist;
+				// (how long the player has stood still, for a square)
+				static int stillmillis = -1;
+				if(vec2(d->vel).magnitude() > 2 || stillmillis < 0 || lastmillis < stillmillis) stillmillis = lastmillis;
 				if(want == VIEW_INTERIOR) { t = viewintime; dist = viewindist; }
 				else if(curview == VIEW_INTERIOR) { t = viewouttime; dist = viewoutdist; }
-				go = lastmillis - nextmillis >= t || nextfrom.dist(d->o) >= dist;
+				if(want == VIEW_AREA && (curview == VIEW_PATH || curview == VIEW_SIDE))
+					go = lastmillis - nextmillis >= viewareatime || lastmillis - max(stillmillis, nextmillis) >= viewareastill;
+				else go = lastmillis - nextmillis >= t || nextfrom.dist(d->o) >= dist;
 				// the old view doesn't show the player any more: no waiting
 				// (not out of a building: its walls, cut away, still stand
 				// between its camera and the player)
@@ -1248,11 +1266,15 @@ namespace view
 		float pitchnow = vs.pitch, dist = vs.dist;
 		// moved up or down by hand on a path or a street (pathlook); let go
 		// of it, back to its slope
-		if(effectivemove() == 3 && lookable)
+		if(effectivemove() == 3 && (lookable || squareview()))
 		{
+			// never lower than a little over the player (or than its own slope,
+			// if that is lower): down by the ground, the player would be
+			// hidden, and the camera rise over it again (arealift) or go in
+			lookpitch = clamp(lookpitch, -85.0f - vs.pitch, max(vs.pitch, pathlooklow) - vs.pitch);
 			if(lastmillis - lookmillis > pathlookwait || lastmillis < lookmillis)
 				lookpitch -= lookpitch * (1 - expf(-float(curtime) / pathlookback));
-			pitchnow = clamp(pitchnow + lookpitch, -85.0f, 30.0f);
+			pitchnow += lookpitch;
 		}
 		else { lookpitch = 0; lookable = false; }
 		// far away: spend the sun's shadow maps around the player
