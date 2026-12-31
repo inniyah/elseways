@@ -33,7 +33,10 @@ tools/README.md):
                   grows in the wild, 0 to 1, 0.5 (groves and meadows, bushes,
                   rocks, flowers by the ways; pines on snow and rock);
                   hour: the hour its day starts at (day and night go by;
-                  none: always noon)
+                  none: always noon); ground_tile: how big the ground's
+                  pieces are, 256 (a map up to 2048 a side) or 512 (bigger):
+                  each a model the engine draws and culls by itself, so few
+                  big ones cost less in a big world
   terrain         a tile layer of the terrain.tsx tileset: each tile's
                   height and ground: the name of a material of
                   config/materials.cfg (grass, dirt, sand, rock, snow,
@@ -294,7 +297,14 @@ def build(path, root, name=None, out=print):
         j = min(max(int(y // T), 0), src.height - 1)
         return grounds[j][i]
 
-    terrain = lm.TerrainMesh(height, area=(0, 0, W, H), tile=256, grid=8)
+    # the ground in pieces: each is a draw of its own (a few hundred in view
+    # in a big world cost the CPU some milliseconds a frame), each culled by
+    # itself (bigger ones, more of each drawn out of view); the weights of
+    # its materials as fine whatever their size
+    tile = int(prop(src.properties, "ground_tile", 256 if max(W, H) <= 2048 else 512))
+    if tile < 64 or tile % 64:
+        raise Problem("ground_tile must be a multiple of 64 units (it is %d)" % tile)
+    terrain = lm.TerrainMesh(height, area=(0, 0, W, H), tile=tile, grid=8, weights=max(2, 64 * tile // 256))
 
     # --- squares -------------------------------------------------------------
     squares = []  # (x, y, radius, cut, label)
