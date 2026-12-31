@@ -6,7 +6,7 @@
 --
 -- Using it (game.use_on, config/rpg/actors.lua): the thing's type answers,
 -- if it has on.use_item (an event with by and item: see
--- games/platformer/scripts/old barrel.lua); else the item's own script, if it
+-- games/elseways/scripts/old barrel.lua); else the item's own script, if it
 -- has on.use_on; else the player says that it does nothing.
 --
 -- A game loads it among its utilities (game.lua: utilities = { "held" });

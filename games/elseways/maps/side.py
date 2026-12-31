@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Build the side-scrolling demo level with tools/harmosmap.py.
 
-    python3 games/platformer/maps/side.py games/platformer/maps/side.ogz
+    python3 games/elseways/maps/side.py games/elseways/maps/side.ogz
 
 The level runs along X. The playable strip is Y in [448, 576); behind it
 (lower Y) stands a backdrop wall, and in front (higher Y) is open air for

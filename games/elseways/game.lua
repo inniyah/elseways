@@ -1,6 +1,6 @@
 -- What this game is: its maps and the script of each (mapscripts/), the
 -- first one, its version, and the utilities of config/rpg/utilities it uses.
--- games/platformer.cfg sets the engine up for it (HUD, materials, keys).
+-- games/elseways.cfg sets the engine up for it (HUD, materials, keys).
 return gameinfo {
 	maps = {
 		side = "side",
@@ -17,6 +17,8 @@ return gameinfo {
 		house = "pathlevel",
 		square = "pathlevel",
 		castle = "pathlevel",
+		cottage = "pathlevel",
+		inn = "pathlevel",
 		town = "pathlevel",
 		county = "pathlevel",
 		-- tools/make_big_county.py's

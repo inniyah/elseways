@@ -31,7 +31,7 @@ extern void keysrunning(const char *name, vector<char *> &keys);
 //
 // defines the alias dev_NAME (CODE) and lists it, for the tools (dev.list,
 // dev.run) to show and run. config/dev.cfg has the engine's, a game adds its
-// own (games/platformer.cfg); the keys are binds to them.
+// own (games/elseways.cfg); the keys are binds to them.
 namespace dev
 {
     struct action { char *name, *group, *label; };

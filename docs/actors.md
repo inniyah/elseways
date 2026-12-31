@@ -21,7 +21,7 @@ As the game is loaded, after its definitions and scripts:
 - `rules.lua`: its rules (below);
 - `hud.lua`: its own parts of the HUD, drawn each frame
   (`engine.r_hud("rules", handler(function() ... end))` with `r_hud_text`
-  and such; see the platformer's).
+  and such; see Elseways's).
 
 ## Definitions
 
@@ -93,7 +93,7 @@ way, is in `docs/architecture.md`: Lua proposes, C++ decides.
 ## A type
 
 ```lua
--- games/platformer/scripts/villager.lua
+-- games/elseways/scripts/villager.lua
 return actor {
 	base = "default critter",            -- takes think, on, dialogue and xp from it
 
@@ -237,7 +237,7 @@ Using it is `game.use_on(by, item, target)`: the target's type answers, if
 it has `on.use_item` (an event with `by` and `item`, on its next tick);
 else the item's own script, if it has `on.use_on` (at once, with the item
 for `self` and an event with `by` and `target`; it returns true if it did
-something); else the player says it does nothing. In the platformer's
+something); else the player says it does nothing. In Elseways's
 lane, the guide gives a rusty key that opens a padlocked barrel
 (`scripts/old barrel.lua`), with a lantern inside (`scripts/lantern.lua`).
 

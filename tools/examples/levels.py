@@ -1,14 +1,14 @@
 #!/usr/bin/env python3
 """Terrain by levels, Populous style: hills with no steps.
 
-    python3 tools/examples/levels.py games/platformer/maps/levels.ogz [step]
-    cp games/platformer/maps/side-art.cfg games/platformer/maps/levels-art.cfg
+    python3 tools/examples/levels.py games/elseways/maps/levels.ogz [step]
+    cp games/elseways/maps/side-art.cfg games/elseways/maps/levels-art.cfg
 
-then, in the platformer game: /map levels. Heights go in whole levels of
+then, in the game (newgame elseways): /map levels. Heights go in whole levels of
 step units (8 by default, 16 for steeper ground), and touching corners
 differ by one level at most, so every slope is a clean ramp between two
 levels that the engine draws exactly. Texture numbers are the slots of the
-platformer's side-art.cfg (2 sand, 4 stone).
+side-art.cfg of games/elseways (2 sand, 4 stone).
 """
 
 import math

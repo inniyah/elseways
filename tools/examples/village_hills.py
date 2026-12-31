@@ -8,11 +8,11 @@ and stones are scattered around, away from the paths and houses.
 
 writes, under ROOT (the repository, or your home folder for the engine):
   media/models/generated/<mapname>/tile_X_Y/   the terrain, one OBJ model per tile
-  games/platformer/maps/<mapname>.ogz          the map: lake, houses, terrain tiles
-  games/platformer/maps/<mapname>-art.cfg      textures and the tile models
-  games/platformer/maps/<mapname>.wpt          the paths, for the villagers to walk
+  games/elseways/maps/<mapname>.ogz            the map: lake, houses, terrain tiles
+  games/elseways/maps/<mapname>-art.cfg        textures and the tile models
+  games/elseways/maps/<mapname>.wpt            the paths, for the villagers to walk
 
-then, in the platformer game: /map <mapname> (villagehills by default), and
+then, in the game (newgame elseways): /map <mapname> (villagehills by default), and
 /profile_chase to walk around with the camera behind.
 
 The houses are ordinary cubes, so they can be changed in the editor; the
@@ -34,7 +34,7 @@ BASE, WATER = 96, 144
 START = (512, 512)
 SQUARE = (START[0] + 56, START[1] + 40)  # the village square, a little way from where the player starts
 # named materials (config/materials/), in slots after side-art.cfg's own
-with open(os.path.join(HERE, "..", "..", "games", "platformer", "maps", "side-art.cfg")) as f:
+with open(os.path.join(HERE, "..", "..", "games", "elseways", "maps", "side-art.cfg")) as f:
     pal = materials.Palette(f.read())
 STONE, WOOD, FLOOR, ROOF, BRICK = pal("stone"), pal("old_wood"), pal("wood"), pal("roof_tiles"), pal("brick")
 WINDOW = pal("lit_window")   # lit at night (mapscripts/village.lua)
@@ -158,7 +158,7 @@ m.optimize()
 m.add_models(models)
 m.add_props(props, first=len(models))
 m.add_entity("playerstart", (START[0], START[1], terrain.height(*START) + 4), [0])
-# places for the villagers' rounds (games/platformer/scripts/villager.lua): 1 is
+# places for the villagers' rounds (games/elseways/scripts/villager.lua): 1 is
 # the middle of the village, 10 and up the door of each house, where its villager lives
 m.add_entity("location", (SQUARE[0], SQUARE[1], terrain.height(*SQUARE) + 1), [1, 32])
 for i, (x0, y0, z, w, d, door, wall, (ox, oy)) in enumerate(reached):
@@ -167,12 +167,12 @@ for i, (x0, y0, z, w, d, door, wall, (ox, oy)) in enumerate(reached):
 m.vars.update({"atmo": 1, "skylight": 0x505868, "sunlight": 0xE0D0A0,
                "sunlightpitch": 40.0, "sunlightyaw": 300.0})
 
-mapdir = os.path.join(ROOT, "games", "platformer", "maps")
+mapdir = os.path.join(ROOT, "games", "elseways", "maps")
 os.makedirs(mapdir, exist_ok=True)
 m.save(os.path.join(mapdir, NAME + ".ogz"))
 waypoints.save(os.path.join(mapdir, NAME + ".wpt"))
 
-with open(os.path.join(HERE, "..", "..", "games", "platformer", "maps", "side-art.cfg")) as f:
+with open(os.path.join(HERE, "..", "..", "games", "elseways", "maps", "side-art.cfg")) as f:
     art = f.read().replace("mapmodelreset\n", "mapmodelreset\n" + lm.mapmodel_cfg(models)
                            + props.mapmodel_cfg(first=len(models)), 1)
 with open(os.path.join(mapdir, NAME + "-art.cfg"), "w") as f:

@@ -77,7 +77,7 @@ function on.win()
 end
 
 function on.lose()
-	e.hudline("\f3Game over. Type /newgame platformer to try again.")
+	e.hudline("\f3Game over. Type /newgame elseways to try again.")
 end
 
 return mapscript { on = on }

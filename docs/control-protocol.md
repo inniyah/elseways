@@ -116,7 +116,7 @@ gives it; with their values only if `values` is true.
 Debug actions: what one does to the game while making it (load the map
 again, a screenshot, pause, the hour of the day), each a command of its
 own named `dev_...`, defined with `devaction dev_NAME GROUP LABEL CODE`
-(`config/dev.cfg`, and the game's own: `games/platformer.cfg`). Its key,
+(`config/dev.cfg`, and the game's own: `games/elseways.cfg`). Its key,
 the panels and a tool all run the same thing.
 
     {"id": 6, "op": "dev.list"}

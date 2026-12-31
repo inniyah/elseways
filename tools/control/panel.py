@@ -419,7 +419,7 @@ class MapsTab(QWidget):
         self.current = QLabel("Map: -")
 
         left = QVBoxLayout()
-        left.addWidget(QLabel("Maps (games/platformer/maps)"))
+        left.addWidget(QLabel("Maps (games/elseways/maps)"))
         left.addWidget(self.maps)
         row = QHBoxLayout()
         row.addWidget(load)
@@ -464,7 +464,7 @@ class MapsTab(QWidget):
     def scan(self):
         names = set()
         for base in (self.root, os.path.expanduser("~/.harmos")):
-            d = os.path.join(base, "games", "platformer", "maps")
+            d = os.path.join(base, "games", "elseways", "maps")
             if os.path.isdir(d):
                 names.update(os.path.splitext(f)[0] for f in os.listdir(d) if f.endswith(".ogz"))
         self.maps.clear()

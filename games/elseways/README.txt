@@ -3,9 +3,9 @@ Platformer demo
 A small side-scrolling level played with the RPG module, to show that the
 camera and the controls are chosen by the game package:
 
-	newgame platformer
+	newgame elseways
 
-games/platformer.cfg picks the "side" preset (follow camera from the side,
+games/elseways.cfg picks the "side" preset (follow camera from the side,
 left/right movement locked to a plane) and one extra jump in the air. The
 presets live in config/rpg/utilities/profiles.cfg; try profile_iso,
 profile_top or profile_chase from the console in any game.

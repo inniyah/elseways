@@ -1,11 +1,11 @@
 #!/usr/bin/env python3
 """Generate rolling hills with a lake, from a height function.
 
-    python3 tools/examples/hills.py games/platformer/maps/hills.ogz
-    cp games/platformer/maps/side-art.cfg games/platformer/maps/hills-art.cfg
+    python3 tools/examples/hills.py games/elseways/maps/hills.ogz
+    cp games/elseways/maps/side-art.cfg games/elseways/maps/hills-art.cfg
 
-then, in the platformer game: /map hills. Texture numbers are the slots of
-the platformer's side-art.cfg (2 sand, 4 stone).
+then, in the game (newgame elseways): /map hills. Texture numbers are the slots of
+the game's side-art.cfg (2 sand, 4 stone).
 
 Try it with the engine open and /mapwatch 1: change the function, run the
 script again, and the hills change in front of you.

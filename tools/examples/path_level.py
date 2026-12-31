@@ -8,11 +8,11 @@ stand along it, and steps at the end lead up to a lookout.
 
 writes, under ROOT (the repository, or your home folder for the engine):
   media/models/generated/<mapname>/tile_X_Y/   the terrain
-  games/platformer/maps/<mapname>.ogz          the map
-  games/platformer/maps/<mapname>-art.cfg      textures, models and the path (mappath)
+  games/elseways/maps/<mapname>.ogz            the map
+  games/elseways/maps/<mapname>-art.cfg        textures, models and the path (mappath)
 
-then, in the platformer game: /map <mapname> (pathrun by default). The map
-script games/platformer/mapscripts/pathlevel.lua turns on the movement along
+then, in the game (newgame elseways): /map <mapname> (pathrun by default). The map
+script games/elseways/mapscripts/pathlevel.lua turns on the movement along
 the path (moveprofile 3) for any map whose -art.cfg sets mappath.
 """
 
@@ -148,11 +148,11 @@ m.add_props(props, first=len(models))
 m.vars.update({"atmo": 1, "skylight": 0x505868, "sunlight": 0xE0D0A0,
                "sunlightpitch": 40.0, "sunlightyaw": 300.0})
 
-mapdir = os.path.join(ROOT, "games", "platformer", "maps")
+mapdir = os.path.join(ROOT, "games", "elseways", "maps")
 os.makedirs(mapdir, exist_ok=True)
 m.save(os.path.join(mapdir, NAME + ".ogz"))
 
-with open(os.path.join(HERE, "..", "..", "games", "platformer", "maps", "side-art.cfg")) as f:
+with open(os.path.join(HERE, "..", "..", "games", "elseways", "maps", "side-art.cfg")) as f:
     art = f.read().replace("mapmodelreset\n", "mapmodelreset\n" + lm.mapmodel_cfg(models)
                            + props.mapmodel_cfg(first=len(models)), 1)
 art += "\n// the path to move along (mapscripts/pathlevel.lua)\n"

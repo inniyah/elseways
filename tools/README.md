@@ -142,7 +142,7 @@ way = t.route(square, door, avoid=water_or_houses)   # climbs 26 degrees at most
 t.path(way, width=14)                                # cut level into the hillside
 wp = lm.Waypoints()
 wp.add_path(way, t.height)                           # after every path is cut
-wp.save("games/platformer/maps/mymap.wpt")
+wp.save("games/elseways/maps/mymap.wpt")
 ```
 
 `path()` levels the ground across a path (`grade`, 16 units to each side
@@ -150,7 +150,7 @@ by default): the engine's characters slide down anything steeper than 30
 degrees, sideways too, so a path along a hillside needs it. Where paths
 meet, the nearest one decides. A character is sent round places with
 `r_action_patrol self "10 1" 4000 1` (location entities by tag, waiting
-4 s at each); see `games/platformer/scripts/villager.cfg`.
+4 s at each); see `games/elseways/scripts/villager.cfg`.
 
 **Trees, bushes, grass and stones.** `Props` scatters map models over the
 ground by rules, keeping them clear of each other; place the big things
@@ -175,7 +175,7 @@ Its cubes have the same facets as `heightfield`, so turn the result into a
 mesh: save it (`/savemap sculpt`) and run
 
 ```sh
-python3 tools/examples/sculpt_to_mesh.py games/platformer/maps/sculpt.ogz
+python3 tools/examples/sculpt_to_mesh.py games/elseways/maps/sculpt.ogz
 ```
 
 which writes `sculptmesh` next to it: the same ground, rounded off and
@@ -194,7 +194,7 @@ reload, so new entities appear (and map scripts run their "load" again).
 
 Examples:
 
-* `games/platformer/maps/side.py` builds the platformer demo level.
+* `games/elseways/maps/side.py` builds the side-view demo level.
 * `examples/village_tower.py` edits an existing map: a tower and an apple
   next to where the player starts in the village.
 * `examples/hills.py` makes rolling hills with a lake from a height
@@ -209,7 +209,7 @@ Examples:
 * `examples/path_level.py` makes a level along a path over the hills,
   seen from the side: left and right go along it, up and down a little
   across it, with floating platforms and steps up to a lookout
-  (`moveprofile 3`, started by `games/platformer/mapscripts/pathlevel.lua`
+  (`moveprofile 3`, started by `games/elseways/mapscripts/pathlevel.lua`
   for any map whose `-art.cfg` sets `mappath`).
 * `examples/path_graph.py` joins squares by such paths: in a square the
   player walks freely and leaves by the path it chooses (`movenode` and
@@ -245,7 +245,7 @@ only there (`docs/view-modes.md`).
 ## Levels drawn in Tiled
 
 [Tiled](https://www.mapeditor.org) is a free 2D map editor. A world of
-squares and paths for the platformer can be drawn in it, seen from above,
+squares and paths for the game can be drawn in it, seen from above,
 and made into a level:
 
     python3 tools/tiled_world.py tools/tiled/world.tmx .
@@ -256,7 +256,7 @@ saved; in the game, F8 loads the map again. Each time the ground goes in
 a folder of its own (`media/models/generated/<name>/b<time>/`, the one
 before removed): the game keeps the models it has loaded, and would show
 the old ground under the same names. The map is added to
-`games/platformer/game.lua` the first time, so `/map world` (its `name`)
+`games/elseways/game.lua` the first time, so `/map world` (its `name`)
 plays it.
 
 Open `tools/tiled/harmos.tiled-project` in Tiled (File > Open Project):
@@ -552,7 +552,7 @@ these classes are; what they do is the game's Lua (`docs/actors.md`):
   (`self:move_to(tag)`). In a world map, `height` puts the way over the
   ground.
 
-`tools/tiled/lane.tmx` has one of each kind the platformer has: the guide
+`tools/tiled/lane.tmx` has one of each kind the game has: the guide
 at the start, a spike trap before the pit, a lift up to the upper floor and
 a waterwheel that turns at the back; and a barrel with a padlock
 that the guide's key opens.
@@ -574,7 +574,7 @@ place a script names: `self:go("market")`): each square, each building
 roof; and `NAME door`, out of its door), and each `location` object (a
 point, with a name; `radius`, 24). The map's `hour` property starts its
 day and night. `tools/tiled/county.tmx` has three people with days of
-their own (`games/platformer/scripts/townsfolk.lua`).
+their own (`games/elseways/scripts/townsfolk.lua`).
 
 ## Characters from a mesh: autorig
 
@@ -617,7 +617,7 @@ and `male` (a low poly man, rigged when it is made). Both CC0.
 The material `grass` grows blades of grass on its tops, that sway
 (`texgrass`, blades made by `make_textures.py`; how high, `grassheight` in
 the map's art, and how far they are seen, `grassdist`, in
-`games/platformer.cfg`). Torches show their light's rays in the air
+`games/elseways.cfg`). Torches show their light's rays in the air
 (volumetric light; `rays` on `torch`, `lantern`, `streetlamp` and `light`
 turns them on or off; `volscale` and `volcolour` in a map's art make them
 stronger or weaker). The importers' object `particles`, with `kind`, puts

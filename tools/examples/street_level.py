@@ -8,10 +8,10 @@ the view is cut open (sidecut 1 cuts only indoors, under a roof).
     python3 tools/examples/street_level.py ROOT [mapname]
 
 writes, under ROOT (the repository, or your home folder for the engine):
-  games/platformer/maps/<mapname>.ogz          the map
-  games/platformer/maps/<mapname>-art.cfg      textures and the path (mappath, mappathwidth)
+  games/elseways/maps/<mapname>.ogz            the map
+  games/elseways/maps/<mapname>-art.cfg        textures and the path (mappath, mappathwidth)
 
-then, in the platformer game: /map <mapname> (street by default).
+then, in the game (newgame elseways): /map <mapname> (street by default).
 """
 
 import os
@@ -30,7 +30,7 @@ Y = 384                    # the street runs along y = 384, west to east: the ca
                            # 520 in front (+y), stays inside the world
 FRONT, BACK = Y + WIDTH // 2, Y - WIDTH // 2   # the camera is on the front side (+y)
 
-with open(os.path.join(HERE, "..", "..", "games", "platformer", "maps", "side-art.cfg")) as f:
+with open(os.path.join(HERE, "..", "..", "games", "elseways", "maps", "side-art.cfg")) as f:
     BASE_ART = f.read()
 # named materials (config/materials/)
 pal = materials.Palette(BASE_ART)
@@ -123,7 +123,7 @@ m.optimize()
 m.vars.update({"atmo": 1, "skylight": 0x505868, "sunlight": 0xE0D0A0,
                "sunlightpitch": 40.0, "sunlightyaw": 300.0})
 
-mapdir = os.path.join(ROOT, "games", "platformer", "maps")
+mapdir = os.path.join(ROOT, "games", "elseways", "maps")
 os.makedirs(mapdir, exist_ok=True)
 m.save(os.path.join(mapdir, NAME + ".ogz"))
 art = BASE_ART + pal.cfg()

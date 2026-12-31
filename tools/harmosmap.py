@@ -1606,7 +1606,7 @@ class Waypoints:
 
         wp = lm.Waypoints()
         wp.add_path(points, terrain.height)       # (x, y) points, every 16 units
-        wp.save("games/platformer/maps/mymap.wpt")
+        wp.save("games/elseways/maps/mymap.wpt")
 
     Points closer than merge units are one, so paths that meet or cross join
     there, and links go both ways.

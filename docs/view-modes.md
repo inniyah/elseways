@@ -1,6 +1,6 @@
 # The view's modes
 
-How the platformer's world is seen, with the follow camera and paths
+How Elseways's world is seen, with the follow camera and paths
 (`camprofile 1`, `moveprofile 3`): the camera, how the player moves, and what
 is cut away so that the player is seen. All of it is in
 `src/rpggame/rpgview.cpp`.
@@ -168,7 +168,7 @@ other games' follow camera.
   and `freecamfurther` (the triggers, held), in yards, interiors and the map.
 - **The keys** move the player as on screen there, the way the camera
   looked when they were pressed, while they are held.
-- **The map**: `viewmap` goes into it and out (M in the platformer).
+- **The map**: `viewmap` goes into it and out (M in Elseways).
 
 ## Scripts
 

@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """A world of paths and squares, drawn in Tiled, made into a level of the
-platformer: the ground from a tile layer of heights, the squares from
+game: the ground from a tile layer of heights, the squares from
 ellipses, the paths between them from polylines, trees and the rest from
 objects. Seen from above in Tiled; in the game, the player goes along the
 paths seen from the side and walks freely in the squares (moveprofile 3).
@@ -9,11 +9,11 @@ paths seen from the side and walks freely in the squares (moveprofile 3).
 
 writes, under ROOT (the repository, or your home folder for the engine):
   media/models/generated/<mapname>/      the ground
-  games/platformer/maps/<mapname>.ogz    the map
-  games/platformer/maps/<mapname>-art.cfg
-  games/platformer/maps/<mapname>.wpt    where its characters walk
+  games/elseways/maps/<mapname>.ogz      the map
+  games/elseways/maps/<mapname>-art.cfg
+  games/elseways/maps/<mapname>.wpt      where its characters walk
 
-and adds the map to games/platformer/game.lua if it isn't there. mapname is the
+and adds the map to games/elseways/game.lua if it isn't there. mapname is the
 map's "name" property, or the file's name. Then, in the game:
 /map <mapname>, and F8 loads it again after you change it. With --watch,
 it makes the level again whenever the map is saved.
@@ -198,11 +198,11 @@ def use_materials(props):
 
 def base_art():
     """The texture slots every map shares: the side level's art
-    (games/platformer/maps/side-art.cfg, in the repository)."""
-    path = os.path.normpath(os.path.join(HERE, "..", "games", "platformer", "maps", "side-art.cfg"))
+    (games/elseways/maps/side-art.cfg, in the repository)."""
+    path = os.path.normpath(os.path.join(HERE, "..", "games", "elseways", "maps", "side-art.cfg"))
     if not os.path.exists(path):
         raise Problem("%s is missing: the tools take the textures from it. Bring it back with\n"
-                      "    git checkout games/platformer/maps/side-art.cfg" % path)
+                      "    git checkout games/elseways/maps/side-art.cfg" % path)
     with open(path) as f:
         return f.read()
 
@@ -868,7 +868,7 @@ def build(path, root, name=None, out=print):
     m.vars.update({"atmo": 1, "skylight": 0x505868, "sunlight": 0xE0D0A0,
                    "sunlightpitch": 40.0, "sunlightyaw": 300.0})
 
-    mapdir = os.path.join(root, "games", "platformer", "maps")
+    mapdir = os.path.join(root, "games", "elseways", "maps")
     os.makedirs(mapdir, exist_ok=True)
     # the map and its -art.cfg swapped in at once, each as a whole
     m.save(os.path.join(mapdir, name + ".ogz.new"))
@@ -1055,16 +1055,16 @@ def walkways(squares, edges, terrain, water, zones, homes, housenames, places, o
 
 
 def register(root, name, out=print):
-    """Add the map to games/platformer/game.lua, if it isn't there: the game
+    """Add the map to games/elseways/game.lua, if it isn't there: the game
     runs the path level's script on it (without it, nothing sets the paths'
     movement up: the player only goes left and right). ROOT's, or, made in
     the game's home (~/.harmos, which has none), the repository's, which the
     game reads then."""
-    path = os.path.join(root, "games", "platformer", "game.lua")
+    path = os.path.join(root, "games", "elseways", "game.lua")
     if not os.path.exists(path):
-        path = os.path.normpath(os.path.join(HERE, "..", "games", "platformer", "game.lua"))
+        path = os.path.normpath(os.path.join(HERE, "..", "games", "elseways", "game.lua"))
     if not os.path.exists(path):
-        out("aviso: no games/platformer/game.lua: add %s = \"pathlevel\" to its maps" % name)
+        out("aviso: no games/elseways/game.lua: add %s = \"pathlevel\" to its maps" % name)
         return
     text = open(path).read()
     key = name if re.match(r"^[A-Za-z_][A-Za-z0-9_]*$", name) else '["%s"]' % name

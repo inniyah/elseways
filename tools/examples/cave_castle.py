@@ -9,10 +9,10 @@ the castle.
 
 writes, under ROOT (the repository, or your home folder for the engine):
   media/models/generated/<mapname>/tile_X_Y/   the ground around
-  games/platformer/maps/<mapname>.ogz          the map
-  games/platformer/maps/<mapname>-art.cfg      textures, models and the path (mappath)
+  games/elseways/maps/<mapname>.ogz            the map
+  games/elseways/maps/<mapname>-art.cfg        textures, models and the path (mappath)
 
-then, in the platformer game: /map <mapname> (cavecastle by default).
+then, in the game (newgame elseways): /map <mapname> (cavecastle by default).
 """
 
 import math
@@ -31,7 +31,7 @@ WIDTH = 32
 Y = 384                    # the path runs along y = 384, west to east: the camera,
                            # 520 in front (+y), stays inside the world
 
-with open(os.path.join(HERE, "..", "..", "games", "platformer", "maps", "side-art.cfg")) as f:
+with open(os.path.join(HERE, "..", "..", "games", "elseways", "maps", "side-art.cfg")) as f:
     BASE_ART = f.read()
 # named materials (config/materials/): the cave of wet rock that shines
 # and reflects, the castle of stone blocks, flagstones, wood and iron
@@ -133,7 +133,7 @@ m.add_props(torches, first=len(models))
 m.vars.update({"atmo": 1, "skylight": 0x505868, "sunlight": 0xE0D0A0,
                "sunlightpitch": 40.0, "sunlightyaw": 300.0})
 
-mapdir = os.path.join(ROOT, "games", "platformer", "maps")
+mapdir = os.path.join(ROOT, "games", "elseways", "maps")
 os.makedirs(mapdir, exist_ok=True)
 m.save(os.path.join(mapdir, NAME + ".ogz"))
 art = BASE_ART.replace("mapmodelreset\n", "mapmodelreset\n" + lm.mapmodel_cfg(models) + torches.mapmodel_cfg(len(models)), 1)

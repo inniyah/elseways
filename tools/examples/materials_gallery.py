@@ -1,12 +1,12 @@
 #!/usr/bin/env python3
 """A street at dusk with a column of each named material (config/materials/),
-to see them all: walk along it in the platformer. Glowing ones have a light
+to see them all: walk along it in the game. Glowing ones have a light
 by them; the see-through ones get the alpha material; an envmap entity gives
 the shiny ones something to reflect; a pool shows wet rock by water.
 
     python3 tools/examples/materials_gallery.py ROOT [mapname]
 
-writes games/platformer/maps/<mapname>.ogz and -art.cfg under ROOT, and
+writes games/elseways/maps/<mapname>.ogz and -art.cfg under ROOT, and
 prints which material is where. Then: /map <mapname> (materials by default).
 """
 
@@ -27,7 +27,7 @@ BACK, FRONT = Y - WIDTH // 2, Y + WIDTH // 2
 STEP = 72                    # from one column to the next
 SIZE = 2048
 
-with open(os.path.join(HERE, "..", "..", "games", "platformer", "maps", "side-art.cfg")) as f:
+with open(os.path.join(HERE, "..", "..", "games", "elseways", "maps", "side-art.cfg")) as f:
     art = f.read()
 pal = materials.Palette(art)
 names = list(materials.names())
@@ -70,7 +70,7 @@ m.optimize()
 m.vars.update({"atmo": 1, "skylight": 0x303848, "sunlight": 0xC08050, "sunlightpitch": 12.0,
                "sunlightyaw": 300.0, "fog": 3000, "fogcolour": 0x504858})
 
-mapdir = os.path.join(ROOT, "games", "platformer", "maps")
+mapdir = os.path.join(ROOT, "games", "elseways", "maps")
 os.makedirs(mapdir, exist_ok=True)
 m.save(os.path.join(mapdir, NAME + ".ogz"))
 art += pal.cfg()

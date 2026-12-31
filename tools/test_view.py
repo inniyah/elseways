@@ -113,7 +113,7 @@ def make_maps(home):
 
 
 def start(binary, root, home, visible):
-    cmd = [binary, "-u" + home, "-w800", "-h600", "--control", "-xnewgame platformer"]
+    cmd = [binary, "-u" + home, "-w800", "-h600", "--control", "-xnewgame elseways"]
     if not visible:
         if not shutil.which("xvfb-run"):
             sys.exit("no xvfb-run: install it (xvfb), or run with --visible")

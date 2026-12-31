@@ -5,7 +5,7 @@ Shape the ground in the engine's editor: E for edit mode, select an area,
 H for heightmap mode, the mouse wheel to raise and lower it (hold 9 and
 turn the wheel to change the brush), and /savemap sculpt. Then
 
-    python3 tools/examples/sculpt_to_mesh.py games/platformer/maps/sculpt.ogz [newname]
+    python3 tools/examples/sculpt_to_mesh.py games/elseways/maps/sculpt.ogz [newname]
 
 reads the map's ground, rounds off the facets of its cubes and writes, next
 to it, a map (sculptmesh by default) where that ground is a smooth mesh with
@@ -65,10 +65,10 @@ while True:
         low -= 64  # a deformed cube crossed that height: start lower
 m.optimize()
 
-# the art: the shaped map's, or the platformer's, with the tiles after its own models
+# the art: the shaped map's, or the game's, with the tiles after its own models
 artfile = os.path.join(mapdir, os.path.splitext(filename)[0] + "-art.cfg")
 if not os.path.exists(artfile):
-    artfile = os.path.join(HERE, "..", "..", "games", "platformer", "maps", "side-art.cfg")
+    artfile = os.path.join(HERE, "..", "..", "games", "elseways", "maps", "side-art.cfg")
 with open(artfile) as f:
     lines = f.read().split("\n")
 first = sum(1 for l in lines if l.strip().startswith("mmodel"))

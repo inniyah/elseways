@@ -5,11 +5,11 @@
 
 writes, under ROOT (the repository, or your home folder for the engine):
   media/models/generated/<mapname>/tile_X_Y/   one OBJ model per tile
-  games/platformer/maps/<mapname>.ogz          the map: stone floor, lake,
+  games/elseways/maps/<mapname>.ogz            the map: stone floor, lake,
                                                the tiles placed as map models
-  games/platformer/maps/<mapname>-art.cfg      textures and the tile models
+  games/elseways/maps/<mapname>-art.cfg        textures and the tile models
 
-then, in the platformer game: /map <mapname> (hillsmesh by default).
+then, in the game (newgame elseways): /map <mapname> (hillsmesh by default).
 
 Sand by the water, rock on the steepest slopes, grass everywhere else. The
 map's cubes only hold a floor and the lake's water.
@@ -51,11 +51,11 @@ m.add_entity("playerstart", (512, 512, height(512, 512) + 4), [0])
 m.vars.update({"atmo": 1, "skylight": 0x505868, "sunlight": 0xE0D0A0,
                "sunlightpitch": 40.0, "sunlightyaw": 300.0})
 
-mapdir = os.path.join(ROOT, "games", "platformer", "maps")
+mapdir = os.path.join(ROOT, "games", "elseways", "maps")
 os.makedirs(mapdir, exist_ok=True)
 m.save(os.path.join(mapdir, NAME + ".ogz"))
 
-with open(os.path.join(HERE, "..", "..", "games", "platformer", "maps", "side-art.cfg")) as f:
+with open(os.path.join(HERE, "..", "..", "games", "elseways", "maps", "side-art.cfg")) as f:
     art = f.read().replace("mapmodelreset\n", "mapmodelreset\n" + lm.mapmodel_cfg(models), 1)
 with open(os.path.join(mapdir, NAME + "-art.cfg"), "w") as f:
     f.write(art)

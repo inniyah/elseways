@@ -1,15 +1,15 @@
 #!/usr/bin/env python3
 """A level seen from the side, drawn in Tiled, made into a map for the
-platformer: a path from west to east, drawn as the player sees it, left to
+game: a path from west to east, drawn as the player sees it, left to
 right and bottom to top, in tiles of the named materials (materials.tsx).
 
     python3 tools/tiled_side.py LEVEL.tmx [ROOT] [mapname] [--watch]
 
 writes, under ROOT (the repository, or your home folder for the engine):
-  games/platformer/maps/<mapname>.ogz          the map
-  games/platformer/maps/<mapname>-art.cfg      its materials and its path
+  games/elseways/maps/<mapname>.ogz            the map
+  games/elseways/maps/<mapname>-art.cfg        its materials and its path
 
-and adds the map to games/platformer/game.lua if it isn't there; mapname is the
+and adds the map to games/elseways/game.lua if it isn't there; mapname is the
 map's name, or the file's name. In the game: /map <mapname>, and F8 loads
 it again. With --watch, it makes the level again whenever it is saved.
 
@@ -902,7 +902,7 @@ def build(path, root, name=None, out=print):
     m.vars.update({"atmo": 1, "skylight": 0x505868, "sunlight": 0xE0D0A0,
                    "sunlightpitch": 40.0, "sunlightyaw": 300.0})
 
-    mapdir = os.path.join(root, "games", "platformer", "maps")
+    mapdir = os.path.join(root, "games", "elseways", "maps")
     os.makedirs(mapdir, exist_ok=True)
     m.save(os.path.join(mapdir, name + ".ogz.new"))
     art = art.replace("mapmodelreset\n", "mapmodelreset\n" + ctx["props"].mapmodel_cfg(), 1)

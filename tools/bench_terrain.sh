@@ -18,20 +18,20 @@ SECS=${2:-10}
 SIZE=${BENCH_SIZE:-1280x720}
 HOMEDIR=${TMPDIR:-/tmp}/harmos-bench
 rm -rf "$HOMEDIR"
-mkdir -p "$HOMEDIR/games/platformer/maps"
+mkdir -p "$HOMEDIR/games/elseways/maps"
 
-python3 tools/examples/hills.py "$HOMEDIR/games/platformer/maps/hills.ogz" || exit 1
-python3 tools/examples/levels.py "$HOMEDIR/games/platformer/maps/levels.ogz" || exit 1
+python3 tools/examples/hills.py "$HOMEDIR/games/elseways/maps/hills.ogz" || exit 1
+python3 tools/examples/levels.py "$HOMEDIR/games/elseways/maps/levels.ogz" || exit 1
 python3 tools/examples/hills_mesh.py "$HOMEDIR" hillsmesh > /dev/null || exit 1
 for m in hills levels; do
-	cp games/platformer/maps/side-art.cfg "$HOMEDIR/games/platformer/maps/$m-art.cfg"
+	cp games/elseways/maps/side-art.cfg "$HOMEDIR/games/elseways/maps/$m-art.cfg"
 done
 
 for m in hills levels hillsmesh; do
 	cat > "$HOMEDIR/bench.cfg" <<EOF
 maxfps 0
 vsync 0
-newgame platformer
+newgame elseways
 sleep 2500 [map $m]
 sleep 4500 [camprofile 0; moveprofile 0; thirdperson 0; hudline ""]
 benchsum = 0
