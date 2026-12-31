@@ -786,6 +786,15 @@ are light group 1, windows group 2; `pathlevel.lua`).
 playing. The day and night script uses it: `daynight_glow("lit_window",
 r, g, b, on, off)` lights the windows from hour `on` to hour `off`.
 
+`make_materials.py` draws the game's own materials (the set `elseways`)
+in the look of a painted illustration: cobbles, brick, planks, roof tiles,
+grass and dirt so far, each as colour, normals, heights (parallax) and a
+shine map, so that the engine does the rest (`gloss` 0 dull, 1 satin, 2
+polished and reflecting the picture; `wet_cobbles` uses the cobbles' maps
+with gloss 2):
+
+    python3 tools/make_materials.py [ROOT] [NAME ...]
+
 `examples/materials_gallery.py` makes `materials`, a street with a column
 of each material at dusk. `make_textures.py` draws the window textures in
 `media/textures/elseways`.

@@ -62,6 +62,11 @@ def _load():
                 if m:
                     about = m.group(2).strip()
                     continue
+                # the description going on in the comment lines after it
+                m = re.match(r"\s*//(.*)", line)
+                if m and about and m.group(1).strip():
+                    about += " " + m.group(1).strip()
+                    continue
                 m = re.match(r"\s*mat_(\w+) *= *\[", line)
                 if m:
                     name, body = m.group(1), []
