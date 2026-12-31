@@ -2,7 +2,7 @@
 local man = math.random(2) == 1
 return char {
 	name = man and "Townsman" or "Townswoman",
-	mdl = man and "xonotic/ignis" or "xonotic/pyria",
+	mdl = man and "legacy/xonotic/ignis" or "legacy/xonotic/pyria",
 	faction = "village",
 	colour = { math.random(0, 255) / 255, math.random(0, 255) / 255, math.random(0, 255) / 255 },
 }

@@ -1,7 +1,7 @@
 return char {
 	name = "Innkeeper",
 	script = "innkeeper",
-	mdl = "xonotic/ignis",
+	mdl = "legacy/xonotic/ignis",
 	faction = "village",
 	merchant = "innkeeper",
 }

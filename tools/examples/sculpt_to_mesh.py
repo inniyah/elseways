@@ -43,12 +43,12 @@ print("ground from %.0f to %.0f, water %s" % (ground.lowest(), ground.highest(),
 
 terrain = lm.TerrainMesh(ground, area=(0, 0, size, size), tile=256, grid=8)
 if water is not None:
-    terrain.material("textures/pk02/pk02_sand01_C.png", lambda x, y, z, slope: z < water + 6,
-                     normalmap="textures/pk02/pk02_sand01_N.png")
-terrain.material("textures/blindabuser/ba_rock_new.png", lambda x, y, z, slope: slope > 34,
-                 normalmap="textures/blindabuser/ba_rock_new_nm.png")
-terrain.material("textures/blindabuser/ba_grass_new.png",
-                 normalmap="textures/blindabuser/ba_grass_new_nm.png")
+    terrain.material("textures/legacy/pk02/pk02_sand01_C.png", lambda x, y, z, slope: z < water + 6,
+                     normalmap="textures/legacy/pk02/pk02_sand01_N.png")
+terrain.material("textures/legacy/blindabuser/ba_rock_new.png", lambda x, y, z, slope: slope > 34,
+                 normalmap="textures/legacy/blindabuser/ba_rock_new_nm.png")
+terrain.material("textures/legacy/blindabuser/ba_grass_new.png",
+                 normalmap="textures/legacy/blindabuser/ba_grass_new_nm.png")
 models = terrain.write(ROOT, "generated/" + NAME)
 
 # take the cubes of the ground away, from a little below its lowest point;

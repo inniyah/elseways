@@ -4,7 +4,7 @@ return item {
 	name = "Tomato",
 	icon = "items/tomato",
 	description = "A tomato with deep red skin",
-	mdl = "hirato/box/standard",
+	mdl = "legacy/hirato/box/standard",
 	scale = 0.5,
 	category = "food",
 	weight = 0.5,

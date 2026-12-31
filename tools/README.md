@@ -78,10 +78,10 @@ their triangles:
 
 ```python
 t = lm.TerrainMesh(height, area=(0, 0, 1024, 1024), tile=256, grid=8)
-t.material("textures/pk02/pk02_sand01_C.png", lambda x, y, z, slope: z < 150,
-           normalmap="textures/pk02/pk02_sand01_N.png")
-t.material("textures/blindabuser/ba_rock_new.png", lambda x, y, z, slope: slope > 34)
-t.material("textures/blindabuser/ba_grass_new.png")         # everything else
+t.material("textures/legacy/pk02/pk02_sand01_C.png", lambda x, y, z, slope: z < 150,
+           normalmap="textures/legacy/pk02/pk02_sand01_N.png")
+t.material("textures/legacy/blindabuser/ba_rock_new.png", lambda x, y, z, slope: slope > 34)
+t.material("textures/legacy/blindabuser/ba_grass_new.png")         # everything else
 models = t.write(".", "generated/mymap")                     # media/models/generated/mymap/...
 m.add_models(models)                                         # one mapmodel entity per tile
 art = "mapmodelreset\n" + lm.mapmodel_cfg(models)             # for the map's -art.cfg
@@ -118,7 +118,7 @@ below its floor (so the grass doesn't show through), then build:
 t.flatten((384, 256), (480, 320), 174, margin=32)       # flat at 174, back to the hills over 32
 way = t.route((512, 512), (432, 336), avoid=lambda x, y, z: z < 148)  # around the water
 t.path(way, width=14)
-t.material("textures/blindabuser/ba_dirtstones.png",     # before the others: paths and yards
+t.material("textures/legacy/blindabuser/ba_dirtstones.png",     # before the others: paths and yards
            lambda x, y, z, slope: t.near_path(x, y) or t.on_flat(x, y))
 ...
 m.house((400, 264, 176), (64, 48), wall=3, floor=6, roof=7, base=4, door="+y")
@@ -158,9 +158,9 @@ first:
 
 ```python
 props = lm.Props(seed=7)
-props.scatter(t.height, ["vini/tree", "wind/trees/green1"], spacing=30, room=22,
+props.scatter(t.height, ["legacy/vini/tree", "legacy/wind/trees/green1"], spacing=30, room=22,
               where=lambda x, y, z, slope: slope < 28 and not t.near_path(x, y, extra=10))
-props.scatter(t.height, ["wind/trees/grass1"], spacing=22, chance=0.45, room=6)
+props.scatter(t.height, ["legacy/wind/trees/grass1"], spacing=22, chance=0.45, room=6)
 m.add_props(props, first=len(models))        # after the terrain tiles
 art += props.mapmodel_cfg(first=len(models))
 ```
@@ -312,7 +312,7 @@ Tiled's maps (TMX or JSON) for other tools.
 `tiled_side.py` makes a path level from a map of Tiled drawn as the player
 sees it: left to right along the path, bottom to top, in tiles of the
 named materials (`tools/tiled/materials.tsx`, made by `make_tileset.py`
-from `config/materials.cfg`; run it again after adding materials).
+from the materials' names, `config/materials/`; run it again after adding materials).
 
     python3 tools/tiled_side.py tools/tiled/lane.tmx .
     python3 tools/tiled_side.py tools/tiled/lane.tmx . --watch
@@ -350,7 +350,7 @@ Pieces not on the grid of tiles, as objects:
   `scale`. Its glass glows at night, and `light` (true) puts a small light
   in front of it, lit at night too. Indoors (where a `front` wall is in
   front of it) it is lit always; `lit` says otherwise: `night` or
-  `always`. The models are made by `make_models.py` (in `media/models/harmos`, textures from the named
+  `always`. The models are made by `make_models.py` (in `media/models/elseways`, textures from the named
   materials); the engine's `modelglow model percent` turns a model's glow,
   and the day and night script's `daynight_modelglow(model, percent, on,
   off)` does it by the hour.
@@ -367,7 +367,7 @@ Pieces not on the grid of tiles, as objects:
 * `column` (a rectangle): a column of `material` (`stone`), with a base
   and a capital, at `depth` `front`.
 * Lamps, points: `torch`, a torch on the wall (the model
-  `deadkir/torch`) with a flame and a light that flickers, lit always, for
+  `legacy/deadkir/torch`) with a flame and a light that flickers, lit always, for
   caves, castles and mines; `lantern`, a lantern on an iron arm out of
   the wall; `streetlamp`, a street lamp of iron, standing on the ground
   under the point (at `depth` `behind`). The lanterns' glass glows and their
@@ -591,7 +591,7 @@ and `engine:` for the game):
 
     python3 tools/make_character.py tools/characters/male/character.yaml ~/.harmos
 
-It writes `media/models/harmos/characters/NAME/`: `NAME.iqm` (the mesh, the
+It writes `media/models/elseways/characters/NAME/`: `NAME.iqm` (the mesh, the
 skeleton and the animations, by `glb_iqm.py` from autorig's GLB), `iqm.cfg`
 (the game's animations by name: `idle` from `Idle_Loop`, `forward` from
 `Walk_Loop`...; tags for what it holds and wears, `tag_rhand`...) and its
@@ -604,7 +604,7 @@ trousers, shoes}`, each part the joints that move it most (`PARTS` in
 one colour all over (`colour`). The hands and the head are tags made level
 in the pose it stands in (its idle animation): what it holds hangs from its
 hand, upright, and faces where it faces. A character's definition
-uses it with `mdl = "harmos/characters/NAME"`. When the manifest asks for
+uses it with `mdl = "elseways/characters/NAME"`. When the manifest asks for
 the rig to be computed (`rig: {family: human}`), it takes some seconds,
 and it is kept in `~/.cache/harmos-characters` with autorig's GLB, made
 again only when what they come from changes.
@@ -652,7 +652,7 @@ many copies.
 Far off, a map model goes when it looks small enough (`maxmodelradiusdistance`:
 how far, in times its radius), and no further off than `mdlviewdist N`
 in its model's configuration says: grass and small plants, which far off
-show little and are many (`vini/grass` 600 units, the plants 800, the
+show little and are many (`legacy/vini/grass` 600 units, the plants 800, the
 bushes 1400). On the last of the way (`modelfade`, a fraction of it) it
 fades out, not gone at once.
 
@@ -714,7 +714,7 @@ onto a class with one, being on it and leaving it
 `surface_props`; `burn` is there, as an example).
 
 A material's texture can be of a class: `texsurface CLASS` in
-`config/materials.cfg` (ice slides, snow and sand let one sink a little,
+`config/materials/` (ice slides, snow and sand let one sink a little,
 wet stone grips less), wherever it is, with nothing painted: what looks
 like ice, is. Materials made for it: `mud`, `quicksand`, `embers`
 (glowing), `resin` (sticky) and `mushroom` (a mushroom's cap, that
@@ -738,12 +738,17 @@ through it (`waterripplespeed`; `waterripple X Y Z STRENGTH` makes one).
 
 ## Named materials
 
-`config/materials.cfg` holds ready-made materials, each an alias
+`config/materials/` holds ready-made materials, each an alias
 `mat_<name>` that sets up one texture slot with its shader: stone, brick,
 wood, roof tiles, metal, glass, lit windows, grass, sand, snow ... A comment
-above each one says what it is. In a map's art file:
+above each one says what it is. They come in sets, a file each, every set
+with the same names: `elseways.cfg`, the game's (the set by default), and
+`legacy.cfg`, with the textures that came with Lamiae
+(`media/textures/legacy`). The game's set starts as a copy of legacy, and
+its materials get textures of their own (`media/textures/elseways`) as
+they are made. In a map's art file:
 
-    exec "config/materials.cfg"
+    exec "config/materials/elseways.cfg"
     mat_brick
     mat_lit_window
 
@@ -760,6 +765,9 @@ Each call adds one slot, after the ones already there. What they do:
 * transparency (`glass`): the cubes need the `alpha` material;
 * light of their own (`lit_window`, `lamp`, `lit_glass`): it only
   makes the surface bright; to light what is around, add a light.
+
+A Tiled map says its set with its property `materials` (`legacy`, say);
+from Python, `materials.use("legacy")` before the palette.
 
 `materials.py` does the bookkeeping from Python: `Palette(art)` gives the
 slot of each name, in the order first used, and `cfg()` gives the lines to
@@ -780,4 +788,4 @@ r, g, b, on, off)` lights the windows from hour `on` to hour `off`.
 
 `examples/materials_gallery.py` makes `materials`, a street with a column
 of each material at dusk. `make_textures.py` draws the window textures in
-`media/textures/harmos`.
+`media/textures/elseways`.

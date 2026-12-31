@@ -1,4 +1,9 @@
-"""Named materials (config/materials.cfg) for maps made from Python.
+"""Named materials for maps made from Python, from a set of them: a file
+config/materials/SET.cfg, all with the same names, so that a map asks for
+"stone" and gets the stone of its set. elseways (the game's) by default;
+legacy has the textures that came with Lamiae.
+
+    materials.use("legacy")               # the set, for what follows
 
     import materials
     pal = materials.Palette(art)          # art: the map's art config so far
@@ -17,17 +22,41 @@ import os
 import re
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-CFG = os.path.join(HERE, "..", "config", "materials.cfg")
+SETS = os.path.join(HERE, "..", "config", "materials")
+DEFAULT = "elseways"
 
-_cache = None
+_set = DEFAULT
+_cache = {}
+
+
+def sets():
+    """The sets there are."""
+    return sorted(f[:-4] for f in os.listdir(SETS) if f.endswith(".cfg"))
+
+
+def use(name=None):
+    """Makes NAME the set (DEFAULT if empty); ValueError if there's none."""
+    global _set
+    name = (name or DEFAULT).strip().lower()
+    if name not in sets():
+        raise ValueError("no material set %r (config/materials has: %s)" % (name, ", ".join(sets())))
+    _set = name
+
+
+def current():
+    return _set
+
+
+def source():
+    """The set's file, as the engine execs it."""
+    return "config/materials/%s.cfg" % _set
 
 
 def _load():
-    global _cache
-    if _cache is None:
+    if _set not in _cache:
         mats = {}
         about, name, body = "", None, []
-        for line in open(CFG):
+        for line in open(os.path.join(SETS, _set + ".cfg")):
             if name is None:
                 m = re.match(r"\s*// *(\w+): *(.*)", line)
                 if m:
@@ -48,8 +77,8 @@ def _load():
                 about, name = "", None
             else:
                 body.append(line)
-        _cache = mats
-    return _cache
+        _cache[_set] = mats
+    return _cache[_set]
 
 
 def names():
@@ -60,7 +89,7 @@ def names():
 def info(name):
     mats = _load()
     if name not in mats:
-        raise KeyError("no material %r (config/materials.cfg has: %s)" % (name, ", ".join(sorted(mats))))
+        raise KeyError("no material %r (%s has: %s)" % (name, source(), ", ".join(sorted(mats))))
     return mats[name]
 
 
@@ -93,8 +122,8 @@ class Palette:
         if not self.used:
             return ""
         # and matslot_<name>: the slot it is in, for scripts (texparam)
-        return ("\n// named materials (config/materials.cfg), from slot %d\n" % self.first
-                + 'exec "config/materials.cfg"\n'
+        return ("\n// named materials (%s), from slot %d\n" % (source(), self.first)
+                + 'exec "%s"\n' % source()
                 + "".join("mat_%s; matslot_%s = %d\n" % (n, n, self.first + i) for i, n in enumerate(self.used))
                 # aliases outlive the map: those of materials this map hasn't
                 # are emptied, so that scripts don't touch another's slot

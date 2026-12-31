@@ -3,9 +3,9 @@
 return item {
 	name = "Lantern",
 	description = "An old oil lantern, still with some oil in it.",
-	mdl = "harmos/lantern",
+	mdl = "elseways/lantern",
 	-- seen carried, hanging from the hand; used, lit (scripts/lantern.lua)
-	hold = { mdl = "harmos/hand_lantern_dark",
-		lit = { mdl = "harmos/hand_lantern", light = { radius = 96, colour = 0xFFB060 } } },
+	hold = { mdl = "elseways/hand_lantern_dark",
+		lit = { mdl = "elseways/hand_lantern", light = { radius = 96, colour = 0xFFB060 } } },
 	script = "lantern",
 }

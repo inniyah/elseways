@@ -2,7 +2,7 @@
 return char {
 	name = "Mara",
 	script = "innkeeper",
-	mdl = "harmos/characters/mannequin",
+	mdl = "elseways/characters/mannequin",
 	faction = "player",
 	movestats = 0,
 	movespeed = 13,

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""A street at dusk with a column of each named material (config/materials.cfg),
+"""A street at dusk with a column of each named material (config/materials/),
 to see them all: walk along it in the platformer. Glowing ones have a light
 by them; the see-through ones get the alpha material; an envmap entity gives
 the shiny ones something to reflect; a pool shows wet rock by water.

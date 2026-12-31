@@ -2,7 +2,7 @@
 return char {
 	name = "Old Bern",
 	script = "bern",
-	mdl = "harmos/characters/male",
+	mdl = "elseways/characters/male",
 	faction = "player",
 	movestats = 0,
 	movespeed = 12,

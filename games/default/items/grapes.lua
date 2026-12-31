@@ -4,7 +4,7 @@ return item {
 	name = "Grapes",
 	icon = "items/grapes",
 	description = "A juicy bunch of fresh grapes.",
-	mdl = "hirato/box/standard",
+	mdl = "legacy/hirato/box/standard",
 	scale = 0.5,
 	category = "food",
 	weight = 0.5,

@@ -4,7 +4,7 @@ return item {
 	name = "Strawberry",
 	icon = "items/strawberry",
 	description = "A plump little strawberry.",
-	mdl = "hirato/box/standard",
+	mdl = "legacy/hirato/box/standard",
 	scale = 0.5,
 	category = "food",
 	weight = 0.1,

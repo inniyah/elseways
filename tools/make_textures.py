@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
-"""Textures of our own, for materials (config/materials.cfg) that the
-texture packs don't have: written to media/textures/harmos/.
+"""Textures of our own, for materials (config/materials/) that the
+texture packs don't have: written to media/textures/elseways/.
 
     python3 tools/make_textures.py [ROOT]
 
@@ -30,7 +30,7 @@ import sys
 from PIL import Image, ImageFilter
 
 ROOT = sys.argv[1] if len(sys.argv) > 1 else os.path.join(os.path.dirname(os.path.abspath(__file__)), "..")
-OUT = os.path.join(ROOT, "media", "textures", "harmos")
+OUT = os.path.join(ROOT, "media", "textures", "elseways")
 S = 256
 
 

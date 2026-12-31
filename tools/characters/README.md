@@ -7,7 +7,7 @@ from a mesh: autorig"):
 
     python3 tools/make_character.py tools/characters/male/character.yaml ~/.harmos
 
-Both are made into the repository too (`media/models/harmos/characters/`,
+Both are made into the repository too (`media/models/elseways/characters/`,
 with `.` as the root), as the game's townsfolk wear them: made again
 there when their manifest changes. A copy in `~/.harmos` goes first.
 

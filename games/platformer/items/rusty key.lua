@@ -4,8 +4,8 @@
 return item {
 	name = "Rusty key",
 	description = "Old and rusty. It still turns, probably.",
-	mdl = "hirato/dagger", -- (no key model yet)
+	mdl = "legacy/hirato/dagger", -- (no key model yet)
 	scale = .5,
-	hold = { mdl = "harmos/key" },
+	hold = { mdl = "elseways/key" },
 	script = "default item",
 }

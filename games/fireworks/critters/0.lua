@@ -1,5 +1,5 @@
 return char {
-	mdl = "xonotic/erebus",
+	mdl = "legacy/xonotic/erebus",
 	script = "1",
 	faction = "1",
 }

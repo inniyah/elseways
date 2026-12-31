@@ -1,6 +1,6 @@
 return trigger {
 	name = "Grapevine",
 	script = "harvestable plant",
-	mdl = "rick/bilberry",
+	mdl = "legacy/rick/bilberry",
 	locals = { crop = "grapes" },
 }

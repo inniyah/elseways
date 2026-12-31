@@ -47,7 +47,8 @@ property material, or the map's wall.
                      wall: the material of pieces with none, stone;
                      terrain: the ground round the building, grass; fill:
                      under it, rock; hour: the hour it starts at (day and
-                     night); name
+                     night); name; materials: the set of materials,
+                     elseways (by default) or legacy
   objects            points, each on the floor of its property storey, or
                      of the layer's (objects_N), or 0: start, light
                      (radius, colour, group, height above the floor, 40);
@@ -202,14 +203,15 @@ def palette(art):
     def material(n, where):
         n = norm(n)
         if n not in known:
-            raise Problem("%s: no material '%s' (config/materials.cfg has %s)"
-                          % (where, n, ", ".join(sorted(known))))
+            raise Problem("%s: no material '%s' (%s has %s)"
+                          % (where, n, materials.source(), ", ".join(sorted(known))))
         return pal(n)
     return pal, material
 
 
 def build(path, root, name=None, out=print):
     b = Building(path)
+    tw.use_materials(b.src.properties)
     src, cell = b.src, b.cell
     name = name or b.name
     W, H = src.width, src.height
@@ -528,7 +530,7 @@ def build_into(b, m, props, material, ox=0, oy=0, name=None, world=None, out=pri
             continue
         for di, dj in axes[0]:
             inside = indoors(k, i + di, j + dj)
-            model = "harmos/window" + ("_always" if inside else "")
+            model = "elseways/window" + ("_always" if inside else "")
             wx, wy = dx, dy = di, -dj
             cx, cy = X(i) + cell / 2.0 + dx * cell / 2.0, Y(j) + cell / 2.0 + dy * cell / 2.0
             fr = Frame(cx, cy, *facing(dx, dy))

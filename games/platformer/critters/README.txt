@@ -1,6 +1,6 @@
 In Lua (docs/actors.md), each NAME.lua here returns a definition:
 
-	return char { name = "Guard", mdl = "xonotic/gak", script = "default critter", faction = "village" }
+	return char { name = "Guard", mdl = "legacy/xonotic/gak", script = "default critter", faction = "village" }
 
 Its fields are the ones below, r_char_FIELD in CubeScript: a list gives
 the arguments of a field that takes several, a field named add... or a

@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Make Tiled's tileset of the named materials, for levels seen from the side
-(tools/tiled_side.py): a tile for each material of config/materials.cfg, its
+(tools/tiled_side.py): a tile for each material of config/materials/, its
 picture a small copy of its texture, and a few tiles of one material with
 another on top (grass on earth, cobbles on stone ...).
 

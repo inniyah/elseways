@@ -2,6 +2,6 @@
 return trigger {
 	name = "Spike trap",
 	script = "spike trap",
-	mdl = "hirato/box/standard",
+	mdl = "legacy/hirato/box/standard",
 	scale = .5,
 }

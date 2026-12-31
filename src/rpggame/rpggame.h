@@ -8,7 +8,7 @@
 #define STATUS_INVALID_GENERIC(type) (((type) <= STATUS_SCRIPT && (type) >= STATUS_LIGHT) || (type) >= STATUS_MAX || (type) <= -1)
 #define HASINVENTORY(type) ((type) == ENT_CHAR || (type) == ENT_CONTAINER)
 
-#define DEFAULTMODEL "xonotic/gak"
+#define DEFAULTMODEL "legacy/xonotic/gak"
 
 #define DEFAULTITEMSCR game::scripts.access("default item")
 #define DEFAULTCHARSCR game::scripts.access("default critter")

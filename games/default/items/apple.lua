@@ -4,7 +4,7 @@ return item {
 	name = "Apple",
 	icon = "items/apple",
 	description = "Who said apples grow on trees?",
-	mdl = "hirato/box/standard",
+	mdl = "legacy/hirato/box/standard",
 	scale = 0.5,
 	category = "food",
 	weight = 0.5,

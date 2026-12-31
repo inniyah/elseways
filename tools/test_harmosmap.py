@@ -419,7 +419,7 @@ def tiled_maps():
     assert "surfacezone" not in art and all(("mat_" + k) in art for k in
                                           ("ice", "mud", "quicksand", "mushroom", "resin", "embers")), art[:1500]
     assert "ice" in lm.surface_names() and "quicksand" in lm.surface_names()
-    assert 'mmodel "harmos/window_arch"' in art and 'mmodel "deadkir/torch"' in art and 'mapdoors = "208 320 240 358 house ' in art and "harmos/streetlamp" in art, art[:2000]
+    assert 'mmodel "elseways/window_arch"' in art and 'mmodel "legacy/deadkir/torch"' in art and 'mapdoors = "208 320 240 358 house ' in art and "elseways/streetlamp" in art, art[:2000]
     # a square, with a street behind and one in front, in one map
     said = []
     tiled_side.build(os.path.join(os.path.dirname(os.path.abspath(__file__)), "tiled", "square.tmx"), root,
@@ -466,7 +466,7 @@ def characters():
     h = struct.unpack_from("<16s27I", data, 0)
     assert h[0] == b"INTERQUAKEMODEL\0" and h[1] == 2 and h[2] == len(data), h[:3]
     nj, nposes, nanims, nframes, nchan = h[14], h[16], h[18], h[20], h[21]
-    assert nj == nposes == 21 and nanims == 53 and nframes > 1000 and nchan > nj, (nj, nposes, nanims, nframes, nchan)
+    assert nj == nposes == 21 and nanims == 63 and nframes > 1000 and nchan > nj, (nj, nposes, nanims, nframes, nchan)
     # the joints: each after its parent
     for i in range(nj):
         assert struct.unpack_from("<Ii", data, h[15] + 48 * i)[1] < i

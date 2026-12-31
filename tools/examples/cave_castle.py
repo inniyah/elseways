@@ -33,7 +33,7 @@ Y = 384                    # the path runs along y = 384, west to east: the came
 
 with open(os.path.join(HERE, "..", "..", "games", "platformer", "maps", "side-art.cfg")) as f:
     BASE_ART = f.read()
-# named materials (config/materials.cfg): the cave of wet rock that shines
+# named materials (config/materials/): the cave of wet rock that shines
 # and reflects, the castle of stone blocks, flagstones, wood and iron
 pal = materials.Palette(BASE_ART)
 STONE = pal("stone")               # under everything, and the castle's steps
@@ -58,11 +58,11 @@ terrain = lm.TerrainMesh(height, area=(0, 0, 1024, 1024), tile=256, grid=8)
 # castle, so that the two don't fight over which shows
 terrain.flatten((32, Y - 80), (992, Y + 80), GROUND - 2, margin=48)
 terrain.path([(48, Y), (976, Y)], width=WIDTH + 8, grade=0)
-terrain.material("textures/blindabuser/ba_dirtstones.png",
+terrain.material("textures/legacy/blindabuser/ba_dirtstones.png",
                  lambda x, y, z, slope: terrain.near_path(x, y),
-                 normalmap="textures/blindabuser/ba_dirtstones_nm.png")
-terrain.material("textures/blindabuser/ba_grass_new.png",
-                 normalmap="textures/blindabuser/ba_grass_new_nm.png")
+                 normalmap="textures/legacy/blindabuser/ba_dirtstones_nm.png")
+terrain.material("textures/legacy/blindabuser/ba_grass_new.png",
+                 normalmap="textures/legacy/blindabuser/ba_grass_new_nm.png")
 models = terrain.write(ROOT, "generated/" + NAME, bottom=BASE + 1)
 
 m = lm.Map.new(1024)

@@ -6,8 +6,8 @@ and down with daynight_modelglow).
 
     python3 tools/make_models.py
 
-writes media/models/harmos/<name>/ (tris.obj, obj.cfg) for each model, and
-their textures, media/models/harmos/windows_skin.png and _masks.png, made
+writes media/models/elseways/<name>/ (tris.obj, obj.cfg) for each model, and
+their textures, media/models/elseways/windows_skin.png and _masks.png, made
 from the textures of the named materials (varnished_wood, stone,
 metal). A window's middle is the model's origin and its back is on the
 wall: placed on a wall's face, facing out, it stands out of it.
@@ -37,7 +37,7 @@ sys.path.insert(0, HERE)
 import materials
 
 MEDIA = os.path.join(HERE, "..", "media")
-OUT = os.path.join(MEDIA, "models", "harmos")
+OUT = os.path.join(MEDIA, "models", "elseways")
 ATLAS = 256
 # where each material is in the textures: u0, v0, u1, v1 (v down)
 REGIONS = {"wood": (0, 0, 0.5, 0.5), "stone": (0.5, 0, 1, 0.5),

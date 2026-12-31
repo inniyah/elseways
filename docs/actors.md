@@ -37,7 +37,7 @@ local eat = import "includes/edible food"   -- what includes/edible food.lua ret
 return item {
 	name = "Apple",
 	icon = "items/apple",
-	mdl = "hirato/box/standard",
+	mdl = "legacy/hirato/box/standard",
 	scale = .5,
 	category = "food",                        -- a key of categories.lua
 	weight = .5,

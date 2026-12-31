@@ -36,10 +36,12 @@ tools/README.md):
                   none: always noon); ground_tile: how big the ground's
                   pieces are, 256 (a map up to 2048 a side) or 512 (bigger):
                   each a model the engine draws and culls by itself, so few
-                  big ones cost less in a big world
+                  big ones cost less in a big world; materials: the set
+                  of materials (config/materials/SET.cfg), elseways (the
+                  game's, by default) or legacy (Lamiae's textures)
   terrain         a tile layer of the terrain.tsx tileset: each tile's
-                  height and ground: the name of a material of
-                  config/materials.cfg (grass, dirt, sand, rock, snow,
+                  height and ground: the name of a material of the
+                  map's set (grass, dirt, sand, rock, snow,
                   cobbles ...). The ground blends 4 materials at most
   squares         ellipses: places where paths meet, as big as drawn, or
                   radius units; cut: auto, never, always; view: high (or
@@ -97,18 +99,18 @@ import tiled_actors
 BASE = 96
 STONE, WOOD, PLANK = 4, 3, 6
 EXT_FRONT, EXT_BACK = 32, 48    # how far a level's ground goes on, in front and behind, in the world
-TREES = ["vini/tree", "wind/trees/tree1", "wind/trees/green1", "vini/tree3"]
-BUSHES = ["vini/bush", "wind/trees/shrub1"]
-GRASS = ["wind/trees/grass1", "vini/grass"]
-PINES = ["vini/pinetree", "ahab/background_trees/fir_1", "ahab/background_trees/fir_2"]
+TREES = ["legacy/vini/tree", "legacy/wind/trees/tree1", "legacy/wind/trees/green1", "legacy/vini/tree3"]
+BUSHES = ["legacy/vini/bush", "legacy/wind/trees/shrub1"]
+GRASS = ["legacy/wind/trees/grass1", "legacy/vini/grass"]
+PINES = ["legacy/vini/pinetree", "legacy/ahab/background_trees/fir_1", "legacy/ahab/background_trees/fir_2"]
 # bigger trees, seen from afar: they don't collide, so never by a way
-FAR_TREES = ["ahab/background_trees/oak_1", "ahab/background_trees/oak_2", "ahab/background_trees/beech_1",
-             "ahab/background_trees/beech_2", "ahab/background_trees/linden_1", "ahab/background_trees/linden_2"]
-ROCKS = ["vini/rock", "vini/rock2", "ahab/rocks/rock_01", "ahab/rocks/rock_03", "ahab/rocks/rock_05",
-         "ahab/rocks/rock_07"]
-UNDERGROWTH = ["vini/mushroom", "ahab/plants1/bush1", "vini/plants/A"]
-FLOWERS = ["vini/plants/A", "vini/plants/B", "vini/plants/C", "vini/plants/D"]
-# the ground's materials (config/materials.cfg) where nothing else is said:
+FAR_TREES = ["legacy/ahab/background_trees/oak_1", "legacy/ahab/background_trees/oak_2", "legacy/ahab/background_trees/beech_1",
+             "legacy/ahab/background_trees/beech_2", "legacy/ahab/background_trees/linden_1", "legacy/ahab/background_trees/linden_2"]
+ROCKS = ["legacy/vini/rock", "legacy/vini/rock2", "legacy/ahab/rocks/rock_01", "legacy/ahab/rocks/rock_03", "legacy/ahab/rocks/rock_05",
+         "legacy/ahab/rocks/rock_07"]
+UNDERGROWTH = ["legacy/vini/mushroom", "legacy/ahab/plants1/bush1", "legacy/vini/plants/A"]
+FLOWERS = ["legacy/vini/plants/A", "legacy/vini/plants/B", "legacy/vini/plants/C", "legacy/vini/plants/D"]
+# the ground's materials (of the map's set) where nothing else is said:
 # by the water, on paths and squares, on steep slopes, and everywhere else;
 # the map's properties ground_shore, ground_path, ground_slope and ground
 # change them, and the tiles' ground names one for its tile
@@ -125,8 +127,8 @@ def ground_materials(properties, grounds):
 
     def check(name, where):
         if name not in known:
-            raise Problem("%s: no material '%s' (config/materials.cfg has %s)"
-                          % (where, name, ", ".join(sorted(known))))
+            raise Problem("%s: no material '%s' (%s has %s)"
+                          % (where, name, materials.source(), ", ".join(sorted(known))))
         return name
 
     order, uses = [], {}
@@ -185,6 +187,15 @@ def prop(props, name, default=None):
     return default
 
 
+def use_materials(props):
+    """The map's set of materials (its property materials: elseways, the
+    game's, or legacy, Lamiae's), for all that is made from it."""
+    try:
+        materials.use(str(prop(props, "materials", "") or ""))
+    except ValueError as e:
+        raise Problem(str(e))
+
+
 def base_art():
     """The texture slots every map shares: the side level's art
     (games/platformer/maps/side-art.cfg, in the repository)."""
@@ -233,6 +244,7 @@ def inside(poly, x, y):
 
 def build(path, root, name=None, out=print):
     src = tiled.load(path)
+    use_materials(src.properties)
     tw, th = src.tilewidth, src.tileheight
     if tw != th:
         raise Problem("the map's tiles must be square (they are %dx%d)" % (tw, th))

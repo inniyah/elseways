@@ -1,6 +1,6 @@
 return container {
 	name = "Blacksmith's inventory",
-	mdl = "ahab/trunk",
+	mdl = "legacy/ahab/trunk",
 	lock = 100,
 	merchant = "blacksmith",
 	faction = "village",

@@ -35,12 +35,12 @@ def height(x, y):
 
 
 terrain = lm.TerrainMesh(height, area=(0, 0, 1024, 1024), tile=256, grid=8)
-terrain.material("textures/pk02/pk02_sand01_C.png", lambda x, y, z, slope: z < WATER + 6,
-                 normalmap="textures/pk02/pk02_sand01_N.png")
-terrain.material("textures/blindabuser/ba_rock_new.png", lambda x, y, z, slope: slope > 34,
-                 normalmap="textures/blindabuser/ba_rock_new_nm.png")
-terrain.material("textures/blindabuser/ba_grass_new.png",
-                 normalmap="textures/blindabuser/ba_grass_new_nm.png")
+terrain.material("textures/legacy/pk02/pk02_sand01_C.png", lambda x, y, z, slope: z < WATER + 6,
+                 normalmap="textures/legacy/pk02/pk02_sand01_N.png")
+terrain.material("textures/legacy/blindabuser/ba_rock_new.png", lambda x, y, z, slope: slope > 34,
+                 normalmap="textures/legacy/blindabuser/ba_rock_new_nm.png")
+terrain.material("textures/legacy/blindabuser/ba_grass_new.png",
+                 normalmap="textures/legacy/blindabuser/ba_grass_new_nm.png")
 models = terrain.write(ROOT, "generated/" + NAME)
 
 m = lm.Map.new(1024)

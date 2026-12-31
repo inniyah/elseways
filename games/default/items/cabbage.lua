@@ -4,7 +4,7 @@ return item {
 	name = "Cabbage",
 	icon = "items/cabbage",
 	description = "A crisp head of cabbage",
-	mdl = "hirato/box/standard",
+	mdl = "legacy/hirato/box/standard",
 	scale = 0.5,
 	category = "food",
 	weight = 0.5,

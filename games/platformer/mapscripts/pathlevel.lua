@@ -62,7 +62,7 @@ local function onpath()
 	e.camcollide = 1
 	-- maphour in the -art.cfg: day and night go by, from that hour; street
 	-- lamps (light group 1) and windows (group 2) are lit at night, and so
-	-- are the lit windows and lamps of config/materials.cfg
+	-- are the lit windows and lamps of config/materials/
 	local hour = tonumber(e.getalias("maphour"))
 	if hour then
 		daynight_lights(1, 160, 0xFFDCAA, 18.5, 6.5)

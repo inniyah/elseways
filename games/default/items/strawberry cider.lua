@@ -3,7 +3,7 @@ local drink = import "includes/drinkable drink"
 return item {
 	name = "Strawberry cider",
 	description = "A syruppy sweet drink",
-	mdl = "hirato/box/standard",
+	mdl = "legacy/hirato/box/standard",
 	scale = 0.5,
 	category = "food",
 	weight = 0.2,

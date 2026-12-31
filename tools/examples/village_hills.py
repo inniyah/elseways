@@ -33,7 +33,7 @@ NAME = sys.argv[2] if len(sys.argv) > 2 else "villagehills"
 BASE, WATER = 96, 144
 START = (512, 512)
 SQUARE = (START[0] + 56, START[1] + 40)  # the village square, a little way from where the player starts
-# named materials (config/materials.cfg), in slots after side-art.cfg's own
+# named materials (config/materials/), in slots after side-art.cfg's own
 with open(os.path.join(HERE, "..", "..", "games", "platformer", "maps", "side-art.cfg")) as f:
     pal = materials.Palette(f.read())
 STONE, WOOD, FLOOR, ROOF, BRICK = pal("stone"), pal("old_wood"), pal("wood"), pal("roof_tiles"), pal("brick")
@@ -106,15 +106,15 @@ for house in plan:
 for way in ways:  # once every path is cut, at the ground's final height
     waypoints.add_path(way, terrain.height)
 
-terrain.material("textures/pk02/pk02_sand01_C.png", lambda x, y, z, slope: z < WATER + 6,
-                 normalmap="textures/pk02/pk02_sand01_N.png")
-terrain.material("textures/blindabuser/ba_dirtstones.png",
+terrain.material("textures/legacy/pk02/pk02_sand01_C.png", lambda x, y, z, slope: z < WATER + 6,
+                 normalmap="textures/legacy/pk02/pk02_sand01_N.png")
+terrain.material("textures/legacy/blindabuser/ba_dirtstones.png",
                  lambda x, y, z, slope: terrain.near_path(x, y) or terrain.on_flat(x, y),
-                 normalmap="textures/blindabuser/ba_dirtstones_nm.png")
-terrain.material("textures/blindabuser/ba_rock_new.png", lambda x, y, z, slope: slope > 34,
-                 normalmap="textures/blindabuser/ba_rock_new_nm.png")
-terrain.material("textures/blindabuser/ba_grass_new.png",
-                 normalmap="textures/blindabuser/ba_grass_new_nm.png")
+                 normalmap="textures/legacy/blindabuser/ba_dirtstones_nm.png")
+terrain.material("textures/legacy/blindabuser/ba_rock_new.png", lambda x, y, z, slope: slope > 34,
+                 normalmap="textures/legacy/blindabuser/ba_rock_new_nm.png")
+terrain.material("textures/legacy/blindabuser/ba_grass_new.png",
+                 normalmap="textures/legacy/blindabuser/ba_grass_new_nm.png")
 models = terrain.write(ROOT, "generated/" + NAME)
 
 # vegetation: groves where a smooth noise is high, pines up high, a lone tree
@@ -131,20 +131,20 @@ def clear(x, y, z, slope):
 
 props = lm.Props(seed=7)
 h = terrain.height
-props.scatter(h, ["vini/tree", "wind/trees/tree1", "wind/trees/green1", "vini/tree3"], spacing=30,
+props.scatter(h, ["legacy/vini/tree", "legacy/wind/trees/tree1", "legacy/wind/trees/green1", "legacy/vini/tree3"], spacing=30,
               where=lambda x, y, z, s: clear(x, y, z, s) and s < 28 and grove(x, y),
               chance=0.95, room=22, scale=(70, 120))
-props.scatter(h, ["vini/pinetree"], spacing=64, chance=0.35, room=24, scale=(80, 120),
+props.scatter(h, ["legacy/vini/pinetree"], spacing=64, chance=0.35, room=24, scale=(80, 120),
               where=lambda x, y, z, s: clear(x, y, z, s) and z > 185 and not grove(x, y))
-props.scatter(h, ["vini/tree", "wind/trees/green1", "vini/tree2"], spacing=110, chance=0.3, room=30, scale=(80, 110),
+props.scatter(h, ["legacy/vini/tree", "legacy/wind/trees/green1", "legacy/vini/tree2"], spacing=110, chance=0.3, room=30, scale=(80, 110),
               where=lambda x, y, z, s: clear(x, y, z, s) and not grove(x, y))
-props.scatter(h, ["vini/bush", "wind/trees/shrub1", "ahab/plants1/bush1"], spacing=40, chance=0.35,
+props.scatter(h, ["legacy/vini/bush", "legacy/wind/trees/shrub1", "legacy/ahab/plants1/bush1"], spacing=40, chance=0.35,
               room=10, scale=(70, 130), where=clear)
-props.scatter(h, ["vini/rock", "vini/rock2"], spacing=48, chance=0.4, room=12, scale=(150, 300),
+props.scatter(h, ["legacy/vini/rock", "legacy/vini/rock2"], spacing=48, chance=0.4, room=12, scale=(150, 300),
               where=lambda x, y, z, s: z > WATER + 4 and s >= 30 and not terrain.near_path(x, y, extra=8))
-props.scatter(h, ["wind/trees/grass1", "vini/grass"], spacing=22, chance=0.45, room=6, scale=(70, 130),
+props.scatter(h, ["legacy/wind/trees/grass1", "legacy/vini/grass"], spacing=22, chance=0.45, room=6, scale=(70, 130),
               where=clear)
-props.scatter(h, ["vini/mushroom"], spacing=40, chance=0.2, room=4, scale=(80, 140),
+props.scatter(h, ["legacy/vini/mushroom"], spacing=40, chance=0.2, room=4, scale=(80, 140),
               where=lambda x, y, z, s: clear(x, y, z, s) and grove(x, y))
 
 m = lm.Map.new(1024)

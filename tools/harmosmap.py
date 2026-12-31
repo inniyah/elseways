@@ -1103,10 +1103,10 @@ class Props:
     """Map models dotted over the ground: trees, bushes, grass, stones.
 
         props = lm.Props(seed=1)
-        props.scatter(terrain.height, ["vini/tree", "vini/pinetree"], spacing=40,
+        props.scatter(terrain.height, ["legacy/vini/tree", "legacy/vini/pinetree"], spacing=40,
                       where=lambda x, y, z, slope: slope < 25 and not terrain.near_path(x, y, 12),
                       area=(0, 0, 1024, 1024), room=24)
-        props.scatter(terrain.height, ["wind/trees/grass1"], spacing=16, chance=0.3, ...)
+        props.scatter(terrain.height, ["legacy/wind/trees/grass1"], spacing=16, chance=0.3, ...)
         m.add_props(props, first=len(other_models))
         art += props.mapmodel_cfg(first=len(other_models))
 
@@ -1193,9 +1193,9 @@ class TerrainMesh:
     and collides with by their triangles, placed in the map as map models.
 
         t = lm.TerrainMesh(height, area=(0, 0, 1024, 1024))
-        t.material("textures/pk02/pk02_sand01_C.png", lambda x, y, z, slope: z < 150)
-        t.material("textures/blindabuser/ba_rock_new.png", lambda x, y, z, slope: slope > 25)
-        t.material("textures/blindabuser/ba_grass_new.png")       # everything else
+        t.material("textures/legacy/pk02/pk02_sand01_C.png", lambda x, y, z, slope: z < 150)
+        t.material("textures/legacy/blindabuser/ba_rock_new.png", lambda x, y, z, slope: slope > 25)
+        t.material("textures/legacy/blindabuser/ba_grass_new.png")       # everything else
         models = t.write("/path/to/harmos", "generated/mymap")
         m.add_models(models)            # and mapmodel_cfg(models) in the -art.cfg
 
@@ -1789,13 +1789,21 @@ def write_png(path, width, height, rows):
 def box_model(root, model, size, texture, normalmap=None, spec=20, repeat=64.0):
     """Write a map model of a box, size (x, y, z) in the game's units, its
     middle at the origin across and its bottom on it, textured with
-    texture (and normalmap), under media/ (paths as config/materials.cfg
+    texture (and normalmap), under media/ (paths as config/materials/
     gives them), repeated every repeat units: a beam, a post. It collides
-    by its box. Written only if it isn't there: its name should say all of
-    it (what, size, material)."""
+    by its box. Written only if it isn't there as it would be: its name
+    should say all of it (what, size, material and its set)."""
     d = os.path.join(root, "media", "models", model)
-    if os.path.exists(os.path.join(d, "obj.cfg")):
-        return model
+    up = "../" * (model.count("/") + 2)    # from media/models/<model>/ back to media/
+    cfg = ["objload tris.obj", 'objskin * "%s%s"' % (up, texture)]
+    if normalmap:
+        cfg.append('objbumpmap * "%s%s"' % (up, normalmap))
+    cfg = "\n".join(cfg + ["mdlspec %d" % spec, "mdlcullface 0"]) + "\n"
+    try:
+        if open(os.path.join(d, "obj.cfg")).read() == cfg and os.path.exists(os.path.join(d, "tris.obj")):
+            return model
+    except OSError:
+        pass
     os.makedirs(d, exist_ok=True)
     sx, sy, sz = [v / 2.0 for v in size[:2]] + [float(size[2])]
     x0, x1, y0, y1, z0, z1 = -sx, sx, -sy, sy, 0.0, sz
@@ -1823,15 +1831,10 @@ def box_model(root, model, size, texture, normalmap=None, spec=20, repeat=64.0):
         for t in ((0, 1, 2), (0, 2, 3)):
             lines.append("f " + " ".join("%d/%d/%d" % ((n + k + 1,) * 3) for k in t))
         n += 4
-    up = "../" * (model.count("/") + 2)    # from media/models/<model>/ back to media/
-    cfg = ["objload tris.obj", 'objskin * "%s%s"' % (up, texture)]
-    if normalmap:
-        cfg.append('objbumpmap * "%s%s"' % (up, normalmap))
-    cfg += ["mdlspec %d" % spec, "mdlcullface 0"]
     with open(os.path.join(d, "tris.obj"), "w") as f:
         f.write("g box\n" + "\n".join(lines) + "\n")
     with open(os.path.join(d, "obj.cfg"), "w") as f:
-        f.write("\n".join(cfg) + "\n")
+        f.write(cfg)
     return model
 
 
@@ -1844,16 +1847,16 @@ L_NOSHADOW = 1
 L_VOLUMETRIC = 4    # its rays seen in the air (volumetric light)
 L_FLICKER = 32
 LAMPS = {
-    "torch": dict(model="deadkir/torch", on="wall", depth="back", yaw=180, scale=80, lift=-6,
+    "torch": dict(model="legacy/deadkir/torch", on="wall", depth="back", yaw=180, scale=80, lift=-6,
                      # its bracket on the wall, the cup 2.5 out of it
                      light=(0, 10, 3), radius=128, colour=(255, 140, 60), flags=L_FLICKER, group=0,
                      flame=(0, 2.5, 0), night=False, rays=True),
     # lanterns: their light in the glass, which casts no shadows (a model of
     # its own, lit, tools/make_models.py); the iron of them casts theirs
-    "lantern": dict(model="harmos/lantern", lit="harmos/lantern_lit", on="wall", depth="back", yaw=0, scale=100,
+    "lantern": dict(model="elseways/lantern", lit="elseways/lantern_lit", on="wall", depth="back", yaw=0, scale=100,
                   lift=6, light=(0, 12, 0), radius=128, colour=(255, 210, 150), flags=0, group=1, night=True,
                   rays=False),
-    "streetlamp": dict(model="harmos/streetlamp", lit="harmos/streetlamp_lit", on="ground", depth="behind", yaw=0, scale=100,
+    "streetlamp": dict(model="elseways/streetlamp", lit="elseways/streetlamp_lit", on="ground", depth="behind", yaw=0, scale=100,
                    lift=0, light=(0, 0, 62), radius=192, colour=(255, 215, 160), flags=0, group=1, night=True,
                    rays=False),
 }

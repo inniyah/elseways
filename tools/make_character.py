@@ -12,7 +12,7 @@ mesh, rig: a saved .npz, or {template: ...} / {family: ...} to compute it,
 height, animations, license, attribution), and engine: for the game:
 
     engine:
-      model: harmos/characters/NAME   # under media/models (by default)
+      model: elseways/characters/NAME   # under media/models (by default)
       scale: 10                       # units of the game in a metre
       yaw: 0                          # turned so that it faces forward (autorig's do)
       colour: "#B08060"               # one colour all over, for a mesh with no UVs
@@ -400,7 +400,7 @@ def build(manifest, root, cache=None, out=print):
     glb = os.path.join(work, m.name + ".glb")
     ab.cmd_pack(m, glb, rig)
 
-    model = str(eng.get("model") or "harmos/characters/" + m.name)
+    model = str(eng.get("model") or "elseways/characters/" + m.name)
     mdir = os.path.join(root, "media", "models", *model.split("/"))
     os.makedirs(mdir, exist_ok=True)
     scale = float(eng.get("scale", 10))

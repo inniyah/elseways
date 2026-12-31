@@ -39,7 +39,8 @@ one of top on its top face, if it has one.
                   player can move across the path, 64; hour: the hour the
                   level starts at, for day and night (lamps and lit
                   windows, see tools/README.md); name; fill: the material
-                  under everything, rock
+                  under everything, rock; materials: the set of
+                  materials, elseways (by default) or legacy
   objects         points by their class: start, light (radius,
                   colour, group); and for all of them, depth: behind,
                   middle (by default), ahead, back, front, or a number from
@@ -556,7 +557,8 @@ def build_level(lv, ctx, frame, Y):
                 mat = norm(nprop(o.properties, "material", "old_wood") or "old_wood")
                 stuff(o, mat, "beam")                    # a known material
                 diffuse, normal = materials.textures(mat)
-                beam = lm.box_model(root, "generated/beams/%s_%dx%dx%d" % (mat, x1 - x0, y1 - y0, z1 - z0),
+                beam = lm.box_model(root, "generated/beams/%s/%s_%dx%dx%d"
+                                    % (materials.current(), mat, x1 - x0, y1 - y0, z1 - z0),
                                     (x1 - x0, y1 - y0, z1 - z0), diffuse, normal)
                 props.place(beam, (x0 + x1) / 2.0, (y0 + y1) / 2.0, z0, yaw=0)
                 built += 1
@@ -589,7 +591,7 @@ def build_level(lv, ctx, frame, Y):
                 d = depth(o, "back")
                 model = nprop(o.properties, "model", "window") or "window"
                 if "/" not in model:
-                    model = "harmos/" + model
+                    model = "elseways/" + model
                 if not os.path.exists(os.path.join(root, "media", "models", model)) and \
                         not os.path.exists(os.path.join(HERE, "..", "media", "models", model)):
                     out("aviso: %s: object %d: no model %s (python3 tools/make_models.py makes the windows)" % (lv.name, o.id, model))
@@ -601,7 +603,7 @@ def build_level(lv, ctx, frame, Y):
                     any(layers["front"].tile(col, j) is not None for j in range(max(row, 0), H))
                 when = norm(str(nprop(o.properties, "lit", "") or ""))
                 always = when in ("always", "always") or (indoors and when not in ("night", "night"))
-                if always and model.startswith("harmos/window"):
+                if always and model.startswith("elseways/window"):
                     model += "_always"
                 props.place(model, x, face, z, yaw=WINDOW_YAW, scale=float(nprop(o.properties, "scale", 100)))
                 if not always:
@@ -812,6 +814,7 @@ def place_building(ctx, frame, back, x, b, which, base):
 
 def build(path, root, name=None, out=print):
     main = Level(path)
+    tw.use_materials(main.src.properties)
     name = name or main.name
     cell, width = main.cell, main.width
     reach = main.reach()
@@ -837,8 +840,8 @@ def build(path, root, name=None, out=print):
     def material(n, where):
         n = norm(n)
         if n not in known:
-            raise Problem("%s: no material '%s' (config/materials.cfg has %s)"
-                          % (where, n, ", ".join(sorted(known))))
+            raise Problem("%s: no material '%s' (%s has %s)"
+                          % (where, n, materials.source(), ", ".join(sorted(known))))
         return pal(n)
 
     m = lm.Map.new(size)

@@ -1,6 +1,6 @@
 return char {
 	name = "Blacksmith",
 	script = "blacksmith",
-	mdl = "xonotic/gak",
+	mdl = "legacy/xonotic/gak",
 	faction = "village",
 }

@@ -32,7 +32,7 @@ FRONT, BACK = Y + WIDTH // 2, Y - WIDTH // 2   # the camera is on the front side
 
 with open(os.path.join(HERE, "..", "..", "games", "platformer", "maps", "side-art.cfg")) as f:
     BASE_ART = f.read()
-# named materials (config/materials.cfg)
+# named materials (config/materials/)
 pal = materials.Palette(BASE_ART)
 STONE = pal("concrete")             # under the street, and what is built of it
 COBBLES = pal("cobbles")

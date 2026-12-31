@@ -19,7 +19,7 @@
 // surface_event(event, class), events enter, stay, leave).
 //
 // What: a texture's tops can be of a class (texsurface NAME, after its
-// texture: config/materials.cfg), wherever they are: ice slides.
+// texture: config/materials/), wherever they are: ice slides.
 //
 // Where else: zones, boxes, of the map (its -art.cfg), cleared as a map
 // starts, that win over the texture under them:

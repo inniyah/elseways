@@ -2,7 +2,7 @@ return item {
 	name = "Dagger",
 	description = "It's a tiny stabby thing",
 	icon = "items/dagger",
-	mdl = "hirato/dagger",
+	mdl = "legacy/hirato/dagger",
 	value = 20,
 	weight = 1,
 	category = "weapon",

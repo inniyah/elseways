@@ -1,6 +1,6 @@
 In Lua (docs/actors.md), each NAME.lua here returns a definition:
 
-	return effect { mdl = "hirato/dagger", spin = { 0, 50, 4 } }
+	return effect { mdl = "legacy/hirato/dagger", spin = { 0, 50, 4 } }
 
 Its fields are the ones below, r_effect_FIELD in CubeScript: a list gives
 the arguments of a field that takes several, a field named add... or a

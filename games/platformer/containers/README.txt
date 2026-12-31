@@ -1,6 +1,6 @@
 In Lua (docs/actors.md), each NAME.lua here returns a definition:
 
-	return container { name = "Chest", mdl = "ahab/trunk", script = "default container" }
+	return container { name = "Chest", mdl = "legacy/ahab/trunk", script = "default container" }
 
 Its fields are the ones below, r_container_FIELD in CubeScript: a list gives
 the arguments of a field that takes several, a field named add... or a

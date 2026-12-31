@@ -45,15 +45,15 @@ if not way:
     sys.exit("no way from %r to %r" % (START, END))
 terrain.path(way, width=WIDTH + 8, grade=24)
 
-terrain.material("textures/pk02/pk02_sand01_C.png", lambda x, y, z, slope: z < WATER + 6,
-                 normalmap="textures/pk02/pk02_sand01_N.png")
-terrain.material("textures/blindabuser/ba_dirtstones.png",
+terrain.material("textures/legacy/pk02/pk02_sand01_C.png", lambda x, y, z, slope: z < WATER + 6,
+                 normalmap="textures/legacy/pk02/pk02_sand01_N.png")
+terrain.material("textures/legacy/blindabuser/ba_dirtstones.png",
                  lambda x, y, z, slope: terrain.near_path(x, y) or terrain.on_flat(x, y),
-                 normalmap="textures/blindabuser/ba_dirtstones_nm.png")
-terrain.material("textures/blindabuser/ba_rock_new.png", lambda x, y, z, slope: slope > 34,
-                 normalmap="textures/blindabuser/ba_rock_new_nm.png")
-terrain.material("textures/blindabuser/ba_grass_new.png",
-                 normalmap="textures/blindabuser/ba_grass_new_nm.png")
+                 normalmap="textures/legacy/blindabuser/ba_dirtstones_nm.png")
+terrain.material("textures/legacy/blindabuser/ba_rock_new.png", lambda x, y, z, slope: slope > 34,
+                 normalmap="textures/legacy/blindabuser/ba_rock_new_nm.png")
+terrain.material("textures/legacy/blindabuser/ba_grass_new.png",
+                 normalmap="textures/legacy/blindabuser/ba_grass_new_nm.png")
 models = terrain.write(ROOT, "generated/" + NAME, bottom=BASE + 1)  # solid, for the cut view
 
 
@@ -137,11 +137,11 @@ def behind(x, y, z, slope):
     return clear(x, y, z, slope) and not (0 < across(x, y) < 190)
 
 
-props.scatter(terrain.height, ["vini/tree", "wind/trees/tree1", "wind/trees/green1", "vini/tree3"],
+props.scatter(terrain.height, ["legacy/vini/tree", "legacy/wind/trees/tree1", "legacy/wind/trees/green1", "legacy/vini/tree3"],
               spacing=36, chance=0.7, room=24, scale=(70, 120), where=behind)
-props.scatter(terrain.height, ["vini/bush", "wind/trees/shrub1"], spacing=40, chance=0.35, room=10,
+props.scatter(terrain.height, ["legacy/vini/bush", "legacy/wind/trees/shrub1"], spacing=40, chance=0.35, room=10,
               scale=(70, 130), where=behind)
-props.scatter(terrain.height, ["wind/trees/grass1", "vini/grass"], spacing=24, chance=0.4, room=6,
+props.scatter(terrain.height, ["legacy/wind/trees/grass1", "legacy/vini/grass"], spacing=24, chance=0.4, room=6,
               scale=(70, 130), where=clear)
 m.add_models(models)
 m.add_props(props, first=len(models))
