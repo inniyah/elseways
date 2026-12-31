@@ -19,6 +19,9 @@ return gameinfo {
 		castle = "pathlevel",
 		town = "pathlevel",
 		county = "pathlevel",
+		-- tools/make_big_county.py's
+		bigcounty8 = "pathlevel",
+		bigcounty16 = "pathlevel",
 	},
 	firstmap = "side",
 	version = 1,

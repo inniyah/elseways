@@ -1044,9 +1044,15 @@ def walkways(squares, edges, terrain, water, zones, homes, housenames, places, o
 
 def register(root, name, out=print):
     """Add the map to games/platformer/game.lua, if it isn't there: the game
-    runs the path level's script on it."""
+    runs the path level's script on it (without it, nothing sets the paths'
+    movement up: the player only goes left and right). ROOT's, or, made in
+    the game's home (~/.harmos, which has none), the repository's, which the
+    game reads then."""
     path = os.path.join(root, "games", "platformer", "game.lua")
     if not os.path.exists(path):
+        path = os.path.normpath(os.path.join(HERE, "..", "games", "platformer", "game.lua"))
+    if not os.path.exists(path):
+        out("aviso: no games/platformer/game.lua: add %s = \"pathlevel\" to its maps" % name)
         return
     text = open(path).read()
     key = name if re.match(r"^[A-Za-z_][A-Za-z0-9_]*$", name) else '["%s"]' % name
