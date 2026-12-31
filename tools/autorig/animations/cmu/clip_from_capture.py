@@ -1,17 +1,19 @@
 """A looping autorig clip for the humanoid template, in place and with root motion, from
 a capture of someone running (a BVH, as those of the CMU database).
 
-    python3 clip_from_capture.py capture.bvh OUT [--keep-tpose] [--template humanoid]
+    python3 clip_from_capture.py capture.bvh OUT [--cycle MIN MAX] [--keep-tpose] [--template humanoid]
 
-  1. Without its first frame if it is a T pose (CMU's conversions have one), and with
-     the root relative (in these BVHs the hips at rest are at height 0).
+  1. Without its first frame if it is a T pose (CMU's conversions have one), with the
+     root relative (in these BVHs the hips at rest are at height 0), and turned to go
+     towards +z (some recordings go towards -z or x).
   2. On the humanoid template (autorig.retarget).
   3. The cycle (two steps) whose first and last frames are most alike, away from the
      ends of the recording (starting and stopping).
   4. What is left between its end and its start shared out over the cycle, so that the
      loop doesn't jump.
   5. In place: without the mean advance. With root motion: straight on at a steady
-     speed, the cycle's own.
+     speed, measured on the template by the foot on the ground (the capture's own,
+     scaled by height, fits other legs and the foot would slide).
 Writes OUT.yaml and OUT_root_motion.yaml. autorig is looked for in ../.. (tools/autorig)
 or in AUTORIG.
 """
@@ -40,6 +42,18 @@ def prepare(m, drop_tpose):
     ground = m.rest[:, 1].min()
     rest = m.rest - [0, ground, 0]                        # the feet at rest at y = 0
     rt = rt + [0, ground, 0]                              # the same place in the world
+    # turned about y to go towards +z
+    root = int(np.flatnonzero(np.asarray(m.parents) < 0)[0])
+    d = rt[-1] - rt[0]
+    yaw = np.arctan2(d[0], d[2])                          # from +z
+    if abs(yaw) > np.radians(10):
+        c, s = np.cos(-yaw), np.sin(-yaw)
+        Ry = np.array([[c, 0, s], [0, 1, 0], [-s, 0, c]])
+        rot = rot.copy()
+        rot[:, root] = Ry @ rot[:, root]
+        p = rest[root] + rt
+        rt = p @ Ry.T - rest[root]
+        print(f"  turned {np.degrees(yaw):.0f} degrees to go towards +z")
     return Motion(m.names, m.parents, rest, rot, rt, m.frame_time)
 
 
@@ -93,13 +107,15 @@ def main(argv=None):
     ap.add_argument("out")
     ap.add_argument("--keep-tpose", action="store_true", help="keep the first frame")
     ap.add_argument("--template", default="humanoid")
+    ap.add_argument("--cycle", type=float, nargs=2, default=(0.45, 1.0), metavar=("MIN", "MAX"),
+                    help="shortest and longest cycle in seconds (running: 0.45 1.0; walking: 0.8 1.6)")
     a = ap.parse_args(argv)
 
     src = prepare(load_bvh(a.capture), not a.keep_tpose)
     sk = load_template(find_template(a.template))
     J, par, names = np.asarray(sk.positions, float), np.asarray(sk.parents), list(sk.names)
     mot = retarget(src, J, par, names)                    # on the template
-    s, L, err = find_cycle(mot)
+    s, L, err = find_cycle(mot, min_s=a.cycle[0], max_s=a.cycle[1])
     dt = mot.frame_time
     R, r = close_loop(mot.rotations, np.asarray(mot.root_translation, float), s, L)
     h = np.ptp(J[:, 1])
@@ -109,9 +125,21 @@ def main(argv=None):
     inplace = r[:L] - r[0] - np.outer(t, advance)
     inplace[:, 1] += r[0, 1]                              # the hips at their height
     # root motion: the same sway and straight on (along z) at a steady speed
-    v = float(np.linalg.norm(advance[[0, 2]]))
+    v_capture = float(np.linalg.norm(advance[[0, 2]]))
+    # measured on the template: how fast the foot on the ground goes back, in place
+    P = Motion(names, par, J, R, inplace, dt).positions()
+    pts = [names.index(n) for n in ("lankle", "lfoot", "rankle", "rfoot")]
+    ground, vel = P[:, pts, 1].min(), []
+    for f in range(L):
+        k = pts[int(np.argmin(P[f, pts, 1]))]
+        vz = -(P[(f + 1) % L, k, 2] - P[f, k, 2]) / dt
+        if P[f, k, 1] - ground < 0.015 * h and vz > 0:
+            vel.append(vz)
+    v = float(np.median(vel)) * L * dt if vel else v_capture   # advance in a cycle
     rm = inplace.copy(); rm[:, 2] += v * t
     T = L * dt
+    print(f"  the foot on the ground: {v / T / h * 1.8:.2f} m/s (the capture, scaled: "
+          f"{v_capture / T / h * 1.8:.2f})")
     print(f"{os.path.basename(a.capture)}: cycle {s}..{s + L} ({T:.3f} s, {120 / T:.0f} steps a minute), "
           f"closing {100 * err / h:.1f} % of the height, {v / T / h * 1.8:.2f} m/s for 1.8 m")
     name = os.path.basename(a.out)

@@ -6,13 +6,11 @@ interpolation: cubic
 root_units: height
 joints:
   shoulders:
-    - {t: 0.0, axis: [0.3445, -0.9382, -0.0327], angle: 40.22}
+    - {t: 0.0, axis: [0.1321, -0.9912, -0.0002], angle: 17.1}
   back:
-    - {t: 0.0, axis: [-0.5666, 0.815, 0.1217], angle: 29.95}
-  hips:
-    - {t: 0.0, axis: [-1.0, 0.0, 0.0], angle: 2.01}
+    - {t: 0.0, axis: [-0.9063, 0.4195, 0.0512], angle: 8.61}
   neck:
-    - {t: 0.0, axis: [-1.0, 0.0, 0.0], angle: 3.07}
+    - {t: 0.0, axis: [0.3623, -0.9218, -0.1383], angle: 22.55}
   lthigh:
     - {t: 0.0, axis: [0.7297, -0.0015, -0.6838], angle: 19.19}
   lknee:
@@ -20,7 +18,7 @@ joints:
   lankle:
     - {t: 0.0, axis: [-0.17, 0.7058, 0.6877], angle: 19.99}
   lshoulder:
-    - {t: 0.0, axis: [-0.4032, 0.8775, -0.2599], angle: 134.09}
+    - {t: 0.0, axis: [-0.3185, 0.9059, -0.2791], angle: 112.11}
   lelbow:
     - {t: 0.0, axis: [-0.6873, -0.7263, 0.0146], angle: 56.07}
   lwrist:
@@ -32,7 +30,7 @@ joints:
   rankle:
     - {t: 0.0, axis: [0.6289, -0.5219, -0.5762], angle: 14.18}
   rshoulder:
-    - {t: 0.0, axis: [-0.4198, -0.8623, 0.2832], angle: 70.55}
+    - {t: 0.0, axis: [-0.2934, -0.9532, 0.0734], angle: 85.23}
   relbow:
     - {t: 0.0, axis: [-0.9793, -0.0264, 0.2005], angle: 44.58}
   rwrist:

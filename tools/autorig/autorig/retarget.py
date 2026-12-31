@@ -117,6 +117,7 @@ class Mapping:
     root_source: int
     scale: float
     notes: list = field(default_factory=list)
+    branches: dict = field(default_factory=dict)  # u -> [((a, b, w) source point, child)]: fitted per frame
 
 
 def match_skeletons(src_rest, src_parents, tgt_rest, tgt_parents, side_tol=0.1, class_penalty=0.15, twist="chain"):
@@ -232,6 +233,7 @@ def match_skeletons(src_rest, src_parents, tgt_rest, tgt_parents, side_tol=0.1, 
         tpar_red[j] = p
     bone_options = {}                       # u -> [(x, y, moving, fraction of the segment)]
     src_equiv = {j: joints[j] for j in reduced}
+    src_point = {j: (joints[j], joints[j], 0.0) for j in reduced}   # (joint a, joint b, weight of b)
     for b in reduced:
         a = tpar_red[b]
         if a < 0:
@@ -254,6 +256,10 @@ def match_skeletons(src_rest, src_parents, tgt_rest, tgt_parents, side_tol=0.1, 
             bone_options.setdefault(u, []).append((x, y, mover, chain[i + 1]))
             if 0 < i:
                 src_equiv.setdefault(u, sp[int(np.argmin(np.abs(scum - tcum[i])))])
+                # The exact point at the same length fraction (between two source joints).
+                kk = min(int(np.searchsorted(scum, tcum[i], side="right")) - 1, len(sp) - 2)
+                w = (tcum[i] - scum[kk]) / max(scum[kk + 1] - scum[kk], 1e-12)
+                src_point.setdefault(u, (sp[kk], sp[kk + 1], float(np.clip(w, 0, 1))))
 
     # One option per joint: the one that rotates with its source equivalent
     # (or as close as possible in the tree); on a tie, towards the main child.
@@ -300,16 +306,27 @@ def match_skeletons(src_rest, src_parents, tgt_rest, tgt_parents, side_tol=0.1, 
         # Rest alignment with all child bones at once (Kabsch):
         # with a single child, the minimal rotation.
         A[u] = best_rotation(dt, ds)
+    branches = {}
     if twist == "chain":
         A = _chain_alignment(chosen, src_rest, tgt_rest, tgt_parents, tdeg, troot)
-    return Mapping(joints, bone_source, A, joints[troot], ht / hs)
+        # Trunk branches with three or more segments (the chest: spine, neck and both
+        # shoulders) are fitted every frame to where the source's equivalents of their
+        # children are (see _fit_branch). With two (the hips: both thighs) the fit is
+        # ill-conditioned and they keep rotating like their source joint.
+        for u in bone_options:
+            if tdeg[u] >= 3 or u == troot:
+                kids = [int(c) for c in np.flatnonzero(tgt_parents == u) if int(c) in src_point]
+                if len(kids) >= 3:
+                    branches[u] = [(src_point[c], c) for c in kids]
+    return Mapping(joints, bone_source, A, joints[troot], ht / hs, branches=branches)
 
 
 def _chain_alignment(chosen, src_rest, tgt_rest, tgt_parents, tdeg, troot):
     """Rest alignments A (target bone → source bone) consistent along each
     limb.
 
-    - Branches of the trunk and the root (hips, chest): A = identity. Both
+    - Branches of the trunk and the root (hips, chest), and the spine between them:
+      A = identity (they turn like their source relative to the rest pose). Both
       skeletons face +Z with +Y up, so the pelvis rotates like the pelvis.
       Aligning their child bones (Kabsch) was ill-conditioned: the two
       thighs are almost opposite and the vertical / forward part of their
@@ -336,12 +353,61 @@ def _chain_alignment(chosen, src_rest, tgt_rest, tgt_parents, tdeg, troot):
             continue
         x, y, _, child = chosen[u]
         P = A.get(int(tgt_parents[u]), np.eye(3))
+        end = child                                             # reduced joint ending this chain
+        while tdeg[end] == 2 and end != troot:
+            end = int(np.flatnonzero(tgt_parents == end)[0])
+        if tdeg[end] >= 3 or end == troot:
+            # Spine between two trunk branches (lower back): it rotates like its source
+            # relative to the rest pose, like the branches. Aligning its rest direction
+            # copied the source's spine curve instead (CMU's lower back curves backwards,
+            # the template's forwards) and tilted the whole trunk ~10° back.
+            A[u] = P
+            continue
         dt, ds = tgt_rest[child] - tgt_rest[u], src_rest[y] - src_rest[x]
         if np.linalg.norm(dt) < 1e-12 or np.linalg.norm(ds) < 1e-12:
             A[u] = P
         else:
             A[u] = align(P @ dt, ds) @ P
     return A
+
+
+def _branch_axes(tgt_rest, u, kids):
+    """Pairs of children (i, j) whose vectors locate a branch: the longest vertical one
+    (lower back to base of the neck) and the longest lateral one (shoulder to shoulder),
+    with the same weight. Using every pair let the shoulders, in five pairs out of six,
+    outweigh the spine."""
+    pairs = [(i, j) for i in range(len(kids)) for j in range(i + 1, len(kids))]
+    v = {pq: tgt_rest[kids[pq[0]]] - tgt_rest[kids[pq[1]]] for pq in pairs}
+    up = max(pairs, key=lambda pq: abs(v[pq][1]) - abs(v[pq][0]))
+    side = max(pairs, key=lambda pq: abs(v[pq][0]) - abs(v[pq][1]))
+    return [up, side] if up != side else pairs
+
+
+def _fit_branch(P, src_rest, tgt_rest, u, kids):
+    """World rotation, per frame, of a trunk branch with several children (the chest).
+
+    The chest is located by its children (lower back, base of the neck, both shoulders),
+    each matched to the source point at the same length fraction along the skeleton
+    (interpolated between two source joints, so a short target neck is not snapped to a
+    chest vertebra). K(f) is the rotation that best takes the target's vectors between
+    the children (at rest) to the source's vectors between their points in frame f, and
+    A0 the same with the source at rest. The source's chest has turned G = K(f) · A0ᵀ
+    since its rest pose, and the target's turns the same. Copying a single source
+    vertebra instead lost what the rest of the spine does (in CMU walks the upper chest
+    leans back while the lower back leans forward; in Quaternius' the lean is in the top
+    two vertebrae)."""
+    def point(X, sp):
+        a, b, w = sp
+        return (1 - w) * X[..., a, :] + w * X[..., b, :]
+    pairs = _branch_axes(tgt_rest, u, [k[1] for k in kids])
+    dt = [tgt_rest[kids[i][1]] - tgt_rest[kids[j][1]] for i, j in pairs]
+    Q0 = [point(src_rest, k[0]) for k in kids]
+    A0 = best_rotation(dt, [Q0[i] - Q0[j] for i, j in pairs])
+    Q = [point(P, k[0]) for k in kids]                       # (F, 3) each
+    out = np.empty((len(P), 3, 3))
+    for f in range(len(P)):
+        out[f] = best_rotation(dt, [Q[i][f] - Q[j][f] for i, j in pairs]) @ A0.T
+    return out
 
 
 def retarget(motion, tgt_rest, tgt_parents, tgt_names=None, mapping=None, mode="pose", twist="chain"):
@@ -369,6 +435,10 @@ def retarget(motion, tgt_rest, tgt_parents, tgt_names=None, mapping=None, mode="
             W[:, u] = Wm @ A if mode == "pose" else A.T @ Wm @ A
         else:
             W[:, u] = W[:, p] if p >= 0 else np.eye(3)
+    if mode == "pose" and getattr(m, "branches", None):
+        P = motion.positions()
+        for u, segs in m.branches.items():
+            W[:, u] = _fit_branch(P, motion.rest, tgt_rest, u, segs)
     R = np.empty_like(W)
     for u, p in enumerate(tgt_parents):
         R[:, u] = W[:, u] if p < 0 else np.transpose(W[:, p], (0, 2, 1)) @ W[:, u]

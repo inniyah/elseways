@@ -5,10 +5,6 @@ loop: false
 interpolation: cubic
 root_units: height
 joints:
-  back:
-    - {t: 0.0, axis: [1.0, 0.0, 0.0], angle: 2.01}
-  hips:
-    - {t: 0.0, axis: [-1.0, 0.0, 0.0], angle: 2.01}
   neck:
     - {t: 0.0, axis: [-1.0, 0.0, 0.0], angle: 3.07}
   lthigh:

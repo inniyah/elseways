@@ -1680,8 +1680,8 @@ namespace view
 	// animations have nothing for it (a walk in fast motion, or a jog in slow
 	// motion), as people walk fast rather than jog slowly.
 	FVARP(stickwalk, 0.1f, 0.6f, 0.95f);
-	FVARP(walkspeed, 1, 13, 1000);
-	FVARP(jogspeed, 1, 34, 1000);
+	FVARP(walkspeed, 1, 15, 1000);
+	FVARP(jogspeed, 1, 28, 1000);
 	float tiltspeed(float maxspeed)
 	{
 		if(movetilt <= 0 || movetilt >= 1) return maxspeed;

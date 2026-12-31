@@ -63,29 +63,35 @@ import glb_iqm  # noqa: E402
 # give way to walking (-3, -1), walking to being hurt and striking (1).
 # One that goes over the ground (a clip with a _root_motion twin: walking,
 # running) goes as far as the character does, and of several for one name
-# the engine plays the one nearest its pace: walking, jogging (CMU's light
-# and steady jogs, Quaternius's faster one) or sprinting.
+# the engine plays the one nearest its pace: walking, walking briskly,
+# jogging, running or sprinting. Of several clips for one (a tuple), the
+# first the character has: the motion capture's (CMU_, tools/autorig/
+# animations/cmu), else Quaternius's, stiffer.
 HUMANOID = [
     ("idle", "Idle_Loop", None, 0, -3),
-    ("forward", "Walk_Loop", None, 0, 0),
-    ("forward", "Jog_Light_Loop", None, 0, 0),
-    ("forward", "Jog_Steady_Loop", None, 0, 0),
-    ("forward", "Jog_Fwd_Loop", None, 0, 0),
+    ("forward", ("CMU_Walk_Loop", "Walk_Loop"), None, 0, 0),
+    ("forward", "CMU_Walk_Brisk_Loop", None, 0, 0),
+    ("forward", "CMU_Jog_Light_Loop", None, 0, 0),
+    ("forward", "CMU_Jog_Steady_Loop", None, 0, 0),
+    ("forward", ("CMU_Run_Loop", "Jog_Fwd_Loop"), None, 0, 0),
     ("forward", "Sprint_Loop", None, 0, 0),
-    ("backward", "Walk_Loop", None, 0, 0),
-    ("backward", "Jog_Light_Loop", None, 0, 0),
-    ("backward", "Jog_Steady_Loop", None, 0, 0),
-    ("backward", "Jog_Fwd_Loop", None, 0, 0),
+    ("backward", ("CMU_Walk_Loop", "Walk_Loop"), None, 0, 0),
+    ("backward", "CMU_Walk_Brisk_Loop", None, 0, 0),
+    ("backward", "CMU_Jog_Light_Loop", None, 0, 0),
+    ("backward", "CMU_Jog_Steady_Loop", None, 0, 0),
+    ("backward", ("CMU_Run_Loop", "Jog_Fwd_Loop"), None, 0, 0),
     ("backward", "Sprint_Loop", None, 0, 0),
-    ("left", "Walk_Loop", None, 0, 0),
-    ("left", "Jog_Light_Loop", None, 0, 0),
-    ("left", "Jog_Steady_Loop", None, 0, 0),
-    ("left", "Jog_Fwd_Loop", None, 0, 0),
+    ("left", ("CMU_Walk_Loop", "Walk_Loop"), None, 0, 0),
+    ("left", "CMU_Walk_Brisk_Loop", None, 0, 0),
+    ("left", "CMU_Jog_Light_Loop", None, 0, 0),
+    ("left", "CMU_Jog_Steady_Loop", None, 0, 0),
+    ("left", ("CMU_Run_Loop", "Jog_Fwd_Loop"), None, 0, 0),
     ("left", "Sprint_Loop", None, 0, 0),
-    ("right", "Walk_Loop", None, 0, 0),
-    ("right", "Jog_Light_Loop", None, 0, 0),
-    ("right", "Jog_Steady_Loop", None, 0, 0),
-    ("right", "Jog_Fwd_Loop", None, 0, 0),
+    ("right", ("CMU_Walk_Loop", "Walk_Loop"), None, 0, 0),
+    ("right", "CMU_Walk_Brisk_Loop", None, 0, 0),
+    ("right", "CMU_Jog_Light_Loop", None, 0, 0),
+    ("right", "CMU_Jog_Steady_Loop", None, 0, 0),
+    ("right", ("CMU_Run_Loop", "Jog_Fwd_Loop"), None, 0, 0),
     ("right", "Sprint_Loop", None, 0, 0),
     ("crouch", "Crouch_Idle_Loop", None, 0, 0),
     ("crouch forward", "Crouch_Fwd_Loop", None, 0, 0),
@@ -443,7 +449,9 @@ def build(manifest, root, cache=None, out=print):
         lines.append((gname, clip, fps, skip, prio))
         named.add(gname)
     for gname, clip, fps, skip, prio in HUMANOID:
-        if gname not in named and clip in have:
+        # (of several, the first it has: the motion capture's, else Quaternius's)
+        clip = next((c for c in (clip if isinstance(clip, tuple) else (clip,)) if c in have), None)
+        if gname not in named and clip:
             lines.append((gname, clip, fps, skip, prio))
     cfg.append("")
     # (the clips are made a metre to the unit, and so is the height of the
