@@ -2070,7 +2070,10 @@ static shadowmapinfo *addshadowmap(ushort x, ushort y, int size, int &idx, int l
 // atlas, smsize): bigger, finer edges, and the low sun's long shadows show
 // fewer steps
 VARF(csmmaxsize, 256, 1024, 2048, clearshadowcache());
-VARF(csmsplits, 1, 3, CSM_MAXSPLITS, { cleardeferredlightshaders(); clearshadowcache(); });
+// of each of the sun's maps, the outer part (as a part of its size) where
+// its shadow is mixed with the next's (0: none, it jumps from one to the next)
+FVAR(csmblend, 0, 0.2f, 0.5f);
+VARF(csmsplits, 1, 4, CSM_MAXSPLITS, { cleardeferredlightshaders(); clearshadowcache(); });
 FVAR(csmsplitweight, 0.20f, 0.75f, 0.95f);
 VARF(csmshadowmap, 0, 1, 1, { cleardeferredlightshaders(); clearshadowcache(); });
 
@@ -2250,6 +2253,7 @@ void cascadedshadowmap::bindparams()
         csmoffsetv[i] = vec(sm.x, sm.y, 0.5f + bias).add2(0.5f*sm.size);
     }
     GLOBALPARAMF(csmz, splits[0].center.z*-splits[0].scale.z, splits[0].scale.z);
+    GLOBALPARAMF(csmblend, 1 - csmblend, 1/max(csmblend, 1e-3f));
 }
 
 cascadedshadowmap csm;
