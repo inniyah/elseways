@@ -1157,6 +1157,15 @@ namespace view
 				while(pathcamyaw > 180) pathcamyaw -= 360;
 				while(pathcamyaw < -180) pathcamyaw += 360;
 			}
+			// while it is moved by hand, and as it settles, it is on the side
+			// it is nearer to (and the stick, which goes as the screen shows
+			// the path, with it)
+			bool settling = lastmillis - lookmillis < pathlookwait + 4 * pathlookback && lastmillis >= lookmillis;
+			if(lookable && (held || settling) && edges.inrange(curedge) && !edges[curedge].side)
+			{
+				pathedge &e = edges[curedge];
+				camside = yawgap(edgecamyaw(e, pathat, 1), pathcamyaw) <= yawgap(edgecamyaw(e, pathat, -1), pathcamyaw) ? 1 : -1;
+			}
 			static bool washeld = false;
 			if(washeld && !held && edges.inrange(curedge) && !edges[curedge].side)
 			{
@@ -1831,8 +1840,13 @@ namespace view
 			if(curedge < 0 && curnode < 0) locate(vec2(d->o));
 			if(edges.inrange(curedge))
 			{
-				// right goes along the path as the screen shows it, up away from the camera
-				vec2 t = edges[curedge].dir(pathat).mul(camside);
+				// right goes along the path as the screen shows it, up away
+				// from the camera; while a way is held, as it was when it was
+				// pressed (the camera turned by hand to the other side
+				// meanwhile, the player goes on the same way)
+				static int moveside = 1, moveedge = -1, movefwd = 0, movestrafe = 0;
+				if(fwd != movefwd || side != movestrafe || curedge != moveedge || (!fwd && !side)) { moveside = camside; moveedge = curedge; movefwd = fwd; movestrafe = side; }
+				vec2 t = edges[curedge].dir(pathat).mul(moveside);
 				right = vec(t.x, t.y, 0);
 				forward = vec(t.y, -t.x, 0);
 			}
