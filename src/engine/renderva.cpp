@@ -1846,8 +1846,12 @@ void rendergeom()
     renderstate cur;
 
     int blends = 0;
+    // its parts, in the meter: the depth pass with the queries, the work done
+    // while they are answered (workinoq), the g-buffer's
+    #define GEOMMETER(name, begin) do { if(!drawtex) { if(begin) meterbegin("render/gbuffer/geom/" name); else meterend("render/gbuffer/geom/" name); } } while(0)
     if(doOQ)
     {
+        GEOMMETER("zpass", true);
         for(vtxarray *va = visibleva; va; va = va->next) if(va->texs)
         {
             if(!camera1->o.insidebb(va->o, va->size, 2))
@@ -1888,12 +1892,16 @@ void rendergeom()
         if(cur.vbuf) disablevbuf(cur);
 
         glFlush();
+        GEOMMETER("zpass", false);
         if(cur.colormask) { cur.colormask = false; glColorMask(GL_FALSE, GL_FALSE, GL_FALSE, GL_FALSE); }
         if(cur.depthmask) { cur.depthmask = false; glDepthMask(GL_FALSE); }
+        GEOMMETER("inoq", true);
         workinoq();
+        GEOMMETER("inoq", false);
         if(!cur.colormask) { cur.colormask = true; glColorMask(GL_TRUE, GL_TRUE, GL_TRUE, GL_TRUE); }
         if(!cur.depthmask) { cur.depthmask = true; glDepthMask(GL_TRUE); }
 
+        GEOMMETER("gbuffer", true);
         if(!multipassing) { multipassing = true; glDepthFunc(GL_LEQUAL); }
         cur.texgenorient = -1;
         setupgeom(cur);
@@ -1922,6 +1930,7 @@ void rendergeom()
             renderva(cur, va, RENDERPASS_GBUFFER);
         }
         if(geombatches.length()) renderbatches(cur, RENDERPASS_GBUFFER);
+        GEOMMETER("gbuffer", false);
     }
     else
     {
@@ -1970,10 +1979,13 @@ void rendergeom()
         glFlush();
         if(cur.colormask) { cur.colormask = false; glColorMask(GL_FALSE, GL_FALSE, GL_FALSE, GL_FALSE); }
         if(cur.depthmask) { cur.depthmask = false; glDepthMask(GL_FALSE); }
+        GEOMMETER("inoq", true);
         workinoq();
+        GEOMMETER("inoq", false);
         if(!cur.colormask) { cur.colormask = true; glColorMask(GL_TRUE, GL_TRUE, GL_TRUE, GL_TRUE); }
         if(!cur.depthmask) { cur.depthmask = true; glDepthMask(GL_TRUE); }
     }
+    #undef GEOMMETER
 }
 
 int dynamicshadowvas()

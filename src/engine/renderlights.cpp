@@ -4487,12 +4487,19 @@ void rendercsmshadowmaps()
 
     glEnable(GL_SCISSOR_TEST);
 
+    // the meter: finding what casts the sun's shadow, readying the models
+    // that do, drawing the world and the models into each split
+    bool metered = inoq && !drawtex;
+    if(metered) meterbegin("render/gbuffer/geom/inoq/sun/find");
     findshadowvas(smalpha && alphashadow);
     if(shadowtransparent) csm.rendered = 2;
     findshadowmms();
+    if(metered) meterend("render/gbuffer/geom/inoq/sun/find");
 
+    if(metered) meterbegin("render/gbuffer/geom/inoq/sun/ready");
     shadowmaskbatchedmodels(smdynshadow!=0);
     batchshadowmapmodels();
+    if(metered) meterend("render/gbuffer/geom/inoq/sun/ready");
 
     loopi(csmsplits) if(csm.splits[i].idx >= 0)
     {
@@ -4508,8 +4515,12 @@ void rendercsmshadowmaps()
 
         shadowside = i;
 
+        if(metered) meterbegin("render/gbuffer/geom/inoq/sun/world");
         rendershadowmapworld();
+        if(metered) meterend("render/gbuffer/geom/inoq/sun/world");
+        if(metered) meterbegin("render/gbuffer/geom/inoq/sun/models");
         rendershadowmodelbatches();
+        if(metered) meterend("render/gbuffer/geom/inoq/sun/models");
     }
 
     if(shadowtransparent)
@@ -4920,24 +4931,29 @@ void rendershadowatlas()
     endtimer(smcputimer);
 }
 
+// what is done while the card answers the occlusion queries (the meter's
+// render/gbuffer/geom/inoq: the lights, the game's models, the sun's shadows,
+// the lights' shadows, the bounced light)
 void workinoq()
 {
-    collectlights();
+    #define INOQ(name, body) do { if(!drawtex) meterbegin("render/gbuffer/geom/inoq/" name); body; if(!drawtex) meterend("render/gbuffer/geom/inoq/" name); } while(0)
+    INOQ("lights", collectlights());
 
     if(drawtex) return;
 
-    game::rendergame();
+    INOQ("game", game::rendergame());
 
     if(shouldworkinoq())
     {
         inoq = true;
 
-        if(csminoq && !debugshadowatlas) rendercsmshadowmaps();
-        if(sminoq && !debugshadowatlas) rendershadowmaps();
-        if(rhinoq) renderradiancehints();
+        if(csminoq && !debugshadowatlas) INOQ("sun", rendercsmshadowmaps());
+        if(sminoq && !debugshadowatlas) INOQ("shadows", rendershadowmaps());
+        if(rhinoq) INOQ("radiance", renderradiancehints());
 
         inoq = false;
     }
+    #undef INOQ
 }
 
 FVAR(refractmargin, 0, 0.1f, 1);
