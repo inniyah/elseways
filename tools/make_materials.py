@@ -30,6 +30,21 @@ the slot's scale 1, as for the other textures.
                 darker where one row shades the next
   grass         a lawn of painted tufts, yellow-green to deep green
   dirt          warm brown earth, trodden, with small pebbles
+  stone         squared blocks of sandstone in courses, creams and honey,
+                their faces dressed by hand
+  wall          a limewashed wall, warm cream, the lime worn away here and
+                there down to the rubble stones under it
+  old_wood      weathered boards gone silvery grey, cracked along the grain
+  varnished_wood smooth boards of dark honey and red wood, varnished: they
+                shine
+  bark          tree bark in plates between deep furrows, moss here and
+                there
+  rock          bedded rock in layers broken by cracks, ochres and greys
+  sand          warm sand in ripples, a glint of grains
+  snow          soft drifts, white in the light and blue in the hollows,
+                glittering
+  metal         painted iron plates, blue-green, riveted, worn to bright
+                metal at their edges, a little rust
 """
 
 import math
@@ -361,8 +376,279 @@ def dirt(root):
     save(root, "dirt", col, h, spec, 6.0)
 
 
+def ashlar(root, name, seed, rows, cols, colours, mortar, rough, spec_top, strength):
+    """Squared stone blocks in courses: each its own height of course and
+    length, edges a little worn, faces dressed by hand (soft hollows)."""
+    r = np.random.default_rng(seed)
+    y, x = np.mgrid[0:N, 0:N].astype(float) + 0.5
+    # courses of uneven height that add up to the tile
+    hs = r.uniform(0.8, 1.2, rows)
+    edges_y = np.concatenate([[0.0], np.cumsum(hs / hs.sum() * N)])
+    row = np.clip(np.searchsorted(edges_y, y, side="right") - 1, 0, rows - 1)
+    top, bot = edges_y[row], edges_y[row + 1]
+    # blocks of uneven length in each course, the joints staggered
+    ident = np.zeros((N, N), int)
+    fx = np.zeros((N, N))
+    bw_ = np.zeros((N, N))
+    for k in range(rows):
+        ws = r.uniform(0.6, 1.5, cols)
+        cuts = np.concatenate([[0.0], np.cumsum(ws / ws.sum() * N)])
+        shift = r.uniform(0, N)
+        m = row == k
+        xs = (x[m] + shift) % N
+        i = np.clip(np.searchsorted(cuts, xs, side="right") - 1, 0, cols - 1)
+        ident[m] = k * cols + i
+        fx[m] = xs - cuts[i]
+        bw_[m] = cuts[i + 1] - cuts[i]
+    fy = y - top
+    bh_ = bot - top
+    wobble = 1.8 * noise(seed + 1, 8, 50)
+    ex = np.minimum(fx, bw_ - fx) - mortar
+    ey = np.minimum(fy, bh_ - fy) - mortar
+    e = np.minimum(ex, ey) + wobble
+    corner = np.hypot(np.maximum(9 - ex, 0), np.maximum(9 - ey, 0))
+    e = np.minimum(e, 9 - corner + wobble)
+    face = smooth(0, 7, e)
+    count = rows * cols
+    # a face dressed by hand: soft hollows, a few chips at the edges
+    dressed = rough * noise(seed + 2, 6, 40)
+    chips = np.clip(noise(seed + 3, 14, 80) - 0.6, 0, 1) * 2.5 * (1 - smooth(4, 16, e))
+    bulge = 0.10 * np.clip(np.minimum(ex / (bw_ * 0.5), ey / (bh_ * 0.5)), 0, 1) ** 0.5
+    h = np.where(e > 0, 0.50 + 0.30 * face + bulge + dressed - 0.20 * chips * face, 0.16)
+    h = np.clip(blur(h, 0.8), 0, 1)
+    shade = per_id(ident, seed + 4, count)
+    base = palette(colours, shade) * (0.93 + 0.12 * per_id(ident, seed + 5, count))[..., None]
+    base = base * (1 + 0.06 * noise(seed + 6, 2, 12))[..., None]
+    lit = 0.90 + 0.12 * face
+    pool = 1 - 0.20 * (1 - smooth(0, 9, e))
+    col = base * (lit * pool * (1 - 0.15 * chips))[..., None]
+    lime = np.array([206, 196, 174], float) * (0.92 + 0.08 * noise(seed + 7, 10, 80))[..., None]
+    col = np.where((e > 0)[..., None], col, lime * (0.78 + 0.22 * smooth(-mortar, 0, e))[..., None])
+    col = paint(col, seed + 8)
+    spec = np.where(e > 0, spec_top * (0.6 + 0.4 * face), 0.02)
+    save(root, name, col, h, spec, strength)
+
+
+def stone(root):
+    # sandstone blocks, warm creams, honey and a few pinkish ones
+    ashlar(root, "stone", 81, 6, 3,
+           [[176, 156, 122], [196, 174, 134], [210, 188, 146], [192, 156, 126]],
+           3.5, 0.06, 0.14, 8.0)
+
+
+def wall(root):
+    # a limewashed wall, warm cream, the lime worn away here and there
+    # down to the rubble stones under it
+    ident, edge, off = voronoi(91, 10, 12, 0.42, stretch=(1.0, 1.25))
+    cells = 120
+    r = np.linalg.norm(off, axis=-1)
+    stone_e = edge - 2.5 + 1.2 * noise(92, 10, 60)
+    lump = smooth(0, 12, stone_e) * (1 - 0.4 * (r / 60) ** 2)
+    # where the lime has gone: big soft patches, ragged edges
+    worn = noise(93, 1, 6) * 0.7 + noise(94, 8, 40) * 0.3
+    bare = smooth(0.66, 0.71, worn * 0.5 + 0.5)
+    rim = smooth(0.61, 0.66, worn * 0.5 + 0.5) - bare           # the lime's broken edge
+    lime_h = 0.62 + 0.05 * noise(95, 3, 30) + 0.04 * noise(96, 40, 200, 0.5)
+    stone_h = np.where(stone_e > 0, 0.30 + 0.30 * lump, 0.18)
+    h = np.where(bare > 0.5, stone_h, lime_h)
+    h = np.clip(blur(h, 1.2), 0, 1)
+    limewash = palette([[226, 214, 190], [236, 226, 204], [242, 232, 212]], noise(97, 1, 8) * 0.5 + 0.5)
+    limewash = limewash * (1 - 0.06 * smooth(0.0, 0.6, noise(98, 2, 14)))[..., None]   # stains
+    rubble = palette([[150, 132, 108], [168, 148, 118], [140, 128, 112], [182, 160, 126]], per_id(ident, 99, cells))
+    rubble = rubble * (0.88 + 0.16 * lump)[..., None]
+    rubble = np.where((stone_e > 0)[..., None], rubble, np.array([196, 186, 164], float))
+    col = mix(limewash, rubble, bare)
+    col = col * (1 - 0.16 * rim)[..., None]
+    col = paint(col, 100, 0.05)
+    spec = 0.05 + 0.05 * bare * lump
+    save(root, "wall", col, h, spec, 5.0)
+
+
+def boards(root, name, seed, colours, grey, cracks, knots, spec_base, spec_face, strength):
+    """Boards across the tile, their grain painted, dark seams between
+    them; weathered (grey: silvery, cracks along the grain) or smooth."""
+    nb = 12
+    bw = N / nb
+    y, x = np.mgrid[0:N, 0:N].astype(float) + 0.5
+    b = np.floor(x / bw).astype(int)
+    fx = x - b * bw
+    r = np.random.default_rng(seed)
+    # boards a little uneven in width: the seam wanders
+    wob = 1.5 * noise(seed + 1, 2, 10, aniso=(1.0, 0.1))
+    ex = np.minimum(fx, bw - fx) - 1.2 + wob
+    face = smooth(0, 5, ex)
+    grain = noise(seed + 2, 30, 300, 0.7, aniso=(1.0, 0.05))
+    lines = np.sin((x * 0.5 + 30 * noise(seed + 3, 2, 10)) * 0.25)
+    shade = per_id(b % nb, seed + 4, nb)
+    base = palette(colours, 0.2 + 0.7 * shade)
+    col = base * (1 + 0.12 * grain + 0.025 * lines)[..., None]
+    # knots: an eye of darker rings round a point
+    kk = np.zeros((N, N))
+    for k in range(knots):
+        kx, ky = (r.integers(0, nb) + 0.5) * bw + r.uniform(-8, 8), r.uniform(0, N)
+        dx = x - kx
+        dy = y - ky
+        dy = (dy + N / 2) % N - N / 2
+        d = np.hypot(dx * 1.6, dy * 0.7)
+        kk = np.maximum(kk, smooth(14, 4, d) * (0.6 + 0.4 * np.cos(d * 0.9)))
+    col = col * (1 - 0.35 * kk)[..., None]
+    h = 0.45 + 0.40 * face + 0.06 * grain - 0.06 * kk
+    if cracks:
+        crack = np.clip(np.abs(noise(seed + 5, 6, 60, aniso=(1.0, 0.08))) * -1 + 0.05, 0, 1) * 20
+        crack = crack * smooth(0.2, 0.5, noise(seed + 6, 1, 8) * 0.5 + 0.5)
+        h = h - 0.25 * crack
+        col = col * (1 - 0.45 * crack)[..., None]
+    if grey:
+        silver = 0.75 + 0.25 * noise(seed + 7, 1, 6)
+        col = mix(col, np.array([170, 162, 148]) * (0.88 + 0.18 * grain)[..., None], grey * silver)
+    col = col * (1 - 0.30 * (1 - face))[..., None]
+    col = paint(col, seed + 8, 0.05)
+    h = np.clip(blur(h, 0.6), 0, 1)
+    spec = spec_base + spec_face * face * (1 - 0.5 * kk)
+    save(root, name, col, h, spec, strength)
+
+
+def old_wood(root):
+    boards(root, "old_wood", 111, [[128, 98, 70], [150, 116, 82], [166, 134, 98]],
+           0.65, True, 6, 0.03, 0.04, 7.0)
+
+
+def varnished_wood(root):
+    boards(root, "varnished_wood", 121, [[118, 62, 34], [146, 82, 44], [170, 104, 58], [184, 122, 70]],
+           0.0, False, 3, 0.35, 0.45, 3.5)
+
+
+def bark(root):
+    # deep vertical furrows round plates of bark, warm browns, a little
+    # green where it is damp
+    ident, edge, off = voronoi(131, 12, 3, 0.45, stretch=(1.0, 0.18))
+    cells = 36
+    e = edge - 3.0 + 3.0 * noise(132, 6, 40, aniso=(1.0, 0.3))
+    plate = smooth(0, 18, e)
+    ridges = noise(133, 20, 160, 0.6, aniso=(1.0, 0.12))
+    h = np.where(e > 0, 0.35 + 0.45 * plate + 0.08 * ridges, 0.08 + 0.10 * smooth(-6, 0, e))
+    h = np.clip(blur(h, 0.9), 0, 1)
+    base = palette([[104, 78, 56], [124, 94, 66], [140, 110, 78]], per_id(ident, 134, cells))
+    base = base * (0.9 + 0.12 * ridges)[..., None]
+    moss = smooth(0.62, 0.85, noise(135, 2, 10) * 0.5 + 0.5)
+    base = mix(base, [104, 118, 66], 0.55 * moss * plate)
+    lit = 0.80 + 0.25 * plate
+    col = base * lit[..., None]
+    col = np.where((e > 0)[..., None], col, np.array([58, 44, 34]) * (0.9 + 0.2 * smooth(-6, 0, e))[..., None])
+    col = paint(col, 136, 0.05)
+    spec = 0.03 + 0.05 * plate
+    save(root, "bark", col, h, spec, 9.0)
+
+
+def rock(root):
+    # bedded rock: layers across it, broken into blocks by cracks, warm
+    # ochres and greys, the upper sides catching the light
+    y, x = np.mgrid[0:N, 0:N].astype(float) + 0.5
+    bend = 40 * noise(141, 1, 4)
+    layer = (y + bend) / (N / 9)
+    li = np.floor(layer).astype(int) % 9
+    fl = layer - np.floor(layer)
+    ident, edge, off = voronoi(142, 4, 5, 0.45, stretch=(0.6, 1.0))
+    cells = 20
+    crack = smooth(0, 3, edge - 0.6 + 1.5 * noise(143, 8, 50))
+    step = smooth(0.0, 0.12, fl) * smooth(1.0, 0.85, fl)       # each layer's lip
+    lumps = 0.12 * noise(144, 4, 30) + 0.05 * noise(145, 30, 120)
+    h = 0.20 + 0.45 * fl + 0.25 * step + lumps
+    h = h * (0.75 + 0.25 * crack)
+    h = np.clip(blur(h, 0.9), 0, 1)
+    tones = palette([[158, 138, 112], [176, 152, 118], [146, 136, 124], [190, 160, 118], [164, 148, 130]],
+                    (li / 8.0 * 0.6 + 0.4 * per_id(ident, 146, cells)))
+    lit = 0.74 + 0.34 * smooth(0.5, 1.0, 1 - fl)                 # light on the top of each layer
+    col = tones * (lit * (0.78 + 0.22 * crack))[..., None]
+    col = col * (1 + 0.06 * noise(147, 2, 16))[..., None]
+    col = paint(col, 148, 0.06)
+    spec = 0.06 + 0.06 * crack * (1 - fl)
+    save(root, "rock", col, h, spec, 8.0)
+
+
+def sand(root):
+    # warm sand in soft ripples blown across it, a sparkle of grains
+    y, x = np.mgrid[0:N, 0:N].astype(float) + 0.5
+    bend = 60 * noise(151, 1, 5)
+    phase = (y * 0.75 + x * 0.25 + bend) * (2 * math.pi / (N / 22))
+    ripple = 0.5 + 0.5 * np.sin(phase + 0.6 * np.sin(phase))  # steep on the lee side
+    patches = noise(152, 1, 6) * 0.5 + 0.5
+    ripple = ripple * (0.5 + 0.5 * smooth(0.2, 0.7, patches))
+    h = 0.35 + 0.35 * ripple + 0.10 * noise(153, 2, 20)
+    h = np.clip(blur(h, 1.0), 0, 1)
+    base = palette([[206, 178, 132], [222, 194, 146], [232, 208, 162]], noise(154, 1, 8) * 0.5 + 0.5)
+    slope = np.gradient(blur(h, 2.0), axis=0)
+    col = base * (1 - 6.0 * slope)[..., None]
+    col = col * (0.94 + 0.08 * ripple)[..., None]
+    col = paint(col, 155, 0.04)
+    glint = smooth(0.82, 0.95, noise(156, 150, 400, 0.2) * 0.5 + 0.5)
+    spec = 0.06 + 0.5 * glint
+    save(root, "sand", col, h, spec, 4.0)
+
+
+def snow(root):
+    # soft drifts of snow, white in the light, blue in its hollows, a
+    # glitter of crystals
+    drift = 0.6 * noise(161, 1, 6, 1.3) + 0.4 * noise(162, 4, 24)
+    drift = drift * 0.5 + 0.5
+    h = np.clip(0.3 + 0.5 * drift + 0.04 * noise(163, 30, 150), 0, 1)
+    h = blur(h, 1.5)
+    slope = np.gradient(blur(h, 3.0), axis=0)
+    light = np.clip(0.55 - 40.0 * slope, 0, 1)
+    col = palette([[186, 200, 226], [222, 230, 244], [250, 250, 252]], 0.45 + 0.55 * light * (0.6 + 0.4 * drift))
+    col = paint(col, 164, 0.03)
+    glint = smooth(0.86, 0.97, noise(165, 150, 450, 0.2) * 0.5 + 0.5)
+    spec = 0.06 + 0.10 * light + 0.70 * glint
+    save(root, "snow", col, h, spec, 3.0)
+
+
+def metal(root):
+    # plates of painted iron, riveted at their edges; the paint, a
+    # soft blue-green, worn through to bright metal on the corners
+    rows, cols = 4, 2
+    pw, ph = N / cols, N / rows
+    y, x = np.mgrid[0:N, 0:N].astype(float) + 0.5
+    row = np.floor(y / ph).astype(int)
+    xs = x + (row % 2) * pw * 0.5
+    c = np.floor(xs / pw).astype(int) % cols
+    ident = row * cols + c
+    fx = xs - np.floor(xs / pw) * pw
+    fy = y - row * ph
+    ex = np.minimum(fx, pw - fx) - 2.0
+    ey = np.minimum(fy, ph - fy) - 2.0
+    e = np.minimum(ex, ey)
+    face = smooth(0, 3, e)
+    # rivets in a line round each plate
+    pitch = 42.0
+    rx = (fx - 14) % pitch - pitch / 2
+    ry = (fy - 14) % pitch - pitch / 2
+    near_x = np.abs(np.minimum(fx, pw - fx) - 14) < 6
+    near_y = np.abs(np.minimum(fy, ph - fy) - 14) < 6
+    dxr = np.where(near_x, np.minimum(fx, pw - fx) - 14, rx)
+    dyr = np.where(near_y, np.minimum(fy, ph - fy) - 14, ry)
+    rd = np.hypot(dxr, dyr)
+    rivet = smooth(6.0, 3.5, rd) * (near_x | near_y)
+    dome = np.clip(1 - (rd / 6.0) ** 2, 0, 1) * rivet
+    dents = 0.05 * noise(171, 3, 20)
+    h = 0.40 + 0.25 * face + dents + 0.30 * dome
+    h = np.clip(blur(h, 0.6), 0, 1)
+    paint_c = palette([[86, 128, 126], [96, 142, 136], [108, 150, 140]], per_id(ident, 172, rows * cols))
+    wear = smooth(0.72, 0.82, noise(173, 4, 40) * 0.5 + 0.5 + 0.25 * (1 - smooth(0, 30, e)))
+    wear = np.maximum(wear, rivet * 0.6)
+    bare = np.array([182, 178, 168]) * (0.9 + 0.1 * noise(174, 20, 120))[..., None]
+    col = mix(paint_c, bare, wear)
+    rust = smooth(0.7, 0.85, noise(175, 2, 20) * 0.5 + 0.5) * (1 - wear)
+    col = mix(col, [150, 96, 62], 0.5 * rust)
+    col = col * (0.75 + 0.25 * face)[..., None]
+    col = paint(col, 176, 0.04)
+    spec = 0.25 + 0.65 * wear
+    save(root, "metal", col, h, spec, 6.0)
+
+
 MATERIALS = {"cobbles": cobbles, "brick": brick, "planks": planks, "roof_tiles": roof_tiles,
-             "grass": grass, "dirt": dirt}
+             "grass": grass, "dirt": dirt, "stone": stone, "wall": wall, "old_wood": old_wood,
+             "varnished_wood": varnished_wood, "bark": bark, "rock": rock, "sand": sand,
+             "snow": snow, "metal": metal}
 
 
 def main(argv):
