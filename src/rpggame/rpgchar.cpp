@@ -580,8 +580,35 @@ VAR(animoverride, -1, 0, NUMANIMS-1);
 VAR(testanims, 0, 0, 1);
 VAR(testpitch, -90, 0, 90);
 
+// the ground a character has gone over since it was last drawn, for the anims
+// that keep its feet to it (a model's anims with a movespeed: animmodel.h):
+// they go as far as it goes, whatever its speed, and of those for one action
+// the one nearest its pace is played
+static void trackground(dynent *d, float scale)
+{
+	if(animoverride || testanims) { d->groundmillis = -1; return; } // (to watch them: on the clock)
+	vec o = d->feetpos();
+	if(d->groundmillis == lastmillis) return;
+	int dt = lastmillis - d->groundmillis;
+	float dist = d->groundmillis >= 0 && dt > 0 ? vec(o).sub(d->groundlast).magnitude2() : 0;
+	// (long unseen, or put somewhere else: not walked)
+	if(d->groundmillis < 0 || dt <= 0 || dt > 500 || dist > dt * 0.5f) dist = 0;
+	scale = max(scale, 1e-3f);
+	if(dt > 0 && dt <= 500)
+	{
+		float speed = dist / scale * 1000.0f / dt;
+		d->groundspeed += (speed - d->groundspeed) * min(1.0f, dt / 150.0f);
+	}
+	else d->groundspeed = 0;
+	d->grounddist += dist / scale;
+	if(d->grounddist > 1e6f) d->grounddist = 0;
+	d->groundlast = o;
+	d->groundmillis = lastmillis;
+}
+
 void renderclient(dynent *d, const char *mdlname, modelattach *attachments, int flags, int hold, int attack, int attackdelay, int lastaction, int lastpain, float scale, bool ragdoll, vec4 &color)
 {
+	trackground(d, scale);
 	int anim = hold ? hold : ANIM_IDLE|ANIM_LOOP;
 	float yaw = testanims ? 0 : d->yaw,
 		pitch = testpitch ? testpitch : d->pitch,

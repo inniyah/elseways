@@ -1787,7 +1787,7 @@ template<class MDL> struct skelcommands : modelcommands<MDL, struct MDL::skelmes
         skel->pitchcorrects.insert(pos, c);
     }
 
-    static void setanim(char *anim, char *animfile, float *speed, int *priority, int *startoffset, int *endoffset)
+    static void setanim(char *anim, char *animfile, float *speed, int *priority, int *startoffset, int *endoffset, float *movespeed)
     {
         if(!MDL::loading || MDL::loading->parts.empty()) { conoutf(CON_ERROR, "not loading an %s", MDL::formatname()); return; }
 
@@ -1809,7 +1809,7 @@ template<class MDL> struct skelcommands : modelcommands<MDL, struct MDL::skelmes
                 end -= start - sa->frame;
                 if(*endoffset > 0) end = min(end, *endoffset);
                 else if(*endoffset < 0) end = max(end + *endoffset, 1);
-                MDL::loading->parts.last()->setanim(p->numanimparts-1, anims[i], start, end, *speed, *priority);
+                MDL::loading->parts.last()->setanim(p->numanimparts-1, anims[i], start, end, *speed, *priority, *movespeed);
             }
         }
     }
@@ -1887,7 +1887,7 @@ template<class MDL> struct skelcommands : modelcommands<MDL, struct MDL::skelmes
         this->modelcommand(sethitzone, "hitzone", "is");
         if(MDL::cananimate())
         {
-            this->modelcommand(setanim, "anim", "ssfiii");
+            this->modelcommand(setanim, "anim", "ssfiiif");
             this->modelcommand(setanimpart, "animpart", "s");
             this->modelcommand(setadjust, "adjust", "sffffff");
         }

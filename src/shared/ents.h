@@ -187,11 +187,17 @@ struct dynent : physent                         // animated characters, or chara
     ragdolldata *ragdoll;
     occludequery *query;
     int lastrendered;
+    // the ground it has gone over and how fast, in its model's units, for the
+    // anims that keep its feet to the ground (an anim's movespeed: animmodel.h);
+    // groundmillis < 0: they play on the clock, as the others do
+    float grounddist, groundspeed;
+    vec groundlast;
+    int groundmillis;
     //__tha__ gestures
 //    bool animate;
 //    int animation;
 
-    dynent() : ragdoll(NULL), query(NULL), lastrendered(0)
+    dynent() : ragdoll(NULL), query(NULL), lastrendered(0), grounddist(0), groundspeed(0), groundlast(0, 0, 0), groundmillis(-1)
     {
         reset();
     }

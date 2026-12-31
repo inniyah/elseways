@@ -13,6 +13,7 @@ struct animmodel : model
         int frame, range;
         float speed;
         int priority;
+        float movespeed; // how fast it goes over the ground, in model units a second (0: it stays put)
     };
 
     struct animpos
@@ -891,6 +892,7 @@ struct animmodel : model
             info.basetime = basetime;
             info.varseed = varseed;
             info.speed = anim&ANIM_SETSPEED ? basetime2 : 100.0f;
+            float gait = 0;
             if((anim&ANIM_INDEX)==ANIM_ALL)
             {
                 info.frame = 0;
@@ -918,11 +920,25 @@ struct animmodel : model
                         }
                     }
                 }
+                if(spec && spec->movespeed > 0)
+                {
+                    // of the anims that go over the ground, the one whose pace is nearest the
+                    // character's (not going by the ground: the slowest, not one by chance)
+                    vector<animspec> &v = anims[animpart][info.anim&ANIM_INDEX];
+                    float speed = d && d->groundmillis >= 0 ? max(d->groundspeed, 1e-3f) : 1e-3f,
+                          best = fabs(logf(speed/spec->movespeed));
+                    loopv(v) if(v[i].movespeed > 0)
+                    {
+                        float dist = fabs(logf(speed/v[i].movespeed));
+                        if(dist < best) { spec = &v[i]; best = dist; }
+                    }
+                }
                 if(spec)
                 {
                     info.frame = spec->frame;
                     info.range = spec->range;
                     if(spec->speed>0) info.speed = 1000.0f/spec->speed;
+                    gait = spec->movespeed;
                 }
                 else getdefaultanim(info, anim, uint(varseed + info.basetime), d);
             }
@@ -938,6 +954,12 @@ struct animmodel : model
                 {
                     if(info.anim&ANIM_REVERSE) info.frame += info.range-1;
                     info.range = 1;
+                }
+                // one that goes over the ground goes with the ground gone over, so its feet don't slide
+                else if(gait && d && d->groundmillis >= 0)
+                {
+                    info.anim |= ANIM_SETTIME;
+                    info.basetime = int(d->grounddist/gait*1000);
                 }
             }
 
@@ -1196,7 +1218,7 @@ struct animmodel : model
             matrixpos = oldpos;
         }
 
-        void setanim(int animpart, int num, int frame, int range, float speed, int priority = 0)
+        void setanim(int animpart, int num, int frame, int range, float speed, int priority = 0, float movespeed = 0)
         {
             if(animpart<0 || animpart>=MAXANIMPARTS) return;
             if(frame<0 || range<=0 || !meshes || !meshes->hasframes(frame, range))
@@ -1210,6 +1232,7 @@ struct animmodel : model
             spec.range = range;
             spec.speed = speed;
             spec.priority = priority;
+            spec.movespeed = movespeed;
         }
 
         bool animated() const

@@ -23,6 +23,8 @@ height, animations, license, attribution), and engine: for the game:
         shoes: "#3A2E26"
       parts: {neck: shirt}            # a joint in another part than PARTS says
       texture: path.png               # for a mesh with UVs and no material's own
+      spec: 0                         # how much it shines (percent; 0: matte)
+      gloss: 0                        # and how sharp the shine is (0, 1, 2)
 
 A mesh with UVs (vt in the OBJ) keeps them: each of its materials (usemtl,
 its .mtl's map_Kd, or Kd as a colour) is a mesh of the IQM with its own
@@ -58,13 +60,24 @@ import glb_iqm  # noqa: E402
 # engine plays what the character does (idle, an attack: the first) or how
 # it moves (walking, jumping: the second), whichever has the higher
 # priority (src/engine/animmodel.h): standing still and holding a weapon
-# give way to walking (-3, -1), walking to being hurt and striking (1)
+# give way to walking (-3, -1), walking to being hurt and striking (1).
+# One that goes over the ground (a clip with a _root_motion twin: walking,
+# running) goes as far as the character does, and of several for one name
+# the engine plays the one nearest its pace: walking, jogging or sprinting.
 HUMANOID = [
     ("idle", "Idle_Loop", None, 0, -3),
     ("forward", "Walk_Loop", None, 0, 0),
+    ("forward", "Jog_Fwd_Loop", None, 0, 0),
+    ("forward", "Sprint_Loop", None, 0, 0),
     ("backward", "Walk_Loop", None, 0, 0),
+    ("backward", "Jog_Fwd_Loop", None, 0, 0),
+    ("backward", "Sprint_Loop", None, 0, 0),
     ("left", "Walk_Loop", None, 0, 0),
+    ("left", "Jog_Fwd_Loop", None, 0, 0),
+    ("left", "Sprint_Loop", None, 0, 0),
     ("right", "Walk_Loop", None, 0, 0),
+    ("right", "Jog_Fwd_Loop", None, 0, 0),
+    ("right", "Sprint_Loop", None, 0, 0),
     ("crouch", "Crouch_Idle_Loop", None, 0, 0),
     ("crouch forward", "Crouch_Fwd_Loop", None, 0, 0),
     ("crouch backward", "Crouch_Fwd_Loop", None, 0, 0),
@@ -340,6 +353,25 @@ def surfaces(manifest, m, eng, mdir):
     return make, skins
 
 
+def ground_speeds(m, height):
+    """How fast each clip with a _root_motion twin goes over the ground at its
+    own rate, in the model's units a second: {clip: speed}."""
+    from autorig import keyframes
+    import math
+    out = {}
+    for name, path, _loop, _extras in m.animations():
+        if not name.endswith("_root_motion") or not path.endswith(".yaml"):
+            continue
+        clip = keyframes.load_clip(path)
+        d = clip.cycle_offset()
+        if clip.duration <= 0 or not d.any():
+            continue
+        if clip.root_in_heights:
+            d = d * height
+        out[name[:-len("_root_motion")]] = math.hypot(d[0], d[2]) / clip.duration
+    return out
+
+
 def build(manifest, root, cache=None, out=print):
     from autorig import assetbuild as ab
     m = ab.Manifest(manifest)
@@ -378,6 +410,9 @@ def build(manifest, root, cache=None, out=print):
             "mdlcolor -1"]
     for mn, fname in skins:
         cfg.append("iqmskin %s %s" % (mn, fname))
+    # matte: the engine's models shine by default (100%), and a body of flat
+    # colours with smooth normals shines all over like plastic
+    cfg += ["mdlspec %g" % float(eng.get("spec", 0)), "mdlgloss %d" % int(eng.get("gloss", 0))]
     # what it holds and wears
     # (the hands and the head: level, for what is held and worn there)
     for tag, choices in TAGS:
@@ -402,9 +437,16 @@ def build(manifest, root, cache=None, out=print):
         if gname not in named and clip in have:
             lines.append((gname, clip, fps, skip, prio))
     cfg.append("")
+    # (the clips are made a metre to the unit, and so is the height of the
+    # root's track; the IQM is scaled: the model's height)
+    ground = ground_speeds(m, got["height"])
     for gname, clip, fps, skip, prio in lines:
         rate = fps if fps else have[clip][2]
-        cfg.append('iqmanim "%s" %s.iqm:%s %g %d %d' % (gname, m.name, clip, rate, int(prio), int(skip)))
+        line = 'iqmanim "%s" %s.iqm:%s %g %d %d' % (gname, m.name, clip, rate, int(prio), int(skip))
+        if clip in ground:
+            # (faster than its own rate, it goes faster over the ground)
+            line += " 0 %.2f" % (ground[clip] * rate / have[clip][2])
+        cfg.append(line)
     with open(os.path.join(mdir, "iqm.cfg"), "w") as f:
         f.write("\n".join(cfg) + "\n")
     out("wrote %s: %d joints, %d vertices, %d animations (%d for the game), %.1f high"
