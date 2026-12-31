@@ -342,7 +342,11 @@ void clearqueries()
 
 VARF(oqany, 0, 0, 2, clearqueries());
 VAR(oqfrags, 0, 8, 64);
-VAR(oqwait, 0, 1, 1);
+// whether the CPU waits for the card's answer to an occlusion query not
+// ready yet (1), or takes what it is as seen, its answer used next frame (0):
+// in a wood, waiting cost 2 to 6 ms a frame, and what comes into view a
+// frame late isn't seen
+VAR(oqwait, 0, 0, 1);
 
 static inline GLenum querytarget()
 {
