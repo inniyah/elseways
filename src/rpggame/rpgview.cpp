@@ -79,6 +79,17 @@ namespace view
 	FVAR(pathheight, -1024, 12, 1024);
 	FVAR(pathfov, 0, 35, 150);
 	VAR(pathlift, 0, 1, 1);
+	// on paths and streets (path and side views), the camera moved by hand
+	// (the mouse, the right stick): round the player, all the way if wanted,
+	// and up and down, up to a point. Let go of it, after pathlookwait it
+	// settles over pathlookback: on the side of the path it was turned to,
+	// the nearer of the two (where the path doesn't keep it to one, as a
+	// street's front), at its slope. The player's movement goes along the
+	// path still
+	FVAR(pathlook, 0, 1, 10);           // how fast; 0: not by hand
+	FVAR(pathlookpitch, 0, 40, 90);     // how far up or down from its slope
+	VAR(pathlookwait, 0, 700, 10000);
+	FVAR(pathlookback, 1, 900, 10000);
 	// area: a square, from higher up, to show the ways out; the mouse, the
 	// shoulder buttons, Z and X turn it round the player (areaturn: how fast)
 	FVAR(areapitch, -90, -35, 90);
@@ -244,6 +255,9 @@ namespace view
 	static vector<pathnode> nodes;
 	static int curedge = -1, curnode = -1, camside = 1; // camside: the camera on the left (1) or right (-1) of the path
 	static float pathat = -1, pathcamyaw = 0;
+	static float lookturn = 0, lookpitch = 0; // the path's camera moved by hand (pathlook): turn not yet made, and up or down
+	static int lookmillis = 0;
+	static bool lookable = false;           // the view is one of a path or a street, where it can be
 	static float cutamount = 0; // how far in the cut has come, 0 to 1
 	static int cutseen = 0;     // when walls last hid the player indoors
 	static float liftnow = 0;   // degrees the camera is raised by to see the player
@@ -619,6 +633,15 @@ namespace view
 			freepitch = clamp(freepitch - dy * cursens * freecamturn, -80.0f, 10.0f);
 			// by storeys, let go of it, it goes back to its slope
 			if(dy) freepitchmillis = lastmillis;
+			return true;
+		}
+
+		// on a path or a street: the camera moved by hand, for a moment
+		if(pathlook > 0 && lookable)
+		{
+			lookturn += dx * cursens * pathlook;
+			lookpitch = clamp(lookpitch - dy * cursens * pathlook, -pathlookpitch, pathlookpitch);
+			if(dx || dy) lookmillis = lastmillis;
 			return true;
 		}
 
@@ -1120,14 +1143,38 @@ namespace view
 				want = edgecamyaw(e, pathat, camside);
 				target = vec(mid.x, mid.y, d->o.z + vs.height);
 			}
+			// moved by hand (pathlook): it turns as it is turned, and nothing
+			// pulls it meanwhile; let go of it, it settles on the side of the
+			// path it is nearer to (one of the two the path has), unless
+			// the path keeps it to one
+			lookable = curview == VIEW_PATH || curview == VIEW_SIDE;
+			bool held = lookable && lastmillis - lookmillis <= pathlookwait && lastmillis >= lookmillis;
+			if(!lookable) lookturn = 0;
+			if(lookturn && pathcamset)
+			{
+				pathcamyaw += lookturn;
+				lookturn = 0;
+				while(pathcamyaw > 180) pathcamyaw -= 360;
+				while(pathcamyaw < -180) pathcamyaw += 360;
+			}
+			static bool washeld = false;
+			if(washeld && !held && edges.inrange(curedge) && !edges[curedge].side)
+			{
+				pathedge &e = edges[curedge];
+				camside = yawgap(edgecamyaw(e, pathat, 1), pathcamyaw) <= yawgap(edgecamyaw(e, pathat, -1), pathcamyaw) ? 1 : -1;
+				want = edgecamyaw(e, pathat, camside);
+			}
+			washeld = held;
 			// in a node it keeps looking the way it was, at the player
 			if(!pathcamset || camsmooth <= 0) { pathcamyaw = want; pathcamset = true; }
-			else
+			else if(!held)
 			{
 				float diff = want - pathcamyaw;
 				while(diff > 180) diff -= 360;
 				while(diff < -180) diff += 360;
-				pathcamyaw += diff * (1 - expf(-float(curtime) / (camsmooth * 3)));
+				// back from where it was turned by hand, over pathlookback
+				float rate = lastmillis - lookmillis < pathlookwait + 4 * pathlookback ? max(float(camsmooth) * 3, pathlookback) : float(camsmooth) * 3;
+				pathcamyaw += diff * (1 - expf(-float(curtime) / rate));
 			}
 			// in a square, turned by hand round the player (areaturn, and
 			// freecamround's buttons: 45 degrees over a moment)
@@ -1178,6 +1225,15 @@ namespace view
 		}
 
 		float pitchnow = vs.pitch, dist = vs.dist;
+		// moved up or down by hand on a path or a street (pathlook); let go
+		// of it, back to its slope
+		if(effectivemove() == 3 && lookable)
+		{
+			if(lastmillis - lookmillis > pathlookwait || lastmillis < lookmillis)
+				lookpitch -= lookpitch * (1 - expf(-float(curtime) / pathlookback));
+			pitchnow = clamp(pitchnow + lookpitch, -85.0f, 30.0f);
+		}
+		else { lookpitch = 0; lookable = false; }
 		// far away: spend the sun's shadow maps around the player
 		// (in steps, so that the maps don't change size, and shadows shimmer,
 		// as the camera goes up and down a little)
