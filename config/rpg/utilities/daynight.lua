@@ -109,6 +109,12 @@ function daynight_light(hour)
 	return k[2], k[3], k[4], k[5]
 end
 
+-- how low the sun (or moon) goes, in degrees: lower, its light comes along
+-- the ground, and the shadow map's points, stretched over it, show as
+-- steps at the shadows' edges that shift as the camera moves; it fades out
+-- as it sets all the same
+daynight.lowest = daynight.lowest or 14
+
 -- where the light comes from: yaw and pitch in degrees, and how high above
 -- the horizon (0 to 1), to fade it out as it sets
 function daynight_sky(hour)
@@ -121,7 +127,7 @@ function daynight_sky(hour)
 		t, top = ((hour - set) % 24) / night, 50     -- the moon
 	end
 	local height = math.sin(t * math.pi)
-	return 90 + t * 180, math.max(3, top * height), math.min(1, height * 6)
+	return 90 + t * 180, math.max(daynight.lowest, top * height), math.min(1, height * 6)
 end
 
 function daynight_hour()

@@ -2066,7 +2066,10 @@ static shadowmapinfo *addshadowmap(ushort x, ushort y, int size, int &idx, int l
 
 #define CSM_MAXSPLITS 8
 
-VARF(csmmaxsize, 256, 768, 2048, clearshadowcache());
+// the sun's shadow maps, as big as this (each of csmsplits, in the shadow
+// atlas, smsize): bigger, finer edges, and the low sun's long shadows show
+// fewer steps
+VARF(csmmaxsize, 256, 1024, 2048, clearshadowcache());
 VARF(csmsplits, 1, 3, CSM_MAXSPLITS, { cleardeferredlightshaders(); clearshadowcache(); });
 FVAR(csmsplitweight, 0.20f, 0.75f, 0.95f);
 VARF(csmshadowmap, 0, 1, 1, { cleardeferredlightshaders(); clearshadowcache(); });
