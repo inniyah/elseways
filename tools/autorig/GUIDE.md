@@ -649,6 +649,21 @@ How joints are matched (`match_skeletons`), without relying on names:
    thumb).
 3. Chains in between are matched by length fraction.
 
+How each target bone is turned (`twist="chain"`, the default since v41.1):
+
+- The last bone of a limb (hand, foot, head) ignores what the source has and
+  the target lacks: a hand without fingers rotates with the source's wrist,
+  not with a finger joint (curled fingers bent the whole hand).
+- Branches of the trunk (hips, chest) keep the source's rotation as it is
+  (rest alignment: identity). Both skeletons face +Z with +Y up.
+- Along each limb the rest alignment is carried from bone to bone: each adds
+  only the swing that makes its rest direction match the source's, so the
+  whole limb has one twist, and the forearm doesn't twist against the upper
+  arm when the rest poses differ (T-pose against arms down).
+
+`twist="bone"` is the earlier method (each bone aligned alone, Kabsch at the
+branches), which left the hips tilted and the hands bent.
+
 Modes:
 
 - `pose`: the target adopts the source's pose (bones point the same way in
@@ -986,7 +1001,7 @@ give details).
 | `Motion` | sampled animation; `.world_rotations()`, `.positions()` |
 | `GLTF(path)` | `.meshes()`, `.skeleton()`, `.weights()`, `.animation_names()`, `.motion(name, fps=30)` |
 | `match_skeletons(src_rest, src_parents, tgt_rest, tgt_parents)` | joint correspondence (`Mapping`) |
-| `retarget(motion, tgt_rest, tgt_parents, tgt_names=None, mapping=None, mode="pose")` | transferred `Motion` |
+| `retarget(motion, tgt_rest, tgt_parents, tgt_names=None, mapping=None, mode="pose", twist="chain")` | transferred `Motion` |
 
 ### `autorig.keyframes`
 

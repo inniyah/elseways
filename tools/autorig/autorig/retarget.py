@@ -15,9 +15,15 @@ Own implementation:
    and the class (branch, chain or leaf). It does not depend on names.
 2. Each target bone takes the source bone at the same length fraction along
    the equivalent segment (segments can have different numbers of bones).
+   The last bone of a limb ignores source parts the target lacks: a hand
+   without fingers rotates with the source's wrist, not with a finger joint.
 3. Each target joint rotates, in world coordinates, like its corresponding
-   source bone: W_target(t) = W_source(t) · A, with A the minimal rotation
-   aligning the rest directions (corrects, e.g., T-pose versus A-pose).
+   source bone: W_target(t) = W_source(t) · A, with A the rest alignment
+   (corrects, e.g., T-pose versus A-pose). Trunk branches (hips, chest) keep
+   A = identity; along each limb A is carried from bone to bone (the minimal
+   rotation that fixes each bone's direction, applied on top of its parent's
+   A), so the whole limb shares one twist (twist="chain", since v41.1;
+   twist="bone" is the earlier per-bone minimal rotation).
 4. The root moves like its equivalent source joint, scaled by the ratio of
    heights.
 Both skeletons must have +Y up and face +Z.
@@ -113,7 +119,12 @@ class Mapping:
     notes: list = field(default_factory=list)
 
 
-def match_skeletons(src_rest, src_parents, tgt_rest, tgt_parents, side_tol=0.1, class_penalty=0.15):
+def match_skeletons(src_rest, src_parents, tgt_rest, tgt_parents, side_tol=0.1, class_penalty=0.15, twist="chain"):
+    """Matches the joints of two skeletons and computes the rest alignments.
+    twist="chain" (default since v41.1): trunk branches keep the identity, the
+    last bone of a limb ignores source parts the target lacks (fingers), and
+    the alignment is carried down each limb (consistent twist). twist="bone":
+    the method up to v41 (minimal rotation per bone, Kabsch at branches)."""
     src_parents, tgt_parents = np.asarray(src_parents), np.asarray(tgt_parents)
     S, hs = _normalized(np.asarray(src_rest, float), src_parents)
     T, ht = _normalized(np.asarray(tgt_rest, float), tgt_parents)
@@ -248,6 +259,7 @@ def match_skeletons(src_rest, src_parents, tgt_rest, tgt_parents, side_tol=0.1, 
     # (or as close as possible in the tree); on a tie, towards the main child.
     prim = primary_children(tgt_parents)
     bone_source, A = {}, {}
+    chosen = {}                                                 # u -> (x, y, mover, child) chosen
     for u, opts in bone_options.items():
         eq = src_equiv.get(u, opts[0][2])
 
@@ -255,7 +267,22 @@ def match_skeletons(src_rest, src_parents, tgt_rest, tgt_parents, side_tol=0.1, 
             return (len(_path(src_parents, o[2], eq)), 0 if o[3] == prim[u] else 1)
 
         x, y, mover, child = min(opts, key=score)
+        if twist == "chain" and tdeg[child] == 1 and child in joints:
+            # Last bone of a limb (hand, foot, head): if the source branches
+            # before its end (a hand with fingers), the part the target does
+            # not have (the fingers) must not drive it: it rotates like the
+            # last fork (the wrist), aligned with the fork → end direction.
+            # By length fraction it could fall on a finger joint, and curled
+            # fingers bent the whole hand.
+            sp = _path(src_parents, joints[tpar_red[child]], joints[child])
+            forks = [k for k in sp[1:-1] if sdeg[k] >= 3]
+            if forks and mover in sp and sp.index(mover) > sp.index(forks[-1]):
+                x, y, mover = forks[-1], joints[child], forks[-1]
+        chosen[u] = (x, y, mover, child)
         dt = [tgt_rest[o[3]] - tgt_rest[u] for o in opts]
+        if twist == "chain":
+            bone_source[u] = (x, y, joints[u] if u in joints else mover)
+            continue
         if u in joints:
             # Reduced joint: rotates like its explicit source partner.
             # Alignment with the first bone of each segment leaving it.
@@ -273,23 +300,65 @@ def match_skeletons(src_rest, src_parents, tgt_rest, tgt_parents, side_tol=0.1, 
         # Rest alignment with all child bones at once (Kabsch):
         # with a single child, the minimal rotation.
         A[u] = best_rotation(dt, ds)
+    if twist == "chain":
+        A = _chain_alignment(chosen, src_rest, tgt_rest, tgt_parents, tdeg, troot)
     return Mapping(joints, bone_source, A, joints[troot], ht / hs)
 
 
-def retarget(motion, tgt_rest, tgt_parents, tgt_names=None, mapping=None, mode="pose"):
+def _chain_alignment(chosen, src_rest, tgt_rest, tgt_parents, tdeg, troot):
+    """Rest alignments A (target bone → source bone) consistent along each
+    limb.
+
+    - Branches of the trunk and the root (hips, chest): A = identity. Both
+      skeletons face +Z with +Y up, so the pelvis rotates like the pelvis.
+      Aligning their child bones (Kabsch) was ill-conditioned: the two
+      thighs are almost opposite and the vertical / forward part of their
+      directions is tiny, which gave the hips 65° of constant tilt.
+    - Every other bone starts from its parent bone's alignment and adds the
+      minimal rotation that makes its rest direction match the source's:
+      A_u = align(A_parent · d_target, d_source) · A_parent. The twist about
+      each bone is thus carried down the limb (parallel transport) instead
+      of being chosen bone by bone, which twisted the forearm against the
+      upper arm (and the hand against the forearm) when the rest poses
+      differ (T-pose versus arms down).
+    """
+    src_rest, tgt_rest = np.asarray(src_rest, float), np.asarray(tgt_rest, float)
+    order, k = [troot], 0
+    while k < len(order):                                       # parents before children
+        order += [int(c) for c in np.flatnonzero(tgt_parents == order[k])]
+        k += 1
+    A = {}
+    for u in order:
+        if u not in chosen:
+            continue
+        if tdeg[u] >= 3 or u == troot:
+            A[u] = np.eye(3)
+            continue
+        x, y, _, child = chosen[u]
+        P = A.get(int(tgt_parents[u]), np.eye(3))
+        dt, ds = tgt_rest[child] - tgt_rest[u], src_rest[y] - src_rest[x]
+        if np.linalg.norm(dt) < 1e-12 or np.linalg.norm(ds) < 1e-12:
+            A[u] = P
+        else:
+            A[u] = align(P @ dt, ds) @ P
+    return A
+
+
+def retarget(motion, tgt_rest, tgt_parents, tgt_names=None, mapping=None, mode="pose", twist="chain"):
     """Transfers `motion` (bvh.Motion) to a target skeleton. Returns a
     Motion of the target (rotations in autorig's convention).
 
     mode="pose": the target adopts the source's pose (its bones point like
       the source's). For similar skeletons with different rest poses (e.g.
       T-pose versus A-pose).
+    twist: "chain" (default) or "bone" (method up to v41); see match_skeletons.
     mode="delta": the target keeps its rest posture and only receives each
       bone's change relative to the source's rest. For different species or
       proportions (e.g. a dog animation on a crocodile).
     """
     tgt_rest = np.asarray(tgt_rest, float)
     tgt_parents = np.asarray(tgt_parents)
-    m = mapping or match_skeletons(motion.rest, motion.parents, tgt_rest, tgt_parents)
+    m = mapping or match_skeletons(motion.rest, motion.parents, tgt_rest, tgt_parents, twist=twist)
     Ws = motion.world_rotations()
     F, s = motion.frames, len(tgt_rest)
     W = np.empty((F, s, 3, 3))
