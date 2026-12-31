@@ -137,9 +137,9 @@ def frame(m, w, h, top_round=False):
             m.quad("wood", (ox0, 1.5, oz0), (ix0, 1.5, iz0), (ix1, 1.5, iz1), (ox1, 1.5, oz1))
             m.quad("wood", (ox0, 0, oz0), (ox0, 1.5, oz0), (ox1, 1.5, oz1), (ox1, 0, oz1))
             g = [(math.cos(a) * (r - t), math.sin(a) * (r - t) + zr) for a in (a0, a1)]
-            m.tris.append(("glass", [((0, 0.25, zr), (0.5, 0.5)),
-                                     ((g[0][0], 0.25, g[0][1]), (0.5 + g[0][0] / 32, 0.5 - g[0][1] / 32)),
-                                     ((g[1][0], 0.25, g[1][1]), (0.5 + g[1][0] / 32, 0.5 - g[1][1] / 32))]))
+            m.tris.append(("glass", [((0, 0.75, zr), (0.5, 0.5)),
+                                     ((g[0][0], 0.75, g[0][1]), (0.5 + g[0][0] / 32, 0.5 - g[0][1] / 32)),
+                                     ((g[1][0], 0.75, g[1][1]), (0.5 + g[1][0] / 32, 0.5 - g[1][1] / 32))]))
         # the stone of the arch round it
         for i in range(n):
             a0, a1 = math.pi * i / n, math.pi * (i + 1) / n
@@ -150,8 +150,10 @@ def frame(m, w, h, top_round=False):
     else:
         m.box("wood", x0 + t, 0, z1 - t, x1 - t, 1.5, z1, skip=("top",))
         m.box("stone", x0 - 1, 0, z1, x1 + 1, 1.5, z1 + 1.5)               # the lintel
-    # the glass, a little in, and the bars across it
-    m.quad("glass", (x0 + t, 0.25, z0 + t), (x1 - t, 0.25, z0 + t), (x1 - t, 0.25, glass_top), (x0 + t, 0.25, glass_top))
+    # the glass, a little in, and the bars across it: the glass 0.75 out
+    # from the wall, not less (closer, far from the origin of a big world,
+    # the two fight for the same depth and flicker)
+    m.quad("glass", (x0 + t, 0.75, z0 + t), (x1 - t, 0.75, z0 + t), (x1 - t, 0.75, glass_top), (x0 + t, 0.75, glass_top))
     bar = 0.5
     m.box("wood", -bar, 0, z0 + t, bar, 1.0, (zr + r - t) if top_round else z1 - t)
     mid = (z0 + t + glass_top) / 2.0
