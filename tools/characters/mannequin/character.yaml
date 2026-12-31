@@ -9,5 +9,7 @@ redistributable: true
 animations:
   # Quaternius's animations (CC0), as autorig's clips on its humanoid template
   - files: ../../autorig/animations/quaternius/clips_humanoid/*.yaml
+  # jogs from motion capture (CMU), between Quaternius's walk and jog
+  - files: ../../autorig/animations/cmu/clips_humanoid/*.yaml
 engine:
   colours: {skin: "#D8A884", shirt: "#8C4A3A", trousers: "#6A5A48", shoes: "#3A2E26"}

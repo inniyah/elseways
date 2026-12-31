@@ -9,5 +9,7 @@ attribution: '"Low poly human male", VideroBoy, CC0, https://opengameart.org/con
 redistributable: true
 animations:
   - files: ../../autorig/animations/quaternius/clips_humanoid/*.yaml
+  # jogs from motion capture (CMU), between Quaternius's walk and jog
+  - files: ../../autorig/animations/cmu/clips_humanoid/*.yaml
 engine:
   colours: {skin: "#C8946A", shirt: "#7A8C6A", trousers: "#5A4A3A", shoes: "#3A2E26"}

@@ -5,5 +5,5 @@ return char {
 	mdl = "harmos/characters/male",
 	faction = "player",
 	movestats = 0,
-	movespeed = 20,
+	movespeed = 12,
 }
