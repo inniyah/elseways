@@ -90,6 +90,10 @@ namespace view
 	FVAR(pathlookpitch, 0, 40, 90);     // how far up or down from its slope
 	VAR(pathlookwait, 0, 700, 10000);
 	FVAR(pathlookback, 1, 900, 10000);
+	// in a street (the side view), only in its half, the one it is seen
+	// from, never past its cut: this far round, either way, from looking
+	// straight across it
+	FVAR(sidelookyaw, 0, 70, 90);
 	// area: a square, from higher up, to show the ways out; the mouse, the
 	// shoulder buttons, Z and X turn it round the player (areaturn: how fast)
 	FVAR(areapitch, -90, -35, 90);
@@ -134,7 +138,6 @@ namespace view
 	VAR(camcuttime, 0, 250, 10000);    // milliseconds the cut takes to come in from the camera, or go back
 	FVAR(camcutfloor, 0, 2, 64);       // with the cut: what is lower than the floor under the player and this stays (0: everything is cut)
 	VAR(movecamleft, 0, 0, 1);         // on paths: the camera always on the left of a path, as the path goes: levels made so (tiled_side.py)
-	FVAR(camcutback, 0, 2, 64);        // a street seen from its other side (turned by hand, pathlook): its houses stand at the strip's edge, so the cut is this far into the strip
 	FVAR(camcutwall, 0, 48, 1024);     // with sidecut 1: how far in front of the strip a front wall makes it indoors too
 	FVAR(camcutroof, 0, 256, 4096);    // with sidecut 1: how high above the player a roof makes a place indoors
 	FVAR(camliftmax, 0, 40, 80);       // the camera raised over what hides the player (sidelift, pathlift): how many degrees at most
@@ -259,7 +262,6 @@ namespace view
 	static float lookturn = 0, lookpitch = 0; // the path's camera moved by hand (pathlook): turn not yet made, and up or down
 	static int lookmillis = 0;
 	static bool lookable = false;           // the view is one of a path or a street, where it can be
-	static int lookflip = 1;                // a path that keeps the camera to one side (a street): -1, turned to the other by hand
 	static float cutamount = 0; // how far in the cut has come, 0 to 1
 	static int cutseen = 0;     // when walls last hid the player indoors
 	static float liftnow = 0;   // degrees the camera is raised by to see the player
@@ -542,10 +544,7 @@ namespace view
 		curedge = i;
 		curnode = -1;
 		pathat = at;
-		// (a street keeps to its own side, or to the other if the camera was
-		// turned there by hand: pathlook)
-		if(edges[i].side || movecamleft) camside = (edges[i].side ? edges[i].side : 1) * lookflip;
-		else camside = !pathcamset || yawgap(edgecamyaw(edges[i], at, 1), pathcamyaw) <= yawgap(edgecamyaw(edges[i], at, -1), pathcamyaw) ? 1 : -1;
+		camside = edges[i].side ? edges[i].side : movecamleft || !pathcamset || yawgap(edgecamyaw(edges[i], at, 1), pathcamyaw) <= yawgap(edgecamyaw(edges[i], at, -1), pathcamyaw) ? 1 : -1;
 	}
 
 	// where the player is when it starts: in a node, or on the nearest path
@@ -1154,30 +1153,36 @@ namespace view
 			// the path keeps it to one
 			lookable = curview == VIEW_PATH || curview == VIEW_SIDE;
 			bool held = lookable && lastmillis - lookmillis <= pathlookwait && lastmillis >= lookmillis;
-			if(!lookable) { lookturn = 0; lookflip = 1; }
+			if(!lookable) lookturn = 0;
 			if(lookturn && pathcamset)
 			{
 				pathcamyaw += lookturn;
 				lookturn = 0;
 				while(pathcamyaw > 180) pathcamyaw -= 360;
 				while(pathcamyaw < -180) pathcamyaw += 360;
+				// a street: in its own half (sidelookyaw)
+				if(curview == VIEW_SIDE && edges.inrange(curedge))
+				{
+					float base = edgecamyaw(edges[curedge], pathat, camside), off = pathcamyaw - base;
+					while(off > 180) off -= 360;
+					while(off < -180) off += 360;
+					pathcamyaw = base + clamp(off, -sidelookyaw, sidelookyaw);
+				}
 			}
 			// while it is moved by hand, and as it settles, it is on the side
 			// it is nearer to (and the stick, which goes as the screen shows
 			// the path, with it)
 			bool settling = lastmillis - lookmillis < pathlookwait + 4 * pathlookback && lastmillis >= lookmillis;
-			if(lookable && (held || settling) && edges.inrange(curedge))
+			if(lookable && curview != VIEW_SIDE && (held || settling) && edges.inrange(curedge) && !edges[curedge].side)
 			{
 				pathedge &e = edges[curedge];
 				camside = yawgap(edgecamyaw(e, pathat, 1), pathcamyaw) <= yawgap(edgecamyaw(e, pathat, -1), pathcamyaw) ? 1 : -1;
 			}
 			static bool washeld = false;
-			if(washeld && !held && edges.inrange(curedge))
+			if(washeld && !held && curview != VIEW_SIDE && edges.inrange(curedge) && !edges[curedge].side)
 			{
 				pathedge &e = edges[curedge];
 				camside = yawgap(edgecamyaw(e, pathat, 1), pathcamyaw) <= yawgap(edgecamyaw(e, pathat, -1), pathcamyaw) ? 1 : -1;
-				// a street: its own side or the other, on the next stretches too
-				if(e.side || movecamleft) lookflip = camside == (e.side ? e.side : 1) ? 1 : -1;
 				want = edgecamyaw(e, pathat, camside);
 			}
 			washeld = held;
@@ -1345,7 +1350,6 @@ namespace view
 		// away from the camera, and the stretch along it the camera sees
 		vec2 stripnormal(0, 0), stripalong(0, 0);
 		float stripedge = 0, stripat = 0, stripspan = 0;
-		bool stripback = false; // a street seen from its other side
 		if(effectivemove() == 3)
 		{
 			vec cam = vec(camfocus).sub(vec(dir).mul(dist));
@@ -1365,10 +1369,7 @@ namespace view
 				stripnormal = ahead;
 				stripalong = vec2(-ahead.y, ahead.x);
 			}
-			// (a street from the other side: its houses are at the very edge,
-			// and the cut a little outside it would go through them)
-			stripback = edges.inrange(curedge) && curview == VIEW_SIDE && camside != (edges[curedge].side ? edges[curedge].side : 1);
-			stripedge = stripnormal.dot(mid) - keep + (stripback ? camcutback : -camcutmargin);
+			stripedge = stripnormal.dot(mid) - keep - camcutmargin;
 			stripat = stripalong.dot(vec2(d->o));
 			stripspan = 0.6f * dist + 160;
 			// trees and rocks in front of it are never drawn; and while the
@@ -1402,28 +1403,13 @@ namespace view
 			if(!want)
 			{
 				vec feet = vec(d->o).sub(vec(0, 0, d->eyeheight - 4));
-				// (in a street, from the side: whatever hides the player, from
-				// either side of it, its houses on one, what stands in front on
-				// the other; from that side the street's houses, which have
-				// their own zones, are cut too: the cut is at the street's
-				// edge, and takes them whole)
-				if((indoors || curview == VIEW_SIDE) && (between(cam, d->o) || between(cam, feet)) && (stripback || !zonebetween(cam, d->o))) cutseen = lastmillis;
+				if(indoors && (between(cam, d->o) || between(cam, feet)) && !zonebetween(cam, d->o)) cutseen = lastmillis;
 				want = cutseen && lastmillis - cutseen < 500;
 			}
 			// it comes in from the camera, and goes back to it
 			float step = camcuttime > 0 ? float(curtime) / camcuttime : 1;
 			cutamount = want ? min(cutamount + step, 1.0f) : max(cutamount - step, 0.0f);
 			float k = cutamount * cutamount * (3 - 2 * cutamount);
-			// turned by hand to look along the street (pathlook): the cut goes
-			// back to the camera, and from looking across it the other way,
-			// it comes in on the other side; in between, nothing is cut
-			if(edges.inrange(curedge))
-			{
-				vec2 along = edges[curedge].dir(pathat), ahead(dir.x, dir.y);
-				if(!ahead.iszero()) ahead.normalize();
-				float across = clamp((sqrtf(max(1 - along.dot(ahead) * along.dot(ahead), 0.0f)) - 0.5f) / 0.3f, 0.0f, 1.0f);
-				k *= across * across * (3 - 2 * across);
-			}
 			// fixed to the street, not to the camera: the near edge of its
 			// strip, in the stretch of it the camera sees, coming in from
 			// where the camera is (step 2 of the view's modes)
