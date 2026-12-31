@@ -544,6 +544,7 @@ struct batchedmodel
     };
     dynent *d;
     int next;
+    int rows; // its world matrix's rows in instancerowcache, once worked out (instancing), or -1
 };
 struct modelbatch
 {
@@ -554,8 +555,13 @@ static vector<batchedmodel> batchedmodels;
 static vector<modelbatch> batches;
 static vector<modelattach> modelattached;
 
+// the rows of the batched models' world matrices, worked out once a frame
+// for each, though drawn in several passes (the sun's shadow's splits)
+static vector<vec4> instancerowcache;
+
 void resetmodelbatches()
 {
+    instancerowcache.setsize(0);
     batchedmodels.setsize(0);
     batches.setsize(0);
     modelattached.setsize(0);
@@ -695,9 +701,14 @@ static void flushinstances(model *m)
             vec4 *data = instancedata.pad(animmodel::INSTANCESIZE*kept.length());
             loopv(kept)
             {
-                const batchedmodel &b = batchedmodels[kept[i]];
+                batchedmodel &b = batchedmodels[kept[i]];
+                if(b.rows < 0 || b.rows + 3 > instancerowcache.length())
+                {
+                    b.rows = instancerowcache.length();
+                    m->instancerows(b.pos, b.yaw, b.pitch, b.roll, b.sizescale, instancerowcache.pad(3));
+                }
                 vec4 *copy = &data[animmodel::INSTANCESIZE*i];
-                m->instancerows(b.pos, b.yaw, b.pitch, b.roll, b.sizescale, copy);
+                memcpy(copy, &instancerowcache[b.rows], 3*sizeof(vec4));
                 copy[3] = b.colorscale;
             }
             if(k) GLOBALPARAMF(viewcutparams, 0, 0, 0);
@@ -1188,6 +1199,7 @@ void rendermapmodel(int idx, int anim, const vec &o, float yaw, float pitch, flo
     b.visible = visible;
     b.d = NULL;
     b.attached = -1;
+    b.rows = -1;
     addbatchedmodel(m, b, batchedmodels.length()-1);
 }
 
@@ -1278,6 +1290,7 @@ hasboundbox:
     b.visible = 0;
     b.d = d;
     b.attached = a ? modelattached.length() : -1;
+    b.rows = -1;
     if(a) for(int i = 0;; i++) { modelattached.add(a[i]); if(!a[i].tag) break; }
     addbatchedmodel(m, b, batchedmodels.length()-1);
 }

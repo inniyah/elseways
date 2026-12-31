@@ -4354,11 +4354,21 @@ void renderradiancehints()
     shadowbias = rsm.lightview.project_bb(worldmin, worldmax);
     shadowradius = fabs(rsm.lightview.project_bb(worldmax, worldmin));
 
-    findshadowvas();
-    findshadowmms();
+    // What it is drawn from is found and readied only when it is drawn: when
+    // what moves counts (rhdyntex, rhdynmm), to know where it is, every
+    // frame; otherwise only when the cache is out of date (as the camera
+    // goes far enough). Every frame, it was all the map models the sun
+    // lights, each readied, for nothing most frames (1 to 2 ms in a wood).
+    bool dynamic = rhdyntex || rhdynmm, found = false;
+    if(dynamic)
+    {
+        findshadowvas();
+        findshadowmms();
 
-    shadowmaskbatchedmodels(false);
-    batchshadowmapmodels();
+        shadowmaskbatchedmodels(false);
+        batchshadowmapmodels();
+        found = true;
+    }
 
     rh.prevdynmin = rh.dynmin;
     rh.prevdynmax = rh.dynmax;
@@ -4369,6 +4379,15 @@ void renderradiancehints()
 
     if(rhforce || rh.prevdynmin.z < rh.prevdynmax.z || rh.dynmin.z < rh.dynmax.z || !rh.allcached())
     {
+        if(!found)
+        {
+            findshadowvas();
+            findshadowmms();
+
+            shadowmaskbatchedmodels(false);
+            batchshadowmapmodels();
+        }
+
         if(inoq)
         {
             glColorMask(GL_TRUE, GL_TRUE, GL_TRUE, GL_TRUE);
