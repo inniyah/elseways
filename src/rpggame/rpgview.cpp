@@ -105,6 +105,7 @@ namespace view
 	FVAR(interiorstorey, 0, 0, 1024);
 	FVAR(interiorstoreytime, 1, 250, 10000); // how quickly the cut follows the player up and down stairs
 	FVAR(interiorstoreyopen, 0, 256, 4096);  // from how high above it the cut comes down, going in under a roof
+	FVAR(interiorcamunder, 0, 24, 1024);    // the camera turned down under the cut: how far under it the cut is gone (0: it stays)
 
 	// map: the whole world from high up, to go about it or to travel; its
 	// way round stays as it was (it doesn't turn with the player, so that
@@ -1601,9 +1602,20 @@ namespace view
 			float want = cutfloor(d, 24, 2) + vs.storey;
 			if(storeyz < -1e5f || fabs(want - storeyz) > 512) storeyz = want;
 			else storeyz += (want - storeyz) * (1 - expf(-float(curtime) / interiorstoreytime));
-			if(storeyopen < 1)
+			// the camera turned down by hand under the cut: it is inside the
+			// storey, with nothing over the player to take away; the cut goes
+			// up out of the way as it goes down (all of it once it is
+			// interiorcamunder under it), and comes down again as it rises
+			float under = 0;
+			if(interiorcamunder > 0)
 			{
-				float k = storeyopen * storeyopen * (3 - 2 * storeyopen);
+				under = clamp((storeyz + 4 - campos.z) / interiorcamunder, 0.0f, 1.0f);
+				under = under * under * (3 - 2 * under);
+			}
+			float open = max(storeyopen, under);
+			if(open < 1)
+			{
+				float k = open * open * (3 - 2 * open);
 				viewcut = 1e5f;
 				// in a building in a street or in the world (a movezone): no
 				// further than its far side, from the camera, level. What is
