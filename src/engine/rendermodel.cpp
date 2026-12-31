@@ -641,6 +641,8 @@ static inline void renderbatchedmodel(model *m, const batchedmodel &b)
 // shadows are drawn anew, to compare
 VARFP(modelinstancing, 0, 1, 1, { extern void clearshadowcache(); clearshadowcache(); });
 VAR(modelinstancemin, 1, 2, 1000);  // fewer copies of a model than this go one by one
+// in the shadows' maps too (the sun's, the lights', the bounced light's), or only in the view
+VARF(modelinstanceshadows, 0, 1, 1, { extern void clearshadowcache(); clearshadowcache(); });
 
 // what the last frame drew of the map models in view (the g-buffer, not
 // shadows): one by one, and in how many calls how many copies at once
@@ -668,7 +670,7 @@ static void startinstances(const modelbatch &b)
     instancing[0].setsize(0);
     instancing[1].setsize(0);
     int anim = instancedanim();
-    instanceanim = modelinstancing && b.flags&MDL_MAPMODEL && b.m->caninstance(anim) ? anim : -1;
+    instanceanim = modelinstancing && (modelinstanceshadows || !shadowmapping) && b.flags&MDL_MAPMODEL && b.m->caninstance(anim) ? anim : -1;
 }
 
 // one of the batch: kept to be drawn with the rest, if it can be
