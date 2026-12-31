@@ -1668,10 +1668,27 @@ namespace view
 	// a test (tools/test_view.py) rather than the keyboard: FWD 1 up, -1
 	// down, SIDE 1 right, -1 left, 0 none. movekeys 0 0 lets go
 	// how far the player means to go: 1 the keys, or the gamepad's left
-	// stick as far as it is tilted (0 to 1); for moving more or less fast,
-	// later (r_movetilt reads it)
+	// stick as far as it is tilted (0 to 1): walking or running (tiltspeed;
+	// r_movetilt reads it)
 	static float movetilt = 0;
 	ICOMMAND(r_movetilt, "", (), floatret(movetilt));
+
+	// How fast the player goes by how far the stick is tilted (movetilt), its
+	// full speed being maxspeed (the keys: full speed). A little, walking:
+	// from half walkspeed up to walkspeed, the stick to stickwalk; further,
+	// from a jog (jogspeed) to full speed, a run. In between no one goes: the
+	// animations have nothing for it (a walk in fast motion, or a jog in slow
+	// motion), as people walk fast rather than jog slowly.
+	FVARP(stickwalk, 0.1f, 0.6f, 0.95f);
+	FVARP(walkspeed, 1, 13, 1000);
+	FVARP(jogspeed, 1, 34, 1000);
+	float tiltspeed(float maxspeed)
+	{
+		if(movetilt <= 0 || movetilt >= 1) return maxspeed;
+		if(movetilt < stickwalk) return min(maxspeed, walkspeed * (0.5f + 0.5f * movetilt / stickwalk));
+		float jog = min(jogspeed, maxspeed);
+		return jog + (maxspeed - jog) * (movetilt - stickwalk) / (1 - stickwalk);
+	}
 
 	// movedir DX DY: the player goes that way in the world, whatever the
 	// keys and the view say (a script walking the player somewhere, a test);
@@ -1713,8 +1730,8 @@ namespace view
 		int fwd = profile == 2 ? 0 : int(d->k_up) - int(d->k_down),
 		    side = int(d->k_right) - int(d->k_left);
 		// The gamepad's left stick, analog: any way, not only the eight of
-		// the keys, and how far it is tilted (movetilt, for moving more or
-		// less fast: kept for later, the player goes at full speed now). The
+		// the keys, and how far it is tilted (movetilt: walking or running,
+		// tiltspeed). The
 		// eight ways are still what fwd and side say, so that a way held
 		// keeps the player going on while the camera swings round
 		float stickx = 0, sticky = 0;

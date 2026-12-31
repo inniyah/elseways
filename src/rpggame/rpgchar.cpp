@@ -492,6 +492,7 @@ void rpgchar::update()
 	else
 	{
 		getspeeds(maxspeed, jumpvel);
+		if(this == game::player1) maxspeed = view::tiltspeed(maxspeed); // walking or running, by the stick
 		mana =   min<float>(base.getmaxmp(),   mana + (base.getmpregen() * curtime / 1000.0f));
 		health = min<float>(base.getmaxhp(), health + (base.gethpregen() * curtime / 1000.0f));
 

@@ -400,6 +400,7 @@ namespace rules
 namespace view
 {
 	extern int camprofile;
+	extern float tiltspeed(float maxspeed); // the player's speed by the gamepad's left stick
 	extern void reset();
 	extern void newmap();
 	extern void defaults();
