@@ -2276,7 +2276,11 @@ int calcbbcsmsplits(const ivec &bbmin, const ivec &bbmax)
             if(omax.dist(p) < 0) { mask &= ~(1<<i); goto nextsplit; }
             if(omin.dist(p) < 0) goto notinside;
         }
-        mask &= (2<<i)-1;
+        // wholly in this map: not in those further out, which it is
+        // never looked up in; unless the maps are mixed where they meet
+        // (csmblend), in the next's
+        if(csmblend <= 0) { mask &= (2<<i)-1; break; }
+        mask &= (4<<i)-1;
         break;
     notinside:
         while(++k < 4)
@@ -2305,7 +2309,11 @@ int calcspherecsmsplits(const vec &center, float radius)
             if(dist < -radius) { mask &= ~(1<<i); goto nextsplit; }
             if(dist < radius) goto notinside;
         }
-        mask &= (2<<i)-1;
+        // wholly in this map: not in those further out, which it is
+        // never looked up in; unless the maps are mixed where they meet
+        // (csmblend), in the next's
+        if(csmblend <= 0) { mask &= (2<<i)-1; break; }
+        mask &= (4<<i)-1;
         break;
     notinside:
         while(++k < 4)
