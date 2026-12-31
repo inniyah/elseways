@@ -1,4 +1,4 @@
-# The control channel of Harmos
+# The control channel of Elseways
 
 Tools outside the game (a console, panels, editors) talk to a running game
 through its control channel: a TCP connection, lines of JSON. The game
@@ -10,14 +10,14 @@ say so.
 
 ## Starting it
 
-    ./harmos.sh --control            # listens on 127.0.0.1:28790
-    ./harmos.sh --control=28800      # another port
+    ./ews.sh --control            # listens on 127.0.0.1:28790
+    ./ews.sh --control=28800      # another port
 
 or from the game's console: `/controllisten [PORT]`, `/controlstop`, and
 `(controlport)` for the port it listens on (0: none). It listens on
 127.0.0.1 only: tools on the same machine. At most 8 tools at once.
 
-The reference client is `tools/control/harmos_control.py` (Python, standard
+The reference client is `tools/control/ews_control.py` (Python, standard
 library only). On it, `tools/control/console.py` is a console, and
 `tools/control/panel.py` a panel (PySide6: `pip install PySide6-Essentials`)
 with the console, the variables and the maps, built from Tiled and loaded:
@@ -52,7 +52,7 @@ the game for as long as it takes, as it would from the console.
 
 On connecting, the game sends:
 
-    {"event": "hello", "protocol": 0, "engine": "Harmos", "version": "0.2.0",
+    {"event": "hello", "protocol": 0, "engine": "Elseways", "version": "0.2.0",
      "capabilities": ["exec", "get", "set", "list", "subscribe", "console", "var", "map",
                       "dev", "meter"]}
 

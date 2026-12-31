@@ -91,7 +91,7 @@ import time
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
-import harmosmap as lm
+import ewsmap as lm
 import materials
 import tiled
 import tiled_actors
@@ -1058,7 +1058,7 @@ def register(root, name, out=print):
     """Add the map to games/elseways/game.lua, if it isn't there: the game
     runs the path level's script on it (without it, nothing sets the paths'
     movement up: the player only goes left and right). ROOT's, or, made in
-    the game's home (~/.harmos, which has none), the repository's, which the
+    the game's home (~/.ews, which has none), the repository's, which the
     game reads then."""
     path = os.path.join(root, "games", "elseways", "game.lua")
     if not os.path.exists(path):

@@ -5,8 +5,8 @@ only there.
 
     python3 tools/test_view.py BINARY [--root DIR] [--shots DIR] [--visible] [--set NAME VALUE]
 
-BINARY is the game (harmos64.bin, a build with the control channel: the
-developers' build, HARMOS_DEV). It runs with the repository as its data
+BINARY is the game (ews64.bin, a build with the control channel: the
+developers' build, EWS_DEV). It runs with the repository as its data
 (--root), a home of its own in a temporary folder, into which the tools of
 tools/ make the maps it walks (county, castle and the buildings they use),
 and under xvfb-run unless --visible. Close any other game first: the
@@ -40,7 +40,7 @@ import time
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(HERE, "control"))
-import harmos_control as hc  # noqa: E402
+import ews_control as hc  # noqa: E402
 
 MAXSPEED = 700.0   # units a second, the camera outside a change of view
 MAXTURN = 240.0    # degrees a second, its way round
@@ -132,7 +132,7 @@ def start(binary, root, home, visible):
         except Exception:
             client = None
     if not client:
-        sys.exit("no control channel: a build with HARMOS_DEV, and no other game running")
+        sys.exit("no control channel: a build with EWS_DEV, and no other game running")
     return game, client
 
 
@@ -204,7 +204,7 @@ def main(argv):
                     help="a variable of the game, before the walks (viewblendtime 0, say)")
     args = ap.parse_args(argv)
 
-    home = tempfile.mkdtemp(prefix="harmos-view-")
+    home = tempfile.mkdtemp(prefix="ews-view-")
     print("making the maps in %s ..." % home)
     make_maps(home)
     game, client = start(os.path.abspath(args.binary), os.path.abspath(args.root), home, args.visible)

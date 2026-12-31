@@ -72,7 +72,7 @@ import sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
-import harmosmap as lm
+import ewsmap as lm
 import materials
 import tiled
 import tiled_world as tw

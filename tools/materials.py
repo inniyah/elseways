@@ -14,7 +14,7 @@ legacy has the textures that came with Lamiae.
 The slots come after the art config's own (one per "texture 0" line), in the
 order they are first asked for. materials.names() lists them all, with what
 each is; materials.info(name) tells whether it is see-through (alpha: its
-cubes need harmosmap.MAT_ALPHA) or glows; materials.textures(name) gives its
+cubes need ewsmap.MAT_ALPHA) or glows; materials.textures(name) gives its
 colour and normal maps, for what isn't cubes (the ground's mesh).
 """
 

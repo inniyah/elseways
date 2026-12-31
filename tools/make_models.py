@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Make the map models of harmos that are made of simple shapes: windows to
+"""Make the map models of ews that are made of simple shapes: windows to
 put on walls, with a wooden frame, a stone sill and lintel, and panes that
 glow (lit windows at night: the day and night script turns their glow up
 and down with daynight_modelglow).

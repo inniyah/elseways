@@ -162,7 +162,7 @@ void toggleedit(bool force)
         if(!isconnected()) return;
         if(player->state!=CS_ALIVE && player->state!=CS_DEAD && player->state!=CS_EDITING) return; // do not allow dead players to edit to avoid state confusion
         if(!game::allowedittoggle()) return;         // not in most multiplayer modes
-        if(!HARMOS_DEV && !editmode) return;         // no edit mode in a build for players
+        if(!EWS_DEV && !editmode) return;         // no edit mode in a build for players
     }
     if(!(editmode = !editmode))
     {

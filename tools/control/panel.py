@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
-"""A panel for Harmos, outside the game, for another monitor: the game's
+"""A panel for Elseways, outside the game, for another monitor: the game's
 console, its variables, and its maps, built from Tiled and loaded.
 
-    ./harmos.sh --control
+    ./ews.sh --control
     python3 tools/control/panel.py [--port PORT] [--host HOST] [--root DIR]
 
   Console    what the game says, and a line to type CubeScript into
@@ -36,7 +36,7 @@ import time
 import xml.etree.ElementTree as ET
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-import harmos_control as hc
+import ews_control as hc
 
 from PySide6.QtCore import QObject, QProcess, QSortFilterProxyModel, QStringListModel, Qt, Signal
 from PySide6.QtGui import QColor, QFont, QStandardItem, QStandardItemModel, QTextCursor
@@ -463,7 +463,7 @@ class MapsTab(QWidget):
 
     def scan(self):
         names = set()
-        for base in (self.root, os.path.expanduser("~/.harmos")):
+        for base in (self.root, os.path.expanduser("~/.ews")):
             d = os.path.join(base, "games", "elseways", "maps")
             if os.path.isdir(d):
                 names.update(os.path.splitext(f)[0] for f in os.listdir(d) if f.endswith(".ogz"))
@@ -648,7 +648,7 @@ class Panel(QMainWindow):
     def __init__(self, game, root):
         super().__init__()
         self.game = game
-        self.setWindowTitle("Harmos panel")
+        self.setWindowTitle("Elseways panel")
         self.console = ConsoleTab(game)
         self.vars = VariablesTab(game)
         self.maps = MapsTab(game, root)
@@ -700,7 +700,7 @@ class Panel(QMainWindow):
 
 
 def main(argv):
-    ap = argparse.ArgumentParser(description="A panel for Harmos, outside the game.")
+    ap = argparse.ArgumentParser(description="A panel for Elseways, outside the game.")
     ap.add_argument("--host", default=hc.DEFAULT_HOST)
     ap.add_argument("--port", type=int, default=hc.DEFAULT_PORT)
     ap.add_argument("--root", default=ROOT, help="the repository, where maps are built (%(default)s)")

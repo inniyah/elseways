@@ -1,29 +1,29 @@
 #!/usr/bin/env bash
-# HARMOS_DIR should refer to the directory in which harmos is placed, the default should be good enough.
-#HARMOS_DIR=~/harmos
-#HARMOS_DIR=/usr/local/harmos
-HARMOS_DIR="$(dirname "$(readlink -f "$0")")"
+# EWS_DIR should refer to the directory in which ews is placed, the default should be good enough.
+#EWS_DIR=~/ews
+#EWS_DIR=/usr/local/ews
+EWS_DIR="$(dirname "$(readlink -f "$0")")"
 
-HARMOS_OPTIONS=""
-HARMOS_HOME="${HOME}/.harmos"
-HARMOS_SUFFIX=".bin"
-HARMOS_EXEC=""
-HARMOS_PLATFORM=""
-HARMOS_MAKEFILE="Makefile"
+EWS_OPTIONS=""
+EWS_HOME="${HOME}/.ews"
+EWS_SUFFIX=".bin"
+EWS_EXEC=""
+EWS_PLATFORM=""
+EWS_MAKEFILE="Makefile"
 forced=1
 
 case $(uname -s) in
 Linux)
-    HARMOS_PLATFORM="unix"
+    EWS_PLATFORM="unix"
     ;;
 FreeBSD)
-    HARMOS_PLATFORM="bsd"
+    EWS_PLATFORM="bsd"
     ;;
 SunOS)
-	HARMOS_PLATFORM="sun"
+	EWS_PLATFORM="sun"
 	;;
 *)
-    HARMOS_PLATFORM="unk"
+    EWS_PLATFORM="unk"
     ;;
 esac
 
@@ -38,7 +38,7 @@ x86_64|amd64)
 *)
 	MACHINE_BIT=64
 	echo "Your platform ($(uname -m)) is unknown, assuming 64bit."
-	echo "please report it to the Harmos developers"
+	echo "please report it to the Elseways developers"
 	echo "\nPress Enter to continue"
 	read -r
 	;;
@@ -49,8 +49,8 @@ do
 	case $1 in
 		"-h"|"-?"|"-help"|"--help")
 			echo ""
-			echo "Harmos Launching Script"
-			echo "Example: ./harmos.sh --debug -t1"
+			echo "Elseways Launching Script"
+			echo "Example: ./ews.sh --debug -t1"
 			echo ""
 			echo "   Script Arguments"
 			echo "  -h|-?|-help|--help	show this help message"
@@ -64,10 +64,10 @@ do
 			echo ""
 			echo "  --debug		starts the debug build(s) inside GDB"
 			echo "			note that all arguments passed to this script will be"
-			echo "			passed to harmos when 'run' is invokved in gdb."
+			echo "			passed to ews when 'run' is invokved in gdb."
 			echo ""
 			echo "   Engine Options"
-			echo "  -u<string>		use <string> as the home directory (default: ${HARMOS_HOME})"
+			echo "  -u<string>		use <string> as the home directory (default: ${EWS_HOME})"
 			echo "  -k<string>		mounts <string> as a package directory"
 			echo "  -f<num>		sets fullscreen to <num>"
 			echo "  -d<num>		runs a dedicated server (0), or a listen server (1)"
@@ -91,7 +91,7 @@ do
 
 	case $tag in
 		"-u")
-			HARMOS_HOME="$argument"
+			EWS_HOME="$argument"
 		;;
 		"--")
 			case $argument in
@@ -104,29 +104,29 @@ do
 				forced=0
 			;;
 			"force-unix")
-				HARMOS_PLATFORM="unix"
+				EWS_PLATFORM="unix"
 				forced=0
 			;;
 			"force-bsd")
-				HARMOS_PLATFORM="bsd"
+				EWS_PLATFORM="bsd"
 				forced=0
 			;;
 			"force-sunos")
-				HARMOS_PLATFORM="sun"
+				EWS_PLATFORM="sun"
 				forced=0
 			;;
 			"debug")
-				HARMOS_SUFFIX=".dbg"
-				HARMOS_EXEC="gdb --args"
-				HARMOS_MAKEFILE="Makefile.debug"
+				EWS_SUFFIX=".dbg"
+				EWS_EXEC="gdb --args"
+				EWS_MAKEFILE="Makefile.debug"
 			;;
 			*)
-				HARMOS_OPTIONS+=" \"$tag$argument\""
+				EWS_OPTIONS+=" \"$tag$argument\""
 			;;
 			esac
 		;;
 		*)
-			HARMOS_OPTIONS+=" \"$tag$argument\""
+			EWS_OPTIONS+=" \"$tag$argument\""
 		;;
 	esac
 
@@ -134,15 +134,15 @@ do
 done
 
 function build {
-	echo "${HARMOS_DIR}/bin/${HARMOS_PLATFORM}/harmos${MACHINE_BIT}${HARMOS_SUFFIX} does not exist"
-	echo "Harmos will attempt to compile one by executing the following command."
-	echo "	make -C src -f ${HARMOS_MAKEFILE} install"
+	echo "${EWS_DIR}/bin/${EWS_PLATFORM}/ews${MACHINE_BIT}${EWS_SUFFIX} does not exist"
+	echo "Elseways will attempt to compile one by executing the following command."
+	echo "	make -C src -f ${EWS_MAKEFILE} install"
 	echo ""
 	echo "Please make sure the SDL3, SDL3_image, SDL3_mixer, and zlib *Development* libraries are available."
 	echo "Press Enter to proceed or Ctrl-C to abort."
 
 	read -r
-	make -C src -f ${HARMOS_MAKEFILE} install
+	make -C src -f ${EWS_MAKEFILE} install
 	if [ $? -ne 0 ]
 	then
 		echo "compilation failed"
@@ -154,22 +154,22 @@ function build {
 
 function failed {
 	echo ""
-	echo "\"${HARMOS_DIR}/bin/${HARMOS_PLATFORM}/harmos${MACHINE_BIT}${HARMOS_SUFFIX}\" does not exist and the program is unable to launch as a result."
+	echo "\"${EWS_DIR}/bin/${EWS_PLATFORM}/ews${MACHINE_BIT}${EWS_SUFFIX}\" does not exist and the program is unable to launch as a result."
 	echo "This is typically due to there not being an available build for your system."
 	echo ""
 	echo "If you believe this is in error, try some combination of the --force flags or if not,"
 	echo "make sure that you have the sdl3, sdl3-image, sdl3-mixer, lua5.4 and zlib DEVELOPMENT libraries installed."
-	echo "Then execute \"make -C ${HARMOS_DIR}/src install\" before trying this script again."
+	echo "Then execute \"make -C ${EWS_DIR}/src install\" before trying this script again."
 	echo ""
 	exit 1
 }
 
 function run {
-	cd "${HARMOS_DIR}"
+	cd "${EWS_DIR}"
 
-	if [ -a "bin/${HARMOS_PLATFORM}/harmos${MACHINE_BIT}${HARMOS_SUFFIX}" ]
+	if [ -a "bin/${EWS_PLATFORM}/ews${MACHINE_BIT}${EWS_SUFFIX}" ]
 	then
-		eval ${HARMOS_EXEC} "./bin/${HARMOS_PLATFORM}/harmos${MACHINE_BIT}${HARMOS_SUFFIX}" "-u${HARMOS_HOME}" ${HARMOS_OPTIONS}
+		eval ${EWS_EXEC} "./bin/${EWS_PLATFORM}/ews${MACHINE_BIT}${EWS_SUFFIX}" "-u${EWS_HOME}" ${EWS_OPTIONS}
 	else
 		if [ $1 -ne 1 ]
 		then

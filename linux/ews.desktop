@@ -1,9 +1,9 @@
 [Desktop Entry]
-Comment=Harmos RolePlaying Game Engine
-GenericName=Harmos
-Name=Harmos
-Icon=harmos
-Exec=harmos
+Comment=Elseways RolePlaying Game Engine
+GenericName=Elseways
+Name=Elseways
+Icon=ews
+Exec=ews
 Type=Application
 Categories=Applications;Game;
 # this is actually a workaround for bugs in the window managers

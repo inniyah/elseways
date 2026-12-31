@@ -7,7 +7,7 @@ media/models/.
     python3 tools/make_character.py tools/characters/NAME/character.yaml ROOT
 
 ROOT is where it goes (the repository, or your home folder for the engine,
-~/.harmos). The manifest is autorig's (tools/autorig/autorig/assetbuild.py:
+~/.ews). The manifest is autorig's (tools/autorig/autorig/assetbuild.py:
 mesh, rig: a saved .npz, or {template: ...} / {family: ...} to compute it,
 height, animations, license, attribution), and engine: for the game:
 
@@ -39,7 +39,7 @@ texture, copied next to it.
 The game's animations not given take autorig's humanoid ones (the
 Quaternius clips) when the character has them. The hands, head and feet are
 tags for what it holds and wears (tag_rhand...). The rig, when computed,
-and the GLB are kept in a cache (~/.cache/harmos-characters), made again
+and the GLB are kept in a cache (~/.cache/ews-characters), made again
 only when what they come from changes.
 """
 
@@ -391,7 +391,7 @@ def build(manifest, root, cache=None, out=print):
     from autorig import assetbuild as ab
     m = ab.Manifest(manifest)
     eng = m.engine
-    cache = cache or os.path.join(os.path.expanduser("~"), ".cache", "harmos-characters")
+    cache = cache or os.path.join(os.path.expanduser("~"), ".cache", "ews-characters")
     work = os.path.join(cache, m.name)
     os.makedirs(work, exist_ok=True)
     rig = m.rig_file
@@ -476,7 +476,7 @@ def main(argv):
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     ap.add_argument("manifest")
     ap.add_argument("root")
-    ap.add_argument("--cache", help="where the rig and the GLB are kept (~/.cache/harmos-characters)")
+    ap.add_argument("--cache", help="where the rig and the GLB are kept (~/.cache/ews-characters)")
     a = ap.parse_args(argv)
     build(a.manifest, a.root, a.cache)
 

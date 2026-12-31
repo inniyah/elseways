@@ -1,6 +1,6 @@
-"""Read, edit and write Harmos maps (.ogz) from Python.
+"""Read, edit and write Elseways maps (.ogz) from Python.
 
-    import harmosmap as lm
+    import ewsmap as lm
 
     m = lm.Map.load("games/default/maps/village.ogz")
     print(m.worldsize, len(m.entities), m.vars.get("sunlight"))
@@ -16,11 +16,11 @@ Two layers:
 * A faithful one. Loading and saving a map gives back the same bytes:
   header, world variables, entities, texture slot settings, the octree with
   its precomputed surfaces, and the precalculated visibility (PVS) and
-  texture blending kept as they were. Harmos maps (MLAM versions 4 to 6,
+  texture blending kept as they were. Elseways maps (MLAM versions 4 to 6,
   saved as 6: materials of 32 bits, in a palette with the names of the kinds
   of water, lava and glass of their own, kind())
   and Tesseract maps (TMAP version 1) are supported, each saved in its own
-  format; to turn a Tesseract map into a Harmos one, load it in the engine
+  format; to turn a Tesseract map into an Elseways one, load it in the engine
   and run /savemap.
 
 * An editing one: fill, carve, set_material and set_texture work on boxes,
@@ -175,7 +175,7 @@ ENTITY_NAMES = {v: k for k, v in ENTITY_TYPES.items()}
 # faces of a cube, in the engine's order
 FACE_NAMES = ("-x", "+x", "-y", "+y", "-z", "+z")
 
-HARMOS_VERSION = 6   # 5: materials of 32 bits, in a palette; 6: with the names of their kinds
+EWS_VERSION = 6   # 5: materials of 32 bits, in a palette; 6: with the names of their kinds
 TESSERACT_VERSION = 1
 
 _EMPTY, _SOLID, _NORMAL = 1, 2, 3
@@ -307,7 +307,7 @@ class Map:
 
     def __init__(self):
         self.magic = b"MLAM"
-        self.version = HARMOS_VERSION
+        self.version = EWS_VERSION
         self.palette = None     # as loaded: the map's palette of materials (version 5 on)
         self.worldsize = 1024
         self.vars = {}          # world variables: int, float or str values
@@ -353,9 +353,9 @@ class Map:
         m.magic = r.take(4)
         if m.magic == b"MLAM":
             m.version = r.unpack("<i")
-            if m.version not in (4, 5, HARMOS_VERSION):
-                raise MapError("Harmos map version %d is not supported (only 4 to %d); "
-                               "load and save it in the engine first" % (m.version, HARMOS_VERSION))
+            if m.version not in (4, 5, EWS_VERSION):
+                raise MapError("Elseways map version %d is not supported (only 4 to %d); "
+                               "load and save it in the engine first" % (m.version, EWS_VERSION))
         elif m.magic == b"TMAP":
             m.version = r.unpack("<i")
             if m.version != TESSERACT_VERSION:
@@ -421,7 +421,7 @@ class Map:
                 m.palette.append(v)
         m.root = m._read_children(r, m.worldsize >> 1)
         if m.magic == b"MLAM":
-            m.version = HARMOS_VERSION    # saved as it is now
+            m.version = EWS_VERSION    # saved as it is now
 
         if m.numpvs > 0:
             start = r.pos
@@ -579,7 +579,7 @@ class Map:
         for kind, value in self.vslots:
             put(struct.pack("<i", -value) if kind == "skip" else value)
 
-        # the palette of materials (Harmos, version 5); each cube's material
+        # the palette of materials (Elseways, version 5); each cube's material
         # is its number in it. Tesseract's maps keep them as they were
         if tess:
             self._matindex = None
@@ -1196,7 +1196,7 @@ class TerrainMesh:
         t.material("textures/legacy/pk02/pk02_sand01_C.png", lambda x, y, z, slope: z < 150)
         t.material("textures/legacy/blindabuser/ba_rock_new.png", lambda x, y, z, slope: slope > 25)
         t.material("textures/legacy/blindabuser/ba_grass_new.png")       # everything else
-        models = t.write("/path/to/harmos", "generated/mymap")
+        models = t.write("/path/to/ews", "generated/mymap")
         m.add_models(models)            # and mapmodel_cfg(models) in the -art.cfg
 
     height takes world x and y and returns world z. The area is cut in tiles
@@ -1542,7 +1542,7 @@ class TerrainMesh:
 
         nx, ny = w // self.grid, h // self.grid
         s = self.texscale
-        lines = ["# terrain tile at (%d, %d), written by harmosmap.TerrainMesh" % (ox, oy)]
+        lines = ["# terrain tile at (%d, %d), written by ewsmap.TerrainMesh" % (ox, oy)]
         for j in range(ny + 1):
             for i in range(nx + 1):
                 x, y = ox + i * self.grid, oy + j * self.grid

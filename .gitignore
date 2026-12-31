@@ -14,7 +14,7 @@
 *.kate-swp
 
 # and generated files
-src/windows/harmos.depend
+src/windows/ews.depend
 
 # and some misc text formats
 *.diff

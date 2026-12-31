@@ -369,7 +369,7 @@ namespace rpgscript
 			if(DEBUG_VSCRIPT) DEBUGF("new depth is %i", stack.length());
 		}
 		else
-			ERRORF("Harmos just tried to pop the reference stack, but it is too shallow (stack.length <= 1)");
+			ERRORF("Elseways just tried to pop the reference stack, but it is too shallow (stack.length <= 1)");
 	}
 
 	ICOMMAND(r_stack, "e", (uint *body),

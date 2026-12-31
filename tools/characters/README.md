@@ -5,11 +5,11 @@ saved, its rig (`NAME_weights.npz` and `NAME.yaml`). Made into the game's
 models by `tools/make_character.py` (see `tools/README.md`, "Characters
 from a mesh: autorig"):
 
-    python3 tools/make_character.py tools/characters/male/character.yaml ~/.harmos
+    python3 tools/make_character.py tools/characters/male/character.yaml ~/.ews
 
 Both are made into the repository too (`media/models/elseways/characters/`,
 with `.` as the root), as the game's townsfolk wear them: made again
-there when their manifest changes. A copy in `~/.harmos` goes first.
+there when their manifest changes. A copy in `~/.ews` goes first.
 
 - `mannequin`: Quaternius, Universal Animation Library (Standard), CC0.
 - `male`: "Low poly human male", VideroBoy, CC0

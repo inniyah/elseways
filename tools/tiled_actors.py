@@ -2,7 +2,7 @@
 is the game's Lua (docs/actors.md). Shared by tools/tiled_side.py,
 tiled_building.py and tiled_world.py.
 
-Object classes (harmos.tiled-project):
+Object classes (ews.tiled-project):
   critter, item, obstacle, container, platform, trigger
       a point: the entity, made from its definition (critters/NAME.lua,
       items/NAME.lua...), the property definition or else the object's name.
@@ -25,7 +25,7 @@ def is_actor(kind):
 
 
 class Actors:
-    """Puts a level's actors in a map: m a harmosmap.Map, nprop the tool's
+    """Puts a level's actors in a map: m a ewsmap.Map, nprop the tool's
     reader of properties, problem the tool's exception for a mistake in the
     level."""
 

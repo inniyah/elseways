@@ -16,7 +16,7 @@ settings are kept; the cubes of the ground are taken away.
 
 The map you shaped stays as it was: change it and run this again. Anything
 built of cubes on the ground would be taken as ground too, so build after
-converting (with harmosmap's house(), or in the editor on the new map).
+converting (with ewsmap's house(), or in the editor on the new map).
 """
 
 import os
@@ -24,7 +24,7 @@ import sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(HERE, ".."))
-import harmosmap as lm
+import ewsmap as lm
 
 if len(sys.argv) < 2:
     sys.exit(__doc__)

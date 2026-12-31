@@ -83,7 +83,7 @@ class Manifest:
         self.attribution = d.get("attribution", "")
         self.redistributable = d.get("redistributable", False) not in (False, "false")
         self.animation_groups = list(d.get("animations") or [])
-        # (for the game that loads it: Harmos's tools/make_character.py)
+        # (for the game that loads it: Elseways's tools/make_character.py)
         self.engine = dict(d.get("engine") or {})
 
     def file(self, rel):

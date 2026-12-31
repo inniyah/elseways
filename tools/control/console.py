@@ -1,14 +1,14 @@
 #!/usr/bin/env python3
-"""A console for Harmos, outside the game: what you type runs in the game as
+"""A console for Elseways, outside the game: what you type runs in the game as
 in its own console, and what the game says shows here.
 
-    ./harmos.sh --control            (the game, listening on 127.0.0.1:28790)
+    ./ews.sh --control            (the game, listening on 127.0.0.1:28790)
     python3 tools/control/console.py [--port PORT] [--host HOST]
 
 Lines are CubeScript (map county, camsmooth 250, luacall ...); their
 result, if any, is shown after "=". Tab completes the names of variables,
 commands and aliases. Up and down go through the history
-(kept in ~/.harmos_console_history). If the game isn't there, or goes, it
+(kept in ~/.ews_console_history). If the game isn't there, or goes, it
 waits for it and connects again. Ctrl-D or /quit leaves the console; the
 game goes on.
 """
@@ -20,14 +20,14 @@ import threading
 import time
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-import harmos_control as hc
+import ews_control as hc
 
 try:
     import readline
 except ImportError:          # Windows: no line editing, the rest works
     readline = None
 
-HISTORY = os.path.expanduser("~/.harmos_console_history")
+HISTORY = os.path.expanduser("~/.ews_console_history")
 COLOURS = sys.stdout.isatty() and os.name != "nt"
 KINDS = {"error": "\033[31m", "warn": "\033[33m", "debug": "\033[90m", "echo": "\033[36m"}
 
@@ -140,7 +140,7 @@ class Console:
 
 
 def main(argv):
-    ap = argparse.ArgumentParser(description="A console for Harmos, outside the game.")
+    ap = argparse.ArgumentParser(description="A console for Elseways, outside the game.")
     ap.add_argument("--host", default=hc.DEFAULT_HOST)
     ap.add_argument("--port", type=int, default=hc.DEFAULT_PORT)
     a = ap.parse_args(argv[1:])

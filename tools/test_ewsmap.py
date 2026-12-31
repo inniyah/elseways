@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
-"""Checks for harmosmap.
+"""Checks for ewsmap.
 
-    python3 tools/test_harmosmap.py [maps...]
+    python3 tools/test_ewsmap.py [maps...]
 
 Every map given (by default the ones in games/) must come back byte for byte
 the same after loading and saving. Then a few edits are checked on a new
@@ -18,7 +18,7 @@ import tempfile
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
-import harmosmap as lm
+import ewsmap as lm
 
 
 def roundtrip(path):
@@ -27,7 +27,7 @@ def roundtrip(path):
     m = lm.Map.from_bytes(original)
     again = m.to_bytes()
     if m.magic == b"MLAM" and original[4:8] != again[4:8]:
-        # an older Harmos map is saved as now (version 5: the palette of
+        # an older Elseways map is saved as now (version 5: the palette of
         # materials): the same cubes and materials, and saved again, the same
         m2 = lm.Map.from_bytes(again)
         assert [(c.kind, c.material, c.tex) for *_, c in m.leaves()] == [(c.kind, c.material, c.tex) for *_, c in m2.leaves()], path

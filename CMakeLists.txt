@@ -1,34 +1,34 @@
-# CMake build for Harmos (Linux / *BSD).
+# CMake build for Elseways (Linux / *BSD).
 #
 # Quick start:
 #   cmake -S . -B build
 #   cmake --build build -j
-#   cmake --install build --strip     # installs to bin/<platform>/ for harmos.sh
+#   cmake --install build --strip     # installs to bin/<platform>/ for ews.sh
 #
 # The traditional src/Makefile keeps working; both build systems can coexist.
 
 cmake_minimum_required(VERSION 3.16)
-project(Harmos LANGUAGES C CXX)
+project(Elseways LANGUAGES C CXX)
 
 # ---------------------------------------------------------------------------
 # Options
 # ---------------------------------------------------------------------------
-option(HARMOS_SYSTEM_ENET "Link against the system ENet library instead of the bundled copy" OFF)
-option(HARMOS_PCH "Use precompiled headers" ON)
-option(HARMOS_LTO "Enable link-time optimisation in non-debug builds" ON)
-option(HARMOS_BUILD_TESSFONT "Build the tessfont font conversion tool (needs FreeType)" OFF)
-option(HARMOS_SYSTEM_LUA "Link against the system's Lua 5.4 instead of the bundled copy (src/lua)" OFF)
-# What one makes the game with, left out of a build for players (-DHARMOS_DEV=OFF):
+option(EWS_SYSTEM_ENET "Link against the system ENet library instead of the bundled copy" OFF)
+option(EWS_PCH "Use precompiled headers" ON)
+option(EWS_LTO "Enable link-time optimisation in non-debug builds" ON)
+option(EWS_BUILD_TESSFONT "Build the tessfont font conversion tool (needs FreeType)" OFF)
+option(EWS_SYSTEM_LUA "Link against the system's Lua 5.4 instead of the bundled copy (src/lua)" OFF)
+# What one makes the game with, left out of a build for players (-DEWS_DEV=OFF):
 # the control channel (--control), the command line, edit mode, the debug
 # actions and their keys (config/dev.cfg), the time meter's key
-option(HARMOS_DEV "Build with the developers' tools" ON)
+option(EWS_DEV "Build with the developers' tools" ON)
 
 if(NOT CMAKE_BUILD_TYPE AND NOT CMAKE_CONFIGURATION_TYPES)
     set(CMAKE_BUILD_TYPE Release CACHE STRING "Build type" FORCE)
     set_property(CACHE CMAKE_BUILD_TYPE PROPERTY STRINGS Debug Release RelWithDebInfo MinSizeRel)
 endif()
 
-# Install next to harmos.sh by default, so `cmake --install` behaves like `make install`.
+# Install next to ews.sh by default, so `cmake --install` behaves like `make install`.
 if(CMAKE_INSTALL_PREFIX_INITIALIZED_TO_DEFAULT)
     set(CMAKE_INSTALL_PREFIX "${CMAKE_CURRENT_SOURCE_DIR}" CACHE PATH "Install prefix" FORCE)
 endif()
@@ -48,20 +48,20 @@ set(SRC "${CMAKE_CURRENT_SOURCE_DIR}/src")
 # Platform
 # ---------------------------------------------------------------------------
 if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
-    set(HARMOS_PLATFORM unix)
+    set(EWS_PLATFORM unix)
 elseif(CMAKE_SYSTEM_NAME MATCHES "BSD|DragonFly")
-    set(HARMOS_PLATFORM bsd)
+    set(EWS_PLATFORM bsd)
 elseif(CMAKE_SYSTEM_NAME STREQUAL "SunOS")
-    set(HARMOS_PLATFORM sun)
+    set(EWS_PLATFORM sun)
 else()
-    message(WARNING "Untested platform '${CMAKE_SYSTEM_NAME}'; on Windows use src/windows/harmos.cbp")
-    set(HARMOS_PLATFORM unk)
+    message(WARNING "Untested platform '${CMAKE_SYSTEM_NAME}'; on Windows use src/windows/ews.cbp")
+    set(EWS_PLATFORM unk)
 endif()
 
 if(CMAKE_SIZEOF_VOID_P EQUAL 8)
-    set(HARMOS_BITS 64)
+    set(EWS_BITS 64)
 else()
-    set(HARMOS_BITS 32)
+    set(EWS_BITS 32)
 endif()
 
 # ---------------------------------------------------------------------------
@@ -74,44 +74,44 @@ pkg_check_modules(SDL3_IMAGE REQUIRED IMPORTED_TARGET sdl3-image>=3.2.0)
 pkg_check_modules(SDL3_MIXER REQUIRED IMPORTED_TARGET sdl3-mixer>=3.2.0)
 # Lua 5.4 for game scripts: the bundled copy (src/lua, 5.4.7), or the
 # system's (distributions name its pkg-config file differently)
-if(HARMOS_SYSTEM_LUA)
+if(EWS_SYSTEM_LUA)
     pkg_search_module(LUA REQUIRED IMPORTED_TARGET lua5.4 lua-5.4 lua54 lua>=5.4)
-    add_library(harmos_lua INTERFACE)
-    target_link_libraries(harmos_lua INTERFACE PkgConfig::LUA)
+    add_library(ews_lua INTERFACE)
+    target_link_libraries(ews_lua INTERFACE PkgConfig::LUA)
 else()
-    file(GLOB HARMOS_LUA_SOURCES ${CMAKE_CURRENT_SOURCE_DIR}/src/lua/*.c)
-    add_library(harmos_lua STATIC ${HARMOS_LUA_SOURCES})
-    target_include_directories(harmos_lua PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/src/lua)
+    file(GLOB EWS_LUA_SOURCES ${CMAKE_CURRENT_SOURCE_DIR}/src/lua/*.c)
+    add_library(ews_lua STATIC ${EWS_LUA_SOURCES})
+    target_include_directories(ews_lua PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/src/lua)
     # the os library's POSIX functions; no C modules loaded at run time
     if(UNIX)
-        target_compile_definitions(harmos_lua PRIVATE LUA_USE_POSIX)
+        target_compile_definitions(ews_lua PRIVATE LUA_USE_POSIX)
     endif()
     find_library(MATH_LIBRARY m)
     if(MATH_LIBRARY)
-        target_link_libraries(harmos_lua PUBLIC ${MATH_LIBRARY})
+        target_link_libraries(ews_lua PUBLIC ${MATH_LIBRARY})
     endif()
 endif()
 find_package(ZLIB REQUIRED)
 set(OpenGL_GL_PREFERENCE GLVND)
 find_package(OpenGL REQUIRED)
 
-set(HARMOS_PLATFORM_LIBS "")
-if(HARMOS_PLATFORM STREQUAL "unix")
+set(EWS_PLATFORM_LIBS "")
+if(EWS_PLATFORM STREQUAL "unix")
     find_library(RT_LIBRARY rt)
     if(RT_LIBRARY)
-        list(APPEND HARMOS_PLATFORM_LIBS ${RT_LIBRARY})
+        list(APPEND EWS_PLATFORM_LIBS ${RT_LIBRARY})
     endif()
-elseif(HARMOS_PLATFORM STREQUAL "sun")
-    list(APPEND HARMOS_PLATFORM_LIBS socket nsl)
+elseif(EWS_PLATFORM STREQUAL "sun")
+    list(APPEND EWS_PLATFORM_LIBS socket nsl)
 endif()
 
 # ---------------------------------------------------------------------------
 # ENet (bundled or system)
 # ---------------------------------------------------------------------------
-if(HARMOS_SYSTEM_ENET)
+if(EWS_SYSTEM_ENET)
     pkg_check_modules(ENET REQUIRED IMPORTED_TARGET libenet)
-    add_library(harmos_enet INTERFACE)
-    target_link_libraries(harmos_enet INTERFACE PkgConfig::ENET)
+    add_library(ews_enet INTERFACE)
+    target_link_libraries(ews_enet INTERFACE PkgConfig::ENET)
 else()
     # Feature detection equivalent to src/check_enet.sh
     include(CheckFunctionExists)
@@ -129,7 +129,7 @@ else()
     check_type_size(socklen_t HAS_SOCKLEN_T LANGUAGE C)
     unset(CMAKE_EXTRA_INCLUDE_FILES)
 
-    add_library(harmos_enet STATIC
+    add_library(ews_enet STATIC
         ${SRC}/enet/callbacks.c
         ${SRC}/enet/compress.c
         ${SRC}/enet/host.c
@@ -140,15 +140,15 @@ else()
         ${SRC}/enet/unix.c
         ${SRC}/enet/win32.c
     )
-    target_include_directories(harmos_enet PUBLIC ${SRC}/enet/include)
+    target_include_directories(ews_enet PUBLIC ${SRC}/enet/include)
     foreach(def HAS_GETHOSTBYADDR_R HAS_GETHOSTBYNAME_R HAS_POLL HAS_FCNTL
                 HAS_INET_PTON HAS_INET_NTOP HAS_MSGHDR_FLAGS)
         if(${def})
-            target_compile_definitions(harmos_enet PRIVATE ${def})
+            target_compile_definitions(ews_enet PRIVATE ${def})
         endif()
     endforeach()
     if(HAVE_HAS_SOCKLEN_T)
-        target_compile_definitions(harmos_enet PRIVATE HAS_SOCKLEN_T)
+        target_compile_definitions(ews_enet PRIVATE HAS_SOCKLEN_T)
     endif()
 endif()
 
@@ -157,9 +157,9 @@ endif()
 # ---------------------------------------------------------------------------
 include(CheckCXXCompilerFlag)
 
-add_library(harmos_common INTERFACE)
-target_include_directories(harmos_common INTERFACE ${SRC}/shared ${SRC}/engine)
-target_compile_options(harmos_common INTERFACE
+add_library(ews_common INTERFACE)
+target_include_directories(ews_common INTERFACE ${SRC}/shared ${SRC}/engine)
+target_compile_options(ews_common INTERFACE
     $<$<COMPILE_LANGUAGE:CXX>:-fsigned-char -ffast-math -fno-exceptions -fno-rtti>
     $<$<COMPILE_LANGUAGE:CXX>:-Wall -Wextra -Wimplicit-fallthrough -Wno-unused-parameter>
 )
@@ -167,17 +167,17 @@ foreach(flag -Wlogical-op -Wduplicated-cond -Wduplicated-branches -Wno-cast-func
     string(MAKE_C_IDENTIFIER "HAVE_FLAG${flag}" var)
     check_cxx_compiler_flag(${flag} ${var})
     if(${var})
-        target_compile_options(harmos_common INTERFACE $<$<COMPILE_LANGUAGE:CXX>:${flag}>)
+        target_compile_options(ews_common INTERFACE $<$<COMPILE_LANGUAGE:CXX>:${flag}>)
     endif()
 endforeach()
-target_link_libraries(harmos_common INTERFACE
-    harmos_enet
-    PkgConfig::SDL3 PkgConfig::SDL3_IMAGE PkgConfig::SDL3_MIXER harmos_lua
+target_link_libraries(ews_common INTERFACE
+    ews_enet
+    PkgConfig::SDL3 PkgConfig::SDL3_IMAGE PkgConfig::SDL3_MIXER ews_lua
 )
-if(HARMOS_DEV)
-    target_compile_definitions(harmos_common INTERFACE HARMOS_DEV=1)
+if(EWS_DEV)
+    target_compile_definitions(ews_common INTERFACE EWS_DEV=1)
 else()
-    target_compile_definitions(harmos_common INTERFACE HARMOS_DEV=0)
+    target_compile_definitions(ews_common INTERFACE EWS_DEV=0)
 endif()
 
 # ---------------------------------------------------------------------------
@@ -216,61 +216,61 @@ list(TRANSFORM RPG_SOURCES PREPEND "${SRC}/")
 
 # One object library per precompiled header, mirroring the Makefile:
 # shared/*.cpp -> cube.h, engine/*.cpp -> engine.h, rpggame/*.cpp -> rpggame.h
-add_library(harmos_shared OBJECT ${SHARED_SOURCES})
-add_library(harmos_engine OBJECT ${ENGINE_SOURCES})
-add_library(harmos_rpg OBJECT ${RPG_SOURCES})
-target_include_directories(harmos_rpg PRIVATE ${SRC}/rpggame)
-foreach(t harmos_shared harmos_engine harmos_rpg)
-    target_link_libraries(${t} PRIVATE harmos_common)
+add_library(ews_shared OBJECT ${SHARED_SOURCES})
+add_library(ews_engine OBJECT ${ENGINE_SOURCES})
+add_library(ews_rpg OBJECT ${RPG_SOURCES})
+target_include_directories(ews_rpg PRIVATE ${SRC}/rpggame)
+foreach(t ews_shared ews_engine ews_rpg)
+    target_link_libraries(${t} PRIVATE ews_common)
 endforeach()
 
-if(HARMOS_PCH)
-    target_precompile_headers(harmos_shared PRIVATE ${SRC}/shared/cube.h)
-    target_precompile_headers(harmos_engine PRIVATE ${SRC}/engine/engine.h)
-    target_precompile_headers(harmos_rpg PRIVATE ${SRC}/rpggame/rpggame.h)
+if(EWS_PCH)
+    target_precompile_headers(ews_shared PRIVATE ${SRC}/shared/cube.h)
+    target_precompile_headers(ews_engine PRIVATE ${SRC}/engine/engine.h)
+    target_precompile_headers(ews_rpg PRIVATE ${SRC}/rpggame/rpggame.h)
 endif()
 
-add_executable(harmos
-    $<TARGET_OBJECTS:harmos_shared>
-    $<TARGET_OBJECTS:harmos_engine>
-    $<TARGET_OBJECTS:harmos_rpg>
+add_executable(ews
+    $<TARGET_OBJECTS:ews_shared>
+    $<TARGET_OBJECTS:ews_engine>
+    $<TARGET_OBJECTS:ews_rpg>
 )
-target_link_libraries(harmos PRIVATE
-    harmos_common
+target_link_libraries(ews PRIVATE
+    ews_common
     ZLIB::ZLIB OpenGL::GL
-    ${HARMOS_PLATFORM_LIBS}
+    ${EWS_PLATFORM_LIBS}
 )
 
-# Name the binary the way harmos.sh expects: harmos64.bin (release) / harmos64.dbg (debug)
+# Name the binary the way ews.sh expects: ews64.bin (release) / ews64.dbg (debug)
 if(CMAKE_BUILD_TYPE STREQUAL "Debug")
-    set(HARMOS_SUFFIX ".dbg")
+    set(EWS_SUFFIX ".dbg")
 else()
-    set(HARMOS_SUFFIX ".bin")
+    set(EWS_SUFFIX ".bin")
 endif()
-set_target_properties(harmos PROPERTIES
-    OUTPUT_NAME "harmos${HARMOS_BITS}"
-    SUFFIX "${HARMOS_SUFFIX}"
+set_target_properties(ews PROPERTIES
+    OUTPUT_NAME "ews${EWS_BITS}"
+    SUFFIX "${EWS_SUFFIX}"
 )
 
 # ---------------------------------------------------------------------------
 # Link-time optimisation
 # ---------------------------------------------------------------------------
-if(HARMOS_LTO AND NOT CMAKE_BUILD_TYPE STREQUAL "Debug")
+if(EWS_LTO AND NOT CMAKE_BUILD_TYPE STREQUAL "Debug")
     include(CheckIPOSupported)
-    check_ipo_supported(RESULT HARMOS_IPO_OK OUTPUT HARMOS_IPO_MSG LANGUAGES CXX)
-    if(HARMOS_IPO_OK)
-        foreach(t harmos_shared harmos_engine harmos_rpg harmos)
+    check_ipo_supported(RESULT EWS_IPO_OK OUTPUT EWS_IPO_MSG LANGUAGES CXX)
+    if(EWS_IPO_OK)
+        foreach(t ews_shared ews_engine ews_rpg ews)
             set_property(TARGET ${t} PROPERTY INTERPROCEDURAL_OPTIMIZATION ON)
         endforeach()
     else()
-        message(STATUS "LTO not supported: ${HARMOS_IPO_MSG}")
+        message(STATUS "LTO not supported: ${EWS_IPO_MSG}")
     endif()
 endif()
 
 # ---------------------------------------------------------------------------
 # Optional: tessfont
 # ---------------------------------------------------------------------------
-if(HARMOS_BUILD_TESSFONT)
+if(EWS_BUILD_TESSFONT)
     find_package(Freetype REQUIRED)
     add_executable(tessfont ${SRC}/shared/tessfont.c)
     set_source_files_properties(${SRC}/shared/tessfont.c PROPERTIES LANGUAGE CXX)
@@ -278,14 +278,14 @@ if(HARMOS_BUILD_TESSFONT)
 endif()
 
 # ---------------------------------------------------------------------------
-# Install: bin/<platform>/harmos<bits>.<suffix>, where harmos.sh looks for it
+# Install: bin/<platform>/ews<bits>.<suffix>, where ews.sh looks for it
 # ---------------------------------------------------------------------------
-install(TARGETS harmos RUNTIME DESTINATION "bin/${HARMOS_PLATFORM}")
+install(TARGETS ews RUNTIME DESTINATION "bin/${EWS_PLATFORM}")
 
-message(STATUS "Harmos: ${CMAKE_BUILD_TYPE} build, binary harmos${HARMOS_BITS}${HARMOS_SUFFIX} -> ${CMAKE_INSTALL_PREFIX}/bin/${HARMOS_PLATFORM}")
-if(HARMOS_SYSTEM_ENET)
+message(STATUS "Elseways: ${CMAKE_BUILD_TYPE} build, binary ews${EWS_BITS}${EWS_SUFFIX} -> ${CMAKE_INSTALL_PREFIX}/bin/${EWS_PLATFORM}")
+if(EWS_SYSTEM_ENET)
     set(_enet system)
 else()
     set(_enet bundled)
 endif()
-message(STATUS "Harmos: ENet=${_enet} PCH=${HARMOS_PCH} LTO=${HARMOS_LTO}")
+message(STATUS "Elseways: ENet=${_enet} PCH=${EWS_PCH} LTO=${EWS_LTO}")

@@ -1,8 +1,8 @@
-Harmos source code, any release.
+Elseways source code, any release.
 
-Copyright (C) 2026 the Harmos contributors
+Copyright (C) 2026 the Elseways contributors
 
-Harmos is a fork of Lamiae, and is released under the same license, below.
+Elseways is a fork of Lamiae, and is released under the same license, below.
 
 =====================================================================
 

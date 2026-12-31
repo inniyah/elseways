@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Build the side-scrolling demo level with tools/harmosmap.py.
+"""Build the side-scrolling demo level with tools/ewsmap.py.
 
     python3 games/elseways/maps/side.py games/elseways/maps/side.ogz
 
@@ -15,7 +15,7 @@ import os
 import sys
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "..", "tools"))
-import harmosmap as lm
+import ewsmap as lm
 
 WS = 1024
 GROUND, WOOD, WALL, TILES, METAL = 2, 3, 4, 5, 6

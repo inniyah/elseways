@@ -377,7 +377,7 @@ struct aviwriter
         endlistchunk(); // LIST odml
 
         listchunk("LIST", "INFO");
-        const char *software = "Harmos";
+        const char *software = "Elseways";
         writechunk("ISFT", software, strlen(software)+1);
         endlistchunk(); // LIST INFO
 

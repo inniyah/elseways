@@ -43,10 +43,10 @@ typedef unsigned long long int ullong;
 #define UNUSED
 #endif
 
-// built with the developers' tools (the build's HARMOS_DEV option): 1 unless
+// built with the developers' tools (the build's EWS_DEV option): 1 unless
 // the build says otherwise, as with the old Makefile
-#ifndef HARMOS_DEV
-#define HARMOS_DEV 1
+#ifndef EWS_DEV
+#define EWS_DEV 1
 #endif
 
 void *operator new(size_t, bool);

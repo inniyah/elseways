@@ -1,8 +1,8 @@
-# What is Harmos
+# What is Elseways
 
-Harmos is a game engine for exploring worlds that change how they are seen: side-view paths with a cut through what hides the player, world maps, and buildings seen storey by storey, all inside a single map. Levels are drawn in Tiled and built into maps by the tools in `tools/`.
+Elseways is a game engine for exploring worlds that change how they are seen: side-view paths with a cut through what hides the player, world maps, and buildings seen storey by storey, all inside a single map. Levels are drawn in Tiled and built into maps by the tools in `tools/`.
 
-Harmos is a fork of [Lamiae](https://github.com/Hirato/lamiae), by Kevin "Hirato Kirata" Meyer, which is itself a fork of Platinum Arts Sandbox, built on cube 2 and Tesseract. Its RPG module, its scripting and its renderer come from there, and so does the rest of this README, which still describes them.
+Elseways is a fork of [Lamiae](https://github.com/Hirato/lamiae), by Kevin "Hirato Kirata" Meyer, which is itself a fork of Platinum Arts Sandbox, built on cube 2 and Tesseract. Its RPG module, its scripting and its renderer come from there, and so does the rest of this README, which still describes them.
 
 ## The name
 
@@ -48,15 +48,15 @@ Discord (Lamiae): https://discord.gg/bMwxX77
 
 # License
 Further detail can be inspected in the Licence.txt file.
-The short of it is that the code of Harmos, like Lamiae's, is licensed under a zlib/libpng license, and aims to only include content under licenses similar to the Creative Commons family.
-The primary aim is to have no restrictions on field of endeavour, so both free software game projects and proprietary game projects can immediately make use of Harmos and all its content without having to worry about any legal headaches first.
+The short of it is that the code of Elseways, like Lamiae's, is licensed under a zlib/libpng license, and aims to only include content under licenses similar to the Creative Commons family.
+The primary aim is to have no restrictions on field of endeavour, so both free software game projects and proprietary game projects can immediately make use of Elseways and all its content without having to worry about any legal headaches first.
 
 # Build Instructions
 
 ## Windows
 1. Install Codeblocks ( http://www.codeblocks.org/ )
 2. Install mingw64 with SJLJ bindings - while old, we recommend ( http://tdm-gcc.tdragon.net/download ) for convenience - grab the tdm64-gcc bundle available at the top
-3. Open up the codeblocks project file in src/windows/harmos.cbp
+3. Open up the codeblocks project file in src/windows/ews.cbp
 4. Click build
 
 * You may need to manually specify the paths for mingw.
@@ -78,19 +78,19 @@ the replace the compiler executables with their generic selves i.e if the execut
 1. Install CMake (3.16 or newer), pkg-config, and the dependencies above (plus zlib and OpenGL development files)
 2. `cmake -S . -B build`
 3. `cmake --build build -j`
-4. `cmake --install build --strip` (places the binary in bin/unix/, where harmos.sh expects it)
+4. `cmake --install build --strip` (places the binary in bin/unix/, where ews.sh expects it)
 
-* Use `-DCMAKE_BUILD_TYPE=Debug` for a debug binary (harmos64.dbg)
-* Other options: `-DHARMOS_SYSTEM_ENET=ON` (link the system libenet instead of the bundled copy), `-DHARMOS_SYSTEM_LUA=ON` (the system's Lua 5.4 instead of the bundled 5.4.7 in `src/lua`), `-DHARMOS_PCH=OFF`, `-DHARMOS_LTO=OFF`, `-DHARMOS_BUILD_TESSFONT=ON`
+* Use `-DCMAKE_BUILD_TYPE=Debug` for a debug binary (ews64.dbg)
+* Other options: `-DEWS_SYSTEM_ENET=ON` (link the system libenet instead of the bundled copy), `-DEWS_SYSTEM_LUA=ON` (the system's Lua 5.4 instead of the bundled 5.4.7 in `src/lua`), `-DEWS_PCH=OFF`, `-DEWS_LTO=OFF`, `-DEWS_BUILD_TESSFONT=ON`
 
 ### A build for players
-`-DHARMOS_DEV=OFF` leaves out what one makes the game with: the control channel (`--control`, `tools/control/`), the command line (`saycommand`), edit mode, and the debug actions with their keys (`config/dev.cfg` and a game's `devaction`s: F1, F8, F10, F11, F12, Pause). The console still shows messages, and `-x` on the command line still runs what it is given. CubeScript can tell which build it is in with `harmosdev` (1 or 0), to leave its own developer menus out. A build for players is otherwise the same game, with the same files.
+`-DEWS_DEV=OFF` leaves out what one makes the game with: the control channel (`--control`, `tools/control/`), the command line (`saycommand`), edit mode, and the debug actions with their keys (`config/dev.cfg` and a game's `devaction`s: F1, F8, F10, F11, F12, Pause). The console still shows messages, and `-x` on the command line still runs what it is given. CubeScript can tell which build it is in with `ewsdev` (1 or 0), to leave its own developer menus out. A build for players is otherwise the same game, with the same files.
 
 
 ## Macintosh (OS X) UNSUPPORTED
 1. Install Xcode
 2. Manually install SDL3, SDL3_image, and SDL3_mixer Frameworks.
-3. Create, setup, and otherwise configure an xcode project for Harmos.
+3. Create, setup, and otherwise configure an xcode project for Elseways.
 4. ???
 5. Profit.
 
@@ -106,13 +106,13 @@ You'll find additional readmes and instructions inside, as well as a [Tutorial o
 Good Luck!
 
 ## Windows
-There is a harmos.bat in the main directory, this is your sole means of launching Harmos.
+There is a ews.bat in the main directory, this is your sole means of launching Elseways.
 
 If you're having issues running the game, make sure that your drivers are properly installed and that your GPU can at least match Intel's Sandy Bridge in all aspects.
 
 
 ## Linux/FreeBSD
-There is a script named harmos.sh in the main directory, running this will launch the proper binary for your platform.
+There is a script named ews.sh in the main directory, running this will launch the proper binary for your platform.
 
 A multitude of command line options are available, you can run it with --help, -h or -? to get a description of everything.
 

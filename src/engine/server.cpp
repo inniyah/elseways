@@ -73,7 +73,7 @@ void fatal(const char *fmt, ...)
     defvformatstring(msg,fmt,fmt);
     if(logfile) logoutf("%s", msg);
 #ifdef WIN32
-    MessageBox(NULL, msg, "Harmos fatal error", MB_OK|MB_SYSTEMMODAL);
+    MessageBox(NULL, msg, "Elseways fatal error", MB_OK|MB_SYSTEMMODAL);
 #else
     fprintf(stderr, "server error: %s\n", msg);
 #endif
@@ -969,10 +969,10 @@ int WINAPI WinMain(HINSTANCE hInst, HINSTANCE hPrev, LPSTR szCmdLine, int sw)
     int status = standalonemain(args.length()-1, args.getbuf());
     #define main standalonemain
 #else
-    // SDL3 doesn't rename main() to SDL_main(): main.cpp names it harmosmain() on Windows
-    extern int harmosmain(int argc, char **argv);
+    // SDL3 doesn't rename main() to SDL_main(): main.cpp names it ewsmain() on Windows
+    extern int ewsmain(int argc, char **argv);
     SDL_SetMainReady();
-    int status = harmosmain(args.length()-1, args.getbuf());
+    int status = ewsmain(args.length()-1, args.getbuf());
 #endif
     delete[] buf;
     exit(status);
@@ -1074,7 +1074,7 @@ void initserver(bool listen, bool dedicated)
     if(dedicated)
     {
 #ifdef WIN32
-        setupwindow("Harmos server");
+        setupwindow("Elseways server");
 #endif
     }
 

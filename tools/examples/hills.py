@@ -16,7 +16,7 @@ import os
 import sys
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
-import harmosmap as lm
+import ewsmap as lm
 
 SAND, STONE = 2, 4
 

@@ -2,17 +2,17 @@
 <CodeBlocks_project_file>
 	<FileVersion major="1" minor="6" />
 	<Project>
-		<Option title="Harmos" />
+		<Option title="Elseways" />
 		<Option compiler="gcc" />
 		<Build>
 			<Target title="32bit release">
-				<Option output="../../bin/w32/harmos.exe" prefix_auto="0" extension_auto="0" />
+				<Option output="../../bin/w32/ews.exe" prefix_auto="0" extension_auto="0" />
 				<Option working_dir="../../" />
 				<Option object_output=".objs32" />
 				<Option type="0" />
 				<Option compiler="gcc" />
-				<Option parameters='&quot;-u$HOME\My Games\Harmos&quot; -gstdout.txt' />
-				<Option host_application="../../bin/w32/harmos.exe" />
+				<Option parameters='&quot;-u$HOME\My Games\Elseways&quot; -gstdout.txt' />
+				<Option host_application="../../bin/w32/ews.exe" />
 				<Option run_host_application_in_terminal="0" />
 				<Compiler>
 					<Add option="-O2" />
@@ -33,13 +33,13 @@
 				</Environment>
 			</Target>
 			<Target title="64bit release">
-				<Option output="../../bin/w64/harmos.exe" prefix_auto="0" extension_auto="0" />
+				<Option output="../../bin/w64/ews.exe" prefix_auto="0" extension_auto="0" />
 				<Option working_dir="../../" />
 				<Option object_output=".objs64" />
 				<Option type="0" />
 				<Option compiler="gcc" />
-				<Option parameters='&quot;-u$HOME\My Games\Harmos&quot; -gstdout.txt' />
-				<Option host_application="../../bin/w64/harmos.exe" />
+				<Option parameters='&quot;-u$HOME\My Games\Elseways&quot; -gstdout.txt' />
+				<Option host_application="../../bin/w64/ews.exe" />
 				<Option run_host_application_in_terminal="0" />
 				<Compiler>
 					<Add option="-O2" />
@@ -60,13 +60,13 @@
 				</Environment>
 			</Target>
 			<Target title="32bit debug">
-				<Option output="../../bin/w32/harmos-dbg.exe" prefix_auto="0" extension_auto="0" />
+				<Option output="../../bin/w32/ews-dbg.exe" prefix_auto="0" extension_auto="0" />
 				<Option working_dir="../../" />
 				<Option object_output=".objs32-dbg" />
 				<Option type="0" />
 				<Option compiler="gcc" />
-				<Option parameters='&quot;-u$HOME\My Games\Harmos&quot; -gstdout.txt' />
-				<Option host_application="../../bin/w32/harmos-dbg.exe" />
+				<Option parameters='&quot;-u$HOME\My Games\Elseways&quot; -gstdout.txt' />
+				<Option host_application="../../bin/w32/ews-dbg.exe" />
 				<Option run_host_application_in_terminal="0" />
 				<Compiler>
 					<Add option="-g" />
@@ -86,13 +86,13 @@
 				</Environment>
 			</Target>
 			<Target title="64bit debug">
-				<Option output="../../bin/w64/harmos-dbg.exe" prefix_auto="0" extension_auto="0" />
+				<Option output="../../bin/w64/ews-dbg.exe" prefix_auto="0" extension_auto="0" />
 				<Option working_dir="../../" />
 				<Option object_output=".objs64-dbg" />
 				<Option type="0" />
 				<Option compiler="gcc" />
-				<Option parameters='&quot;-u$HOME\My Games\Harmos&quot; -gstdout.txt' />
-				<Option host_application="../../bin/w64/harmos-dbg.exe" />
+				<Option parameters='&quot;-u$HOME\My Games\Elseways&quot; -gstdout.txt' />
+				<Option host_application="../../bin/w64/ews-dbg.exe" />
 				<Option run_host_application_in_terminal="0" />
 				<Compiler>
 					<Add option="-m64" />
@@ -328,7 +328,7 @@
 		<Unit filename="../shared/tools.cpp" />
 		<Unit filename="../shared/tools.h" />
 		<Unit filename="../shared/zip.cpp" />
-		<Unit filename="resources/harmos.rc">
+		<Unit filename="resources/ews.rc">
 			<Option compilerVar="WINDRES" />
 			<Option compiler="gcc" use="1" buildCommand="$rescomp -F $WINDRES_TARGET -i $file -J rc -o $resource_output -O coff $res_includes" />
 		</Unit>

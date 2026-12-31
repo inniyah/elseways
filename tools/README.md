@@ -1,14 +1,14 @@
 # Tools
 
-## harmosmap.py: maps from Python
+## ewsmap.py: maps from Python
 
-Read, edit and write Harmos maps (`.ogz`) from Python 3, with no other
+Read, edit and write Elseways maps (`.ogz`) from Python 3, with no other
 dependencies. Useful for generating levels, editing many maps at once, or
 converting from other formats.
 
 ```python
 import math, sys; sys.path.insert(0, "tools")
-import harmosmap as lm
+import ewsmap as lm
 
 m = lm.Map.new(1024)                                     # or lm.Map.load("x.ogz")
 m.fill((0, 0, 0), (1024, 1024, 128), tex=2)              # solid box, slot 2 everywhere
@@ -38,7 +38,7 @@ m.save("games/mygame/maps/mymap.ogz")
 
 What to know:
 
-* **Faithful.** Loading and saving gives back the same bytes, for Harmos
+* **Faithful.** Loading and saving gives back the same bytes, for Elseways
   (MLAM 4) and Tesseract (TMAP 1) maps, each saved in its own format. Old
   Cube 2 maps (OCTA) are refused: load and save them in the engine first.
   A damaged map raises `MapError` rather than anything else.
@@ -234,7 +234,7 @@ Examples:
 * `bench_terrain.sh` builds the three and prints the frame rate of each at
   the same spot.
 
-`test_harmosmap.py` checks that every map in `games/` (or the ones given)
+`test_ewsmap.py` checks that every map in `games/` (or the ones given)
 comes back byte for byte, and tries the edits.
 
 `test_view.py BINARY` walks the maps these tools make in the game itself
@@ -259,7 +259,7 @@ the old ground under the same names. The map is added to
 `games/elseways/game.lua` the first time, so `/map world` (its `name`)
 plays it.
 
-Open `tools/tiled/harmos.tiled-project` in Tiled (File > Open Project):
+Open `tools/tiled/ews.tiled-project` in Tiled (File > Open Project):
 the object classes below then show in the class list of an object, with
 their properties. `tools/tiled/world.tmx` is an example to start from.
 
@@ -340,7 +340,7 @@ group 1 and windows group 2 in the example), `fill` the material
 under everything (`rock`), `name`. Objects (points): `start`,
 `light` (`radius`, `colour`, `group`), each with `depth`: `behind`,
 `middle`, `ahead`, `back`, `front`, or a number from -1 (back) to 1
-(front). The classes are in `harmos.tiled-project`.
+(front). The classes are in `ews.tiled-project`.
 
 Pieces not on the grid of tiles, as objects:
 
@@ -359,7 +359,7 @@ Pieces not on the grid of tiles, as objects:
   `middle` for a gate to walk through.
 * `beam` (a rectangle): a beam across, from behind the back wall to the
   front, of `material` (`old_wood`): a mine's, a ceiling's. It is a
-  model (`harmosmap.box_model`, under `media/models/generated/beams`),
+  model (`ewsmap.box_model`, under `media/models/generated/beams`),
   which the view cut indoors leaves whole rather than cut open: small
   models go whole or stay whole (`cutwhole`, 64, is how far in front of
   the cut they can stand out). The path's own cubes (`middle`) end short
@@ -375,7 +375,7 @@ Pieces not on the grid of tiles, as objects:
   casts shadows: a lantern's roof, arm and post cast theirs, and its glass,
   corners and floor are a model apart (`lantern_lit`, `streetlamp_lit`,
   tools/make_models.py) that casts none, as the light is inside.
-  `scale`, `radius` and `colour` change them. In Python: `harmosmap.place_lamp(map, props,
+  `scale`, `radius` and `colour` change them. In Python: `ewsmap.place_lamp(map, props,
   kind, x, y, z)`; the castle of `cave_castle.py` has torches.
 
 The engine's lights have a flag more, 32: the light flickers, as a flame's.
@@ -527,7 +527,7 @@ Near the player (48 round), the highest of them that isn't above what the
 player stands on is the floor; if the player is deeper than `camcutpit`
 (12) below it, in a pit, the floor goes down with the player.
 `tiled_side.py` writes the ground along each path, with the crates and
-dips narrower than 5 columns taken off (`harmosmap.floor_profile`);
+dips narrower than 5 columns taken off (`ewsmap.floor_profile`);
 `tiled_building.py` each storey's floor; `tiled_world.py` the ground along
 the paths and on the squares. With no floors near, the floor is what the
 player stands on.
@@ -589,7 +589,7 @@ animations (CC0), as its clips (`tools/autorig/animations/quaternius/`).
 manifest, `character.yaml` (its keys in `tools/autorig/autorig/assetbuild.py`,
 and `engine:` for the game):
 
-    python3 tools/make_character.py tools/characters/male/character.yaml ~/.harmos
+    python3 tools/make_character.py tools/characters/male/character.yaml ~/.ews
 
 It writes `media/models/elseways/characters/NAME/`: `NAME.iqm` (the mesh, the
 skeleton and the animations, by `glb_iqm.py` from autorig's GLB), `iqm.cfg`
@@ -606,7 +606,7 @@ in the pose it stands in (its idle animation): what it holds hangs from its
 hand, upright, and faces where it faces. A character's definition
 uses it with `mdl = "elseways/characters/NAME"`. When the manifest asks for
 the rig to be computed (`rig: {family: human}`), it takes some seconds,
-and it is kept in `~/.cache/harmos-characters` with autorig's GLB, made
+and it is kept in `~/.cache/ews-characters` with autorig's GLB, made
 again only when what they come from changes.
 
 `tools/characters/` has two: `mannequin` (Quaternius's, with its rig saved)
@@ -668,7 +668,7 @@ water, in a world map). Banks of fog of their own, round and soft and
 thickest in the middle, are `fogvolume X Y Z RX RY RZ DENSITY [COLOUR]`
 (the four nearest the camera are drawn); in Tiled, the object `fog`, with
 `radius`, `tall`, `density` and `colour`, puts one over the ground under
-its point, and from Python `harmosmap.fog_volume()` and `fog_cfg()`. Fog is
+its point, and from Python `ewsmap.fog_volume()` and `fog_cfg()`. Fog is
 no brighter than what it lies over, give or take: in a dark cave it doesn't
 glow. The world map has a mist by its lake, and the cave of
 `cave_castle.py` a blue one over its pool.
@@ -697,7 +697,7 @@ the water of its cells of that kind, or lava, and `death` and `clip` go
 from the bottom up over the ground; in a building, `special_N` on floor N
 fills what `empty` dug into it with water or lava (a pool, a moat), and
 `death` and `clip` the whole storey. From Python:
-`harmosmap.special_material(name)`.
+`ewsmap.special_material(name)`.
 
 Surfaces, floors that behave: how one goes on a floor, apart from how it
 looks. `config/surfaces.cfg` has classes of them (`surface NAME`,
@@ -728,7 +728,7 @@ or on its top. In Tiled, a tile layer `surface` with the tiles of
 `tools/tiled/surfaces.tsx` (`make_tileset.py` makes it, from
 `config/surfaces.cfg`), painted on the ground they are (side levels; the
 street of `lane.tmx` has a stretch of each). From Python:
-`harmosmap.surface_zone()` and `surface_cfg()`.
+`ewsmap.surface_zone()` and `surface_cfg()`.
 
 Water foams where it is shallow, by its shores and round what stands in
 it: `waterfoam` (how much, 0 to 1) and `waterfoamwidth` (down to how deep)

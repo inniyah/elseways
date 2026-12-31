@@ -1,4 +1,4 @@
-# Harmos: threads, the simulation and Lua
+# Elseways: threads, the simulation and Lua
 
 Decided on 2026-12-29. These are rules that the rest of the engine and the
 game's scripts build on: change them only on purpose, here first.
@@ -105,7 +105,7 @@ How they talk without treading on each other:
 5. **A piece of data lives on one side.** If both need it, one has it and
    the other asks.
 
-Where each is going: a build for players (without `HARMOS_DEV`) leaves out
+Where each is going: a build for players (without `EWS_DEV`) leaves out
 the console and the control channel, but CubeScript stays, reading the
 configuration, resources, `-art.cfg` files and the UI: the engine's
 configuration language, ever narrower. Lua grows with everything that is

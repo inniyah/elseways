@@ -150,7 +150,7 @@ def special(name):
 
 
 def specials(out):
-    import harmosmap as lm
+    import ewsmap as lm
     import re
     names = lm.special_names()
     # the tiles keep their ids, as the maps painted with them have them:
@@ -199,7 +199,7 @@ def surfaces(out):
     """tools/tiled/surfaces.tsx and surfaces.png: a tile for each class of
     config/surfaces.cfg, of property surface, to paint in a layer surface; the
     tiles keep their ids as classes are added."""
-    import harmosmap as lm
+    import ewsmap as lm
     import re
     names = lm.surface_names()
     try:

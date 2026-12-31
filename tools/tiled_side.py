@@ -97,7 +97,7 @@ import zlib
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
-import harmosmap as lm
+import ewsmap as lm
 import materials
 import tiled
 import tiled_world as tw
@@ -705,7 +705,7 @@ def build_level(lv, ctx, frame, Y):
     ctx["lights"] += lights
     ctx["built"] += built
     # the floor along the path: each column's ground (middle's tiles up from
-    # the bottom row) without crates and dips (harmosmap.floor_profile)
+    # the bottom row) without crates and dips (ewsmap.floor_profile)
     heights = []
     for i in range(W):
         j = H - 1

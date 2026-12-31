@@ -1,8 +1,8 @@
-"""The control channel of Harmos, from Python: connect to a running game,
+"""The control channel of Elseways, from Python: connect to a running game,
 run CubeScript in it, hear what it says. Protocol version 0
 (docs/control-protocol.md).
 
-    import harmos_control as hc
+    import ews_control as hc
 
     with hc.Client() as game:              # the game, started with --control
         print(game.exec("echo (+ 1 2)"))   # its console's lines and result

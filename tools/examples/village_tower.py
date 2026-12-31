@@ -5,14 +5,14 @@ the player starts in the RPG's village.
     python3 tools/examples/village_tower.py games/default/maps/village.ogz out.ogz
 
 Finds the player start, looks down for the ground, and builds there. If the
-tower would cut through terrain shaped in the editor, harmosmap says where.
+tower would cut through terrain shaped in the editor, ewsmap says where.
 """
 
 import os
 import sys
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
-import harmosmap as lm
+import ewsmap as lm
 
 src, dst = sys.argv[1], sys.argv[2]
 m = lm.Map.load(src)
