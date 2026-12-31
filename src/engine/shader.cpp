@@ -1392,9 +1392,30 @@ void cleanuppostfx(bool fullclean)
     postfxh = 0;
 }
 
+// depth of field: what is much nearer or much further than the player
+// (the camera's focus), a little out of focus. In front of it, from dofnear
+// times its distance, fully at dofnearfull times; behind it, from doffar
+// times its distance, fully at doffarfull times; at most dofblur pixels
+// round (at 1080 lines). A pass of its own before the postfx ones, which
+// reads the g-buffer's depth
+VARP(dof, 0, 0, 1);
+FVARP(dofnear, 0, 0.5f, 1);
+FVARP(dofnearfull, 0, 0.2f, 1);
+FVARP(doffar, 1, 2.5f, 100);
+FVARP(doffarfull, 1, 8, 1000);
+FVARP(dofblur, 0, 3, 16);
+FVAR(doffocus, 0, 0, 1e6f);         // where it is in focus; 0: the player
+FVARR(doffocusnow, 0, 0, 1e6f);     // (where it was last, to read)
+
+static bool dofon()
+{
+    extern int msaalight;
+    return dof && dofblur > 0 && !UI::mainmenu && !msaalight && (doffocus > 0 || player);
+}
+
 GLuint setuppostfx(int w, int h, GLuint outfbo)
 {
-    if(postfxpasses.empty()) return outfbo;
+    if(postfxpasses.empty() && !dofon()) return outfbo;
 
     if(postfxw != w || postfxh != h)
     {
@@ -1420,15 +1441,30 @@ GLuint setuppostfx(int w, int h, GLuint outfbo)
 
 void renderpostfx(GLuint outfbo)
 {
-    if(postfxpasses.empty()) return;
+    // (the depth of field first, when it is on)
+    vector<postfxpass> passes;
+    static Shader *dofshader = NULL;
+    bool dofpass = false;
+    if(dofon())
+    {
+        if(!dofshader) dofshader = useshaderbyname("dof");
+        if(dofshader)
+        {
+            postfxpass &p = passes.add();
+            p.shader = dofshader;
+            dofpass = true;
+        }
+    }
+    loopv(postfxpasses) passes.add(postfxpasses[i]);
+    if(passes.empty()) return;
 
     timer *postfxtimer = begintimer("postfx");
-    loopv(postfxpasses)
+    loopv(passes)
     {
-        postfxpass &p = postfxpasses[i];
+        postfxpass &p = passes[i];
 
         int tex = -1;
-        if(!postfxpasses.inrange(i+1))
+        if(!passes.inrange(i+1))
         {
             glBindFramebuffer_(GL_FRAMEBUFFER, outfbo);
         }
@@ -1454,6 +1490,18 @@ void renderpostfx(GLuint outfbo)
             else glActiveTexture_(GL_TEXTURE0 + tmu);
             glBindTexture(GL_TEXTURE_RECTANGLE, postfxtexs[postfxbinds[j]].id);
             ++tmu;
+        }
+        if(dofpass && !i)
+        {
+            extern int gw, gh;
+            extern GLuint gdepthtex;
+            float focus = doffocus > 0 ? doffocus : max(camera1->o.dist(player->o), 1.0f);
+            doffocusnow = focus;
+            LOCALPARAMF(dofparams, focus * dofnear, focus * dofnearfull, focus * doffar, focus * doffarfull);
+            LOCALPARAMF(dofscale, dofblur * h / 1080.0f, float(gw) / max(postfxw, 1), float(gh) / max(postfxh, 1));
+            glActiveTexture_(GL_TEXTURE1);
+            glBindTexture(GL_TEXTURE_RECTANGLE, gdepthtex);
+            glActiveTexture_(GL_TEXTURE0);
         }
         if(tmu) glActiveTexture_(GL_TEXTURE0);
         screenquad(tw, th);
