@@ -2094,6 +2094,8 @@ struct cascadedshadowmap
     splitinfo splits[CSM_MAXSPLITS]; // per-split parameters
     vec lightview;                  // view vector for light
     int rendered;
+    bool reserved;                  // its maps already placed in the atlas this frame (reserve)
+    void reserve();                 // place its maps in the atlas, before anything else
     void setup();                   // insert shadowmaps for each split frustum if there is sunlight
     void updatesplitdist();         // compute split frustum distances
     void getmodelmatrix();          // compute the shared model matrix
@@ -2102,7 +2104,12 @@ struct cascadedshadowmap
     void bindparams();              // bind any shader params necessary for lighting
 };
 
-void cascadedshadowmap::setup()
+// The sun's maps go into the atlas first, before the lights' kept from
+// earlier frames (collectlights): placed after them, with many lamps lit
+// the atlas could be full, and a map of the sun's left out; its shadow was
+// then looked up where an old one had been, now a lamp's: shadows of what
+// isn't there, coming and going. First, they are always where they were.
+void cascadedshadowmap::reserve()
 {
     int size = ((csmmaxsize * shadowatlaspacker.w) / SHADOWATLAS_SIZE + smalign)&~smalign;
     loopi(csmsplits)
@@ -2112,6 +2119,13 @@ void cascadedshadowmap::setup()
         if(shadowatlaspacker.insert(smx, smy, size, size))
             addshadowmap(smx, smy, size, splits[i].idx);
     }
+    reserved = true;
+}
+
+void cascadedshadowmap::setup()
+{
+    if(!reserved) reserve();
+    reserved = false;
     getmodelmatrix();
     getprojmatrix();
     gencullplanes();
@@ -2244,7 +2258,13 @@ void cascadedshadowmap::bindparams()
     loopi(csmsplits)
     {
         cascadedshadowmap::splitinfo &split = splits[i];
-        if(split.idx < 0) continue;
+        if(split.idx < 0)
+        {
+            // no map (the atlas full): never chosen, rather than one left from before
+            csmtcv[i] = vec4(1e6f, 1e6f, 0, 1);
+            csmoffsetv[i] = vec(-16384, -16384, 0);
+            continue;
+        }
         const shadowmapinfo &sm = shadowmaps[split.idx];
 
         csmtcv[i] = vec4(vec2(split.center).mul(-split.scale.x), split.scale.x, split.bounds.x*split.scale.x);
@@ -2798,6 +2818,7 @@ void resetlights()
 
     shadowmaps.setsize(0);
     shadowatlaspacker.reset();
+    csm.reserved = false;
 
     calctilesize();
 }
@@ -3717,6 +3738,9 @@ void collectlights()
     }
 
     smused = 0;
+
+    // the sun's maps first (cascadedshadowmap::reserve)
+    if(!sunlight.iszero() && csmshadowmap) csm.reserve();
 
     if(smcache && !smnoshadow && shadowcache.numelems) loop(mismatched, 2) loopv(lightorder)
     {
