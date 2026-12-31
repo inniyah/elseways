@@ -1,6 +1,7 @@
 // renderva.cpp: handles the occlusion and rendering of vertex arrays
 
 #include "engine.h"
+#include <chrono>
 
 static inline void drawtris(GLsizei numindices, const GLvoid *indices, ushort minvert, ushort maxvert)
 {
@@ -464,23 +465,42 @@ extern int octaentsize;
 
 static octaentities *visiblemms, **lastvisiblemms;
 
+static inline double getclockus()
+{
+    return std::chrono::duration<double, std::micro>(std::chrono::steady_clock::now().time_since_epoch()).count();
+}
+
+static inline bool mmcloser(const octaentities *a, const octaentities *b) { return a->distance < b->distance; }
+
+// The groups of map models in view: those found in view, nearest first,
+// then those that were hidden (their query, distance -1), to query again.
+// Sorted once at the end: put each in its place in a list as it was found
+// costs as the square of how many there are, and a wood has thousands
+// (20 ms a frame in one of bigcounty8).
 void findvisiblemms(const vector<extentity *> &ents, bool doquery)
 {
-    visiblemms = NULL;
-    lastvisiblemms = &visiblemms;
+    static vector<octaentities *> seen, hidden;
+    seen.setsize(0);
+    hidden.setsize(0);
+    bool timing = !drawtex && metering();
+    double waitfrom = 0, waited = 0;
     for(vtxarray *va = visibleva; va; va = va->next) if(va->occluded < OCCLUDE_BB && va->curvfc < VFC_FOGGED) loopv(va->mapmodels)
     {
         octaentities *oe = va->mapmodels[i];
         if(isfoggedcube(oe->o, oe->size) || pvsoccluded(oe->bbmin, oe->bbmax)) continue;
 
-        bool occluded = doquery && oe->query && oe->query->owner == oe && checkquery(oe->query);
+        bool occluded = false;
+        if(doquery && oe->query && oe->query->owner == oe)
+        {
+            // how long the CPU waits for the card's answer (oqwait)
+            if(timing) waitfrom = getclockus();
+            occluded = checkquery(oe->query);
+            if(timing) waited += getclockus() - waitfrom;
+        }
         if(occluded)
         {
             oe->distance = -1;
-
-            oe->next = NULL;
-            *lastvisiblemms = oe;
-            lastvisiblemms = &oe->next;
+            hidden.add(oe);
         }
         else
         {
@@ -495,19 +515,16 @@ void findvisiblemms(const vector<extentity *> &ents, bool doquery)
             if(!visible) continue;
 
             oe->distance = int(camera1->o.dist_to_bb(oe->o, oe->size));
-
-            octaentities **prev = &visiblemms, *cur = visiblemms;
-            while(cur && cur->distance >= 0 && oe->distance > cur->distance)
-            {
-                prev = &cur->next;
-                cur = cur->next;
-            }
-
-            if(*prev == NULL) lastvisiblemms = &oe->next;
-            oe->next = *prev;
-            *prev = oe;
+            seen.add(oe);
         }
     }
+    if(timing) meteradd("render/gbuffer/mapmodels/find/wait", waited, 1);
+    seen.sort(mmcloser);
+
+    visiblemms = NULL;
+    lastvisiblemms = &visiblemms;
+    loopv(seen) { seen[i]->next = NULL; *lastvisiblemms = seen[i]; lastvisiblemms = &seen[i]->next; }
+    loopv(hidden) { hidden[i]->next = NULL; *lastvisiblemms = hidden[i]; lastvisiblemms = &hidden[i]->next; }
 }
 
 VAR(oqmm, 0, 4, 8);
