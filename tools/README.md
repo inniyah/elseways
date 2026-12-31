@@ -635,6 +635,27 @@ all). The shadows of clouds go over the sunlit ground with it:
 edges). `side-art.cfg`, under every level made by the importers, sets a
 breeze and some clouds; a level's art can change them.
 
+## Woods: many trees at once, and how far they are seen
+
+A wood is thousands of map models, and drawn one by one each would be a call
+to the graphics card with its own matrices, which costs the CPU far more
+than drawing them costs the card. The copies of a model that stands still
+(no frames, nothing linked to it, no envmap of its own) are drawn together
+instead, a call for each of its meshes, each copy with its place, its turn,
+its size and its colour (instancing): in the view, in the shadows of the sun
+and of the lights, and in the light they bounce. They sway in the wind and
+are cut by the view cut as if drawn one by one. `modelinstancing 0` draws
+them one by one, to compare; `mapmodelstats` says what the last frame drew
+of the map models in view: how many one by one, and in how many calls how
+many copies.
+
+Far off, a map model goes when it looks small enough (`maxmodelradiusdistance`:
+how far, in times its radius), and no further off than `mdlviewdist N`
+in its model's configuration says: grass and small plants, which far off
+show little and are many (`vini/grass` 600 units, the plants 800, the
+bushes 1400). On the last of the way (`modelfade`, a fraction of it) it
+fades out, not gone at once.
+
 ## Fog
 
 Fog can lie low on the ground: `heightfog` (how thick: at 1, 100 units of

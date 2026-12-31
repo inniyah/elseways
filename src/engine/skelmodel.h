@@ -351,7 +351,8 @@ struct skelmodel : animmodel
         void setshader(Shader *s, int row)
         {
             skelmeshgroup *g = (skelmeshgroup *)group;
-            if(row) s->setvariant(g->skel->usegpuskel ? min(maxweights, g->vweights) : 0, row);
+            if(instancecount) s->setvariant(0, INSTANCEROW); // still (no frames): as a mesh of vertices
+            else if(row) s->setvariant(g->skel->usegpuskel ? min(maxweights, g->vweights) : 0, row);
             else if(g->skel->usegpuskel) s->setvariant(min(maxweights, g->vweights)-1, 0);
             else s->set();
         }
@@ -359,9 +360,7 @@ struct skelmodel : animmodel
         void render(const animstate *as, skin &s, vbocacheentry &vc)
         {
             if(!Shader::lastshader) return;
-            glDrawRangeElements_(GL_TRIANGLES, minvert, maxvert, elen, GL_UNSIGNED_SHORT, &((skelmeshgroup *)group)->edata[eoffset]);
-            glde++;
-            xtravertsva += numverts;
+            drawelements(minvert, maxvert, elen, &((skelmeshgroup *)group)->edata[eoffset], numverts);
         }
     };
 
@@ -1397,6 +1396,8 @@ struct skelmodel : animmodel
 
             skel->calctags(p, &sc);
         }
+
+        bool still() const { return !skel->numframes; }
 
         void preload(part *p)
         {

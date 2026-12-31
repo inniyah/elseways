@@ -273,6 +273,31 @@ struct animmodel : model
             m.setshader(loadshader(), transparentlayer ? 1 : 0);
         }
 
+        // whether the shader it is drawn with in this pass (shadows when
+        // ANIM_NOSKIN) has an instanced variant (config/glsl/model.cfg):
+        // not one a model sets itself (mdlshader), nor with an envmap
+        bool caninstance(int anim)
+        {
+            Shader *s;
+            if(anim&ANIM_NOSKIN)
+            {
+                static Shader *shadowshader = NULL, *alphashadowshader = NULL;
+                if(alphatested() && owner->model->alphashadow)
+                {
+                    if(!alphashadowshader) alphashadowshader = useshaderbyname("alphashadowmodel");
+                    s = alphashadowshader;
+                }
+                else
+                {
+                    if(!shadowshader) shadowshader = useshaderbyname("shadowmodel");
+                    s = shadowshader;
+                }
+            }
+            else if(transparentlayer || (envmapped() && shadowmapping != SM_REFLECT)) return false;
+            else s = loadshader();
+            return s && s->loaded() && s->getvariant(0, INSTANCEROW);
+        }
+
         void bind(mesh &b, const animstate *as)
         {
             if(shouldcullface() && !cutcaps)
@@ -404,8 +429,26 @@ struct animmodel : model
 
         virtual void setshader(Shader *s, int row = 0)
         {
-            if(row) s->setvariant(0, row);
+            if(instancecount) s->setvariant(0, INSTANCEROW);
+            else if(row) s->setvariant(0, row);
             else s->set();
+        }
+
+        // draws its triangles, from its indices at offset in the bound
+        // index buffer: once, or for each of the copies being instanced
+        void drawelements(int minvert, int maxvert, int elen, const ushort *offset, int numverts)
+        {
+            if(instancecount)
+            {
+                glDrawElementsInstanced_(GL_TRIANGLES, elen, GL_UNSIGNED_SHORT, offset, instancecount);
+                xtravertsva += numverts*instancecount;
+            }
+            else
+            {
+                glDrawRangeElements_(GL_TRIANGLES, minvert, maxvert, elen, GL_UNSIGNED_SHORT, offset);
+                xtravertsva += numverts;
+            }
+            glde++;
         }
 
         struct smoothdata
@@ -620,6 +663,7 @@ struct animmodel : model
 
         virtual void cleanup() {}
         virtual void preload(part *p) {}
+        virtual bool still() const { return false; } // the same in every frame: a mesh that can be instanced
         virtual void render(const animstate *as, float pitch, const vec &axis, const vec &forward, dynent *d, part *p) {}
         virtual void intersect(const animstate *as, float pitch, const vec &axis, const vec &forward, dynent *d, part *p, const vec &o, const vec &ray) {}
 
@@ -1452,6 +1496,136 @@ struct animmodel : model
         if(d) d->lastrendered = lastmillis;
     }
 
+    // ---- instancing: many still copies of a map model in one call ----
+
+    enum
+    {
+        INSTANCEROW    = 3, // the shaders' variant row (config/glsl/model.cfg)
+        INSTANCEATTRIB = 8, // the copies' rows: attributes 8, 9 and 10 (after gle's), their colour 11
+        INSTANCESIZE   = 4  // each copy: its three rows and its colour
+    };
+
+    // whether it can be drawn so in this pass (ANIM_NOSKIN in anim: a
+    // shadow): one part, still (no frames, no spin), nothing linked to it
+    // or set off in depth, and the shaders of its skins having the variant
+    bool caninstance(int anim)
+    {
+        if(!hasIA || parts.length() != 1 || animated() || depthoffset) return false;
+        part *p = parts[0];
+        if(!p->meshes || !p->meshes->still() || p->links.length()) return false;
+        loopv(p->skins) if(!p->skins[i].caninstance(anim)) return false;
+        return true;
+    }
+
+    // the matrix render() draws it with at o, size times as big (its
+    // world from its model space), as its three rows
+    void instancerows(const vec &o, float yaw, float pitch, float roll, float size, vec4 *rows)
+    {
+        matrix4 m;
+        m.identity();
+        m.settranslation(o);
+        m.rotate_around_z(yaw*RAD);
+        bool usepitch = pitched();
+        if(roll && !usepitch) m.rotate_around_y(-roll*RAD);
+        vec axis(1, 0, 0);
+        m.transformnormal(vec(axis), axis);
+        if(roll && usepitch) m.rotate_around_y(-roll*RAD);
+        if(offsetyaw) m.rotate_around_z(offsetyaw*RAD);
+        if(offsetpitch) m.rotate_around_x(offsetpitch*RAD);
+        if(offsetroll) m.rotate_around_y(-offsetroll*RAD);
+
+        // as its part turns and moves it (part::render)
+        part *p = parts[0];
+        float resize = scale * size, pitchamount = p->pitchscale*pitch + p->pitchoffset;
+        if(p->pitchmin || p->pitchmax) pitchamount = clamp(pitchamount, p->pitchmin, p->pitchmax);
+        if(pitchamount)
+        {
+            vec oaxis;
+            m.transposedtransformnormal(axis, oaxis);
+            m.rotate(pitchamount*RAD, oaxis);
+        }
+        if(!translate.iszero()) m.translate(translate, resize);
+        m.scale(resize);
+
+        rows[0] = vec4(m.a.x, m.b.x, m.c.x, m.d.x);
+        rows[1] = vec4(m.a.y, m.b.y, m.c.y, m.d.y);
+        rows[2] = vec4(m.a.z, m.b.z, m.c.z, m.d.z);
+    }
+
+    static GLuint instancebuf;
+    static int instancecount; // while drawing so: how many copies (the meshes draw them all)
+
+    static void cleanupinstances()
+    {
+        if(instancebuf) { glDeleteBuffers_(1, &instancebuf); instancebuf = 0; }
+    }
+
+    // draws n copies of it, each by its three rows (instancerows) and its
+    // colour (colorscale: rgb, and alpha fading it out), in a call for
+    // each mesh; between startrender() and endrender()
+    void renderinstances(int anim, const vec4 *rows, int n)
+    {
+        if(n <= 0) return;
+        part *p = parts[0];
+        animstate as[MAXANIMPARTS];
+        loopi(p->numanimparts)
+        {
+            animinfo info;
+            int aitime = animationinterpolationtime;
+            if(!p->calcanim(i, anim, 0, 0, NULL, -1, info, aitime)) return;
+            animstate &a = as[i];
+            a.owner = p;
+            a.cur.setframes(info);
+            a.interp = 1;
+        }
+
+        sizescale = 1;
+        if(colorscale != vec4(1, 1, 1, 1))
+        {
+            colorscale = vec4(1, 1, 1, 1);
+            shaderparamskey::invalidate();
+        }
+
+        // each copy has its world matrix: the uniform is the camera's alone
+        GLOBALPARAM(modelmatrix, shadowmapping ? shadowmatrix : camprojmatrix);
+        // the sway, as setwind() works it out for one copy, the phase by
+        // where the copy stands being worked out by the shader
+        if(wind > 0)
+        {
+            extern float windspeed;
+            float w = clamp(windspeed/24.0f, 0.0f, 4.0f), t = lastmillis/1000.0f;
+            vec center, radius;
+            boundbox(center, radius);
+            float top = max(center.z + radius.z, 1.0f);
+            GLOBALPARAMF(instwind, t*(0.6f + 0.5f*w), t*(2.3f + w), wind*sqrtf(w), 1.0f/(top*top));
+        }
+        else GLOBALPARAMF(instwind, 0, 0, 0, 0);
+        extern float windyaw;
+        GLOBALPARAMF(instwinddir, -sinf(windyaw*RAD), cosf(windyaw*RAD));
+
+        if(!instancebuf) glGenBuffers_(1, &instancebuf);
+        gle::bindvbo(instancebuf);
+        glBufferData_(GL_ARRAY_BUFFER, n*INSTANCESIZE*sizeof(vec4), rows, GL_STREAM_DRAW);
+        loopi(INSTANCESIZE)
+        {
+            glEnableVertexAttribArray_(INSTANCEATTRIB + i);
+            glVertexAttribPointer_(INSTANCEATTRIB + i, 4, GL_FLOAT, GL_FALSE, INSTANCESIZE*sizeof(vec4), (const void *)(i*sizeof(vec4)));
+            glVertexAttribDivisor_(INSTANCEATTRIB + i, 1);
+        }
+        // the meshes bind their own vertices anew, after this buffer
+        lastvbuf = lasttcbuf = lastxbuf = lastbbuf = 0;
+
+        instancecount = n;
+        p->meshes->render(as, 0, vec(1, 0, 0), vec(0, 1, 0), NULL, p);
+        instancecount = 0;
+
+        loopi(INSTANCESIZE)
+        {
+            glVertexAttribDivisor_(INSTANCEATTRIB + i, 0);
+            glDisableVertexAttribArray_(INSTANCEATTRIB + i);
+        }
+    }
+
     vector<part *> parts;
 
     animmodel(const char *name) : model(name)
@@ -1809,6 +1983,8 @@ GLuint animmodel::lastvbuf = 0, animmodel::lasttcbuf = 0, animmodel::lastxbuf = 
 Texture *animmodel::lasttex = NULL, *animmodel::lastdecal = NULL, *animmodel::lastmasks = NULL, *animmodel::lastnormalmap = NULL;
 int animmodel::matrixpos = 0;
 matrix4 animmodel::matrixstack[64];
+GLuint animmodel::instancebuf = 0;
+int animmodel::instancecount = 0;
 
 static inline uint hthash(const animmodel::shaderparams &k)
 {

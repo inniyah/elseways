@@ -511,6 +511,11 @@ void findvisiblemms(const vector<extentity *> &ents, bool doquery)
 }
 
 VAR(oqmm, 0, 4, 8);
+// The groups of map models in view queried (one in oqmm) by their box, once
+// all is drawn, as those out of view are: not by drawing their models in the
+// query, by group, which would keep those from being drawn with the rest of
+// their kind, many at once (instancing, rendermodel.cpp)
+VAR(oqmmbb, 0, 1, 1);
 
 static inline void rendermapmodel(extentity &e)
 {
@@ -530,11 +535,15 @@ static inline void rendermapmodel(extentity &e)
 
 void rendermapmodels()
 {
+    extern void resetmapmodelstats();
+    resetmapmodelstats();
     static int skipoq = 0;
     bool doquery = !drawtex && oqfrags && oqmm;
     const vector<extentity *> &ents = entities::getents();
     findvisiblemms(ents, doquery);
 
+    static vector<octaentities *> boxqueried; // those in view to query by their box
+    boxqueried.setsize(0);
     for(octaentities *oe = visiblemms; oe; oe = oe->next) if(oe->distance>=0)
     {
         bool rendered = false;
@@ -546,17 +555,33 @@ void rendermapmodels()
             {
                 rendered = true;
                 oe->query = doquery && oe->distance>0 && !(++skipoq%oqmm) ? newquery(oe) : NULL;
-                if(oe->query) startmodelquery(oe->query);
+                if(oe->query)
+                {
+                    if(oqmmbb) boxqueried.add(oe);
+                    else startmodelquery(oe->query);
+                }
             }
             rendermapmodel(e);
             e.flags &= ~EF_RENDER;
         }
-        if(rendered && oe->query) endmodelquery();
+        if(rendered && oe->query && !oqmmbb) endmodelquery();
     }
     rendermapmodelbatches();
     clearbatchedmapmodels();
 
     bool queried = false;
+    loopv(boxqueried)
+    {
+        octaentities *oe = boxqueried[i];
+        if(!queried)
+        {
+            startbb();
+            queried = true;
+        }
+        startquery(oe->query);
+        drawbb(oe->bbmin, ivec(oe->bbmax).sub(oe->bbmin));
+        endquery(oe->query);
+    }
     for(octaentities *oe = visiblemms; oe; oe = oe->next) if(oe->distance<0)
     {
         oe->query = doquery && !camera1->o.insidebb(oe->bbmin, oe->bbmax, 1) ? newquery(oe) : NULL;

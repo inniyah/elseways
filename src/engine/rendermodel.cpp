@@ -143,6 +143,17 @@ void mdlnocut(int *on)
 }
 COMMAND(mdlnocut, "i");
 
+// mdlviewdist N: a map model of it is drawn no further off than N units (0:
+// as far as maxmodelradiusdistance lets it, by how big it looks), fading out
+// before (modelfade): grass and small plants, that far off show little and
+// are many
+void mdlviewdist(float *dist)
+{
+    checkmdl;
+    loadingmodel->viewdist = max(*dist, 0.0f);
+}
+COMMAND(mdlviewdist, "f");
+
 // mdlwind N: the model sways in the wind (windspeed, windyaw), its top N
 // units in a wind of 24, more in more wind, and its foot not at all
 void mdlwind(float *amount)
@@ -491,6 +502,7 @@ void clear_models()
 
 void cleanupmodels()
 {
+    animmodel::cleanupinstances();
 
     enumerate(models, model *, m, m->cleanup());
 }
@@ -571,6 +583,24 @@ foundbatch:
     b->batched = idx;
 }
 
+// small things the view cut leaves whole (in front of it they go whole,
+// rendermodel()): not sliced by it either, as a beam across it. By storeys
+// (viewcutsection) they are cut level like the rest, as what hangs on a wall
+// (a window) would stand out above its section whole; not who moves (the
+// player, jumping), kept whole
+extern float viewcut, cutdissolve;
+extern int viewcutsection;
+
+static inline bool batchedwhole(model *m, const batchedmodel &b)
+{
+    return viewcut > 0 && (b.radius <= 160 || m->nocut) && (!viewcutsection || b.d) && shadowmapping <= SM_REFLECT;
+}
+
+static inline void restoreviewcut()
+{
+    GLOBALPARAMF(viewcutparams, viewcut, cutdissolve, float(viewcutsection));
+}
+
 static inline void renderbatchedmodel(model *m, const batchedmodel &b)
 {
     modelattach *a = NULL;
@@ -586,20 +616,102 @@ static inline void renderbatchedmodel(model *m, const batchedmodel &b)
         if(b.flags&MDL_FULLBRIGHT) anim |= ANIM_FULLBRIGHT;
     }
 
-    // small things the view cut leaves whole (in front of it they go
-    // whole, rendermodel()): not sliced by it either, as a beam across it
-    extern float viewcut, cutdissolve;
-    // By storeys (viewcutsection) they are cut level like the rest, as
-    // what hangs on a wall (a window) would stand out above its section
-    // whole; not who moves (the player, jumping), kept whole
-    extern int viewcutsection;
-    bool whole = viewcut > 0 && (b.radius <= 160 || m->nocut) && (!viewcutsection || b.d) && shadowmapping <= SM_REFLECT;
+    bool whole = batchedwhole(m, b);
     if(whole) GLOBALPARAMF(viewcutparams, 0, 0, 0);
     m->render(anim, b.basetime, b.basetime2, b.pos, b.yaw, b.pitch, b.roll, b.d, a, b.sizescale, b.colorscale);
-    if(whole) GLOBALPARAMF(viewcutparams, viewcut, cutdissolve, float(viewcutsection));
+    if(whole) restoreviewcut();
+}
+
+// ---- Instancing: the still map models of a batch drawn many at once ----
+//
+// A batch is the copies of one model (a kind of tree, of plant); drawn one by
+// one each is a draw call with its own matrices, which in a wood is thousands
+// a frame, and costs the CPU much more than the GPU. Those that can be
+// (animmodel::caninstance: still, with the shaders' instanced variant) are
+// gathered as the batch goes, and drawn together at its end, in a call for
+// each of the model's meshes, each copy with its world matrix in a buffer.
+
+// still map models drawn many at once (0: one by one); the lights' cached
+// shadows are drawn anew, to compare
+VARFP(modelinstancing, 0, 1, 1, { extern void clearshadowcache(); clearshadowcache(); });
+VAR(modelinstancemin, 1, 2, 1000);  // fewer copies of a model than this go one by one
+
+// what the last frame drew of the map models in view (the g-buffer, not
+// shadows): one by one, and in how many calls how many copies at once
+static int mapmodelsalone = 0, mapmodelcalls = 0, mapmodelcopies = 0;
+ICOMMAND(mapmodelstats, "", (),
+{
+    defformatstring(s, "%d %d %d", mapmodelsalone, mapmodelcalls, mapmodelcopies);
+    result(s);
+});
+void resetmapmodelstats() { mapmodelsalone = mapmodelcalls = mapmodelcopies = 0; }
+
+static vector<int> instancing[2];   // the batched models to draw at once: sliced by the view cut (0), left whole (1)
+static vector<vec4> instancedata;   // their world matrices (three rows each) and colours
+static int instanceanim = -1;       // how this batch's copies are drawn (-1: one by one)
+
+// the anim a still map model is drawn with in this pass (renderbatchedmodel)
+static inline int instancedanim()
+{
+    return ANIM_MAPMODEL|ANIM_LOOP | (shadowmapping > SM_REFLECT ? ANIM_NOSKIN : 0);
+}
+
+// a batch begins: whether its copies can be drawn at once
+static void startinstances(const modelbatch &b)
+{
+    instancing[0].setsize(0);
+    instancing[1].setsize(0);
+    int anim = instancedanim();
+    instanceanim = modelinstancing && b.flags&MDL_MAPMODEL && b.m->caninstance(anim) ? anim : -1;
+}
+
+// one of the batch: kept to be drawn with the rest, if it can be
+static inline void renderbatchedmapmodel(model *m, const batchedmodel &b, int idx)
+{
+    if(instanceanim >= 0 && !b.d && b.attached < 0 && b.anim == (ANIM_MAPMODEL|ANIM_LOOP) && !(b.flags&MDL_FULLBRIGHT))
+    {
+        instancing[batchedwhole(m, b) ? 1 : 0].add(idx);
+        return;
+    }
+    if(!shadowmapping && b.flags&MDL_MAPMODEL) mapmodelsalone++;
+    renderbatchedmodel(m, b);
+}
+
+// the batch ends: what was kept is drawn, at once if there are enough
+static void flushinstances(model *m)
+{
+    loopk(2)
+    {
+        vector<int> &kept = instancing[k];
+        if(kept.empty()) continue;
+        if(kept.length() < modelinstancemin)
+        {
+            loopv(kept) renderbatchedmodel(m, batchedmodels[kept[i]]);
+            if(!shadowmapping) mapmodelsalone += kept.length();
+        }
+        else
+        {
+            instancedata.setsize(0);
+            vec4 *data = instancedata.pad(animmodel::INSTANCESIZE*kept.length());
+            loopv(kept)
+            {
+                const batchedmodel &b = batchedmodels[kept[i]];
+                vec4 *copy = &data[animmodel::INSTANCESIZE*i];
+                m->instancerows(b.pos, b.yaw, b.pitch, b.roll, b.sizescale, copy);
+                copy[3] = b.colorscale;
+            }
+            if(k) GLOBALPARAMF(viewcutparams, 0, 0, 0);
+            m->renderinstances(instanceanim, data, kept.length());
+            if(k) restoreviewcut();
+            if(!shadowmapping) { mapmodelcalls++; mapmodelcopies += kept.length(); }
+        }
+        kept.setsize(0);
+    }
+    instanceanim = -1;
 }
 
 VAR(maxmodelradiusdistance, 10, 200, 1000);
+FVAR(modelfade, 0, 0.2f, 1); // map models far off fade out over the last of the way to where they go (0: gone at once)
 FVAR(modelcutmin, 0, 24, 1000); // map models in front of the player (modelcut) go if at least this big: not grass
 
 static inline void enablecullmodelquery()
@@ -629,14 +741,20 @@ static inline void disablecullmodelquery()
     endbb();
 }
 
+// how much further things look than they are, through a narrower view than
+// fov (a long lens): through it one far off looks as big as through the wide
+// one close by
+static inline float modelzoom()
+{
+    return curfov > 0 && fov > 0 && curfov < fov ? tanf(curfov/2*RAD)/tanf(fov/2*RAD) : 1;
+}
+
 static inline int cullmodel(model *m, const vec &center, float radius, int flags, dynent *d = NULL)
 {
     if(flags&MDL_CULL_DIST)
     {
-        // by how big it looks: through a narrower view (a long lens) a thing
-        // far away looks as big as through a wide one close by
-        float zoom = curfov > 0 && fov > 0 && curfov < fov ? tanf(curfov/2*RAD)/tanf(fov/2*RAD) : 1;
-        if(center.dist(camera1->o)*zoom/radius>maxmodelradiusdistance) return MDL_CULL_DIST;
+        // by how big it looks
+        if(center.dist(camera1->o)*modelzoom()/radius>maxmodelradiusdistance) return MDL_CULL_DIST;
     }
     if(flags&MDL_CULL_VFC && isfoggedsphere(radius, center)) return MDL_CULL_VFC;
     if(flags&MDL_CULL_OCCLUDED && modeloccluded(center, radius)) return MDL_CULL_OCCLUDED;
@@ -744,13 +862,14 @@ void rendershadowmodelbatches(bool dynmodel)
         bool rendered = false;
         for(int j = b.batched; j >= 0;)
         {
+            int idx = j;
             batchedmodel &bm = batchedmodels[j];
             j = bm.next;
             if(!(bm.visible&(1<<shadowside))) continue;
-            if(!rendered) { b.m->startrender(); rendered = true; }
-            renderbatchedmodel(b.m, bm);
+            if(!rendered) { b.m->startrender(); startinstances(b); rendered = true; }
+            renderbatchedmapmodel(b.m, bm, idx);
         }
-        if(rendered) b.m->endrender();
+        if(rendered) { flushinstances(b.m); b.m->endrender(); }
     }
 }
 
@@ -763,12 +882,14 @@ void rendermapmodelbatches()
         if(!(b.flags&MDL_MAPMODEL)) continue;
         b.m->startrender();
         setaamask(b.m->animated());
+        startinstances(b);
         for(int j = b.batched; j >= 0;)
         {
             batchedmodel &bm = batchedmodels[j];
-            renderbatchedmodel(b.m, bm);
+            renderbatchedmapmodel(b.m, bm, j);
             j = bm.next;
         }
+        flushinstances(b.m);
         b.m->endrender();
     }
     disableaamask();
@@ -919,13 +1040,15 @@ void endmodelquery()
         if(j < modelquerymodels) continue;
         b.m->startrender();
         setaamask(!(b.flags&MDL_MAPMODEL) || b.m->animated());
+        startinstances(b);
         do
         {
             batchedmodel &bm = batchedmodels[j];
-            renderbatchedmodel(b.m, bm);
+            renderbatchedmapmodel(b.m, bm, j);
             j = bm.next;
         }
         while(j >= modelquerymodels);
+        flushinstances(b.m);
         b.batched = j;
         b.m->endrender();
     }
@@ -975,16 +1098,32 @@ void rendermapmodel(int idx, int anim, const vec &o, float yaw, float pitch, flo
     radius *= size;
 
     int visible = 0;
+    float fade = 1;
     if(shadowmapping)
     {
         if(!m->shadow) return;
         visible = shadowmaskmodel(center, radius);
         if(!visible) return;
     }
-    else if(flags&(MDL_CULL_VFC|MDL_CULL_DIST|MDL_CULL_OCCLUDED) && cullmodel(m, center, radius, flags))
-        return;
+    else
+    {
+        // Far off it goes, by how big it looks, and no further than its
+        // model's mdlviewdist; fading out on the way there (modelfade), not
+        // gone at once
+        if(flags&MDL_CULL_DIST)
+        {
+            float dist = center.dist(camera1->o)*modelzoom(), far = radius*maxmodelradiusdistance;
+            if(m->viewdist > 0) far = min(far, m->viewdist);
+            if(dist > far) return;
+            if(modelfade > 0 && !drawtex && dist > far*(1 - modelfade)) fade = (far - dist)/(far*modelfade);
+            flags &= ~MDL_CULL_DIST;
+        }
+        if(flags&(MDL_CULL_VFC|MDL_CULL_OCCLUDED) && cullmodel(m, center, radius, flags))
+            return;
+    }
 
     vec4 color = colorscale;
+    color.a *= fade;
     // In front of a view cut everything small goes: left out when its middle
     // is in front of the cut, rather than shown sliced, and whole otherwise;
     // its shadow too. Not big things (the ground's tiles, buildings): those

@@ -168,9 +168,7 @@ struct vertmodel : animmodel
         void render(const animstate *as, skin &s, vbocacheentry &vc)
         {
             if(!Shader::lastshader) return;
-            glDrawRangeElements_(GL_TRIANGLES, minvert, maxvert, elen, GL_UNSIGNED_SHORT, &((vertmeshgroup *)group)->edata[eoffset]);
-            glde++;
-            xtravertsva += numverts;
+            drawelements(minvert, maxvert, elen, &((vertmeshgroup *)group)->edata[eoffset], numverts);
         }
     };
 
@@ -361,6 +359,8 @@ struct vertmodel : animmodel
             }
             if(ebuf) { glDeleteBuffers_(1, &ebuf); ebuf = 0; }
         }
+
+        bool still() const { return numframes <= 1; }
 
         void preload(part *p)
         {

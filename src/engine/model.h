@@ -14,8 +14,9 @@ struct model
     int collide, batch;
     bool nocut; // the view cut leaves it whole: the ground (mdlnocut)
     float wind; // how far its top sways in the wind (mdlwind): trees, plants
+    float viewdist; // how far off a map model of it is drawn at most (mdlviewdist; 0: by how big it looks)
 
-    model(const char *name) : name(name ? newstring(name) : NULL), spinyaw(0), spinpitch(0), spinroll(0), offsetyaw(0), offsetpitch(0), offsetroll(0), shadow(true), alphashadow(true), depthoffset(false), scale(1.0f), translate(0, 0, 0), bih(0), bbcenter(0, 0, 0), bbradius(-1, -1, -1), bbextend(0, 0, 0), collidecenter(0, 0, 0), collideradius(-1, -1, -1), rejectradius(-1), eyeheight(0.9f), collidexyradius(0), collideheight(0), collidemodel(NULL), collide(COLLIDE_OBB), batch(-1), nocut(false), wind(0) {}
+    model(const char *name) : name(name ? newstring(name) : NULL), spinyaw(0), spinpitch(0), spinroll(0), offsetyaw(0), offsetpitch(0), offsetroll(0), shadow(true), alphashadow(true), depthoffset(false), scale(1.0f), translate(0, 0, 0), bih(0), bbcenter(0, 0, 0), bbradius(-1, -1, -1), bbextend(0, 0, 0), collidecenter(0, 0, 0), collideradius(-1, -1, -1), rejectradius(-1), eyeheight(0.9f), collidexyradius(0), collideheight(0), collidemodel(NULL), collide(COLLIDE_OBB), batch(-1), nocut(false), wind(0), viewdist(0) {}
     virtual ~model() { DELETEA(name); DELETEP(bih); }
     virtual void calcbb(vec &center, vec &radius) = 0;
     virtual void calctransform(matrix4x3 &m) = 0;
@@ -50,6 +51,13 @@ struct model
 
     virtual void startrender() {}
     virtual void endrender() {}
+
+    // instancing (rendermodel.cpp): whether it can be drawn many at once in
+    // this pass, the world matrix of a copy (three rows), and drawing the
+    // copies (by their rows and colours, animmodel::INSTANCESIZE each)
+    virtual bool caninstance(int anim) { return false; }
+    virtual void instancerows(const vec &o, float yaw, float pitch, float roll, float size, vec4 *rows) {}
+    virtual void renderinstances(int anim, const vec4 *rows, int n) {}
 
     void boundbox(vec &center, vec &radius)
     {

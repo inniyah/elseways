@@ -2,7 +2,7 @@
 
 #include "engine.h"
 
-bool hasVAO = false, hasTR = false, hasTSW = false, hasPBO = false, hasFBO = false, hasAFBO = false, hasDS = false, hasTF = false, hasCBF = false, hasS3TC = false, hasFXT1 = false, hasLATC = false, hasRGTC = false, hasAF = false, hasFBB = false, hasFBMS = false, hasTMS = false, hasMSS = false, hasFBMSBS = false, hasUBO = false, hasMBR = false, hasDB2 = false, hasDBB = false, hasTG = false, hasTQ = false, hasPF = false, hasTRG = false, hasTI = false, hasHFV = false, hasHFP = false, hasDBT = false, hasDC = false, hasDBGO = false, hasEGPU4 = false, hasGPU4 = false, hasGPU5 = false, hasBFE = false, hasEAL = false, hasCR = false, hasOQ2 = false, hasES2 = false, hasES3 = false, hasCB = false, hasCI = false, hasTS = false;
+bool hasVAO = false, hasTR = false, hasTSW = false, hasPBO = false, hasFBO = false, hasAFBO = false, hasDS = false, hasTF = false, hasCBF = false, hasS3TC = false, hasFXT1 = false, hasLATC = false, hasRGTC = false, hasAF = false, hasFBB = false, hasFBMS = false, hasTMS = false, hasMSS = false, hasFBMSBS = false, hasUBO = false, hasMBR = false, hasDB2 = false, hasDBB = false, hasTG = false, hasTQ = false, hasPF = false, hasTRG = false, hasTI = false, hasHFV = false, hasHFP = false, hasDBT = false, hasDC = false, hasDBGO = false, hasEGPU4 = false, hasGPU4 = false, hasGPU5 = false, hasBFE = false, hasEAL = false, hasCR = false, hasOQ2 = false, hasES2 = false, hasES3 = false, hasCB = false, hasCI = false, hasTS = false, hasIA = false;
 bool mesa = false, intel = false, amd = false, nvidia = false;
 
 int hasstencil = 0;
@@ -229,6 +229,10 @@ PFNGLGETDEBUGMESSAGELOGPROC   glGetDebugMessageLog_   = NULL;
 // GL_ARB_map_buffer_range
 PFNGLMAPBUFFERRANGEPROC         glMapBufferRange_         = NULL;
 PFNGLFLUSHMAPPEDBUFFERRANGEPROC glFlushMappedBufferRange_ = NULL;
+
+// GL_ARB_draw_instanced, GL_ARB_instanced_arrays
+PFNGLDRAWELEMENTSINSTANCEDARBPROC glDrawElementsInstanced_ = NULL;
+PFNGLVERTEXATTRIBDIVISORARBPROC   glVertexAttribDivisor_   = NULL;
 
 // GL_ARB_vertex_array_object
 PFNGLBINDVERTEXARRAYPROC    glBindVertexArray_    = NULL;
@@ -816,6 +820,22 @@ void gl_checkextensions()
     {
         hasFBMSBS = true;
         if(dbgexts) conoutf(CON_INIT, "Using GL_EXT_framebuffer_multisample_blit_scaled extension.");
+    }
+
+    // instancing (many map models in one call): the core functions of
+    // OpenGL 3.3, or the extensions on 3.0 and later
+    if(glversion >= 330)
+    {
+        glDrawElementsInstanced_ = (PFNGLDRAWELEMENTSINSTANCEDARBPROC)getprocaddress("glDrawElementsInstanced");
+        glVertexAttribDivisor_ =   (PFNGLVERTEXATTRIBDIVISORARBPROC)  getprocaddress("glVertexAttribDivisor");
+        hasIA = glDrawElementsInstanced_ && glVertexAttribDivisor_;
+    }
+    else if(glversion >= 300 && hasext("GL_ARB_instanced_arrays") && (glversion >= 310 || hasext("GL_ARB_draw_instanced")))
+    {
+        glDrawElementsInstanced_ = (PFNGLDRAWELEMENTSINSTANCEDARBPROC)getprocaddress(glversion >= 310 ? "glDrawElementsInstanced" : "glDrawElementsInstancedARB");
+        glVertexAttribDivisor_ =   (PFNGLVERTEXATTRIBDIVISORARBPROC)  getprocaddress("glVertexAttribDivisorARB");
+        hasIA = glDrawElementsInstanced_ && glVertexAttribDivisor_;
+        if(hasIA && dbgexts) conoutf(CON_INIT, "Using GL_ARB_instanced_arrays extension.");
     }
 
     if(hasext("GL_EXT_timer_query"))
