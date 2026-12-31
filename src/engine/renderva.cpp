@@ -540,8 +540,11 @@ void rendermapmodels()
     static int skipoq = 0;
     bool doquery = !drawtex && oqfrags && oqmm;
     const vector<extentity *> &ents = entities::getents();
-    findvisiblemms(ents, doquery);
+    // what each part costs (meter): finding them, readying each, drawing, querying
+    #define MMMETER(name, body) do { if(!drawtex) meterbegin("render/gbuffer/mapmodels/" name); body; if(!drawtex) meterend("render/gbuffer/mapmodels/" name); } while(0)
+    MMMETER("find", findvisiblemms(ents, doquery));
 
+    if(!drawtex) meterbegin("render/gbuffer/mapmodels/ready");
     static vector<octaentities *> boxqueried; // those in view to query by their box
     boxqueried.setsize(0);
     for(octaentities *oe = visiblemms; oe; oe = oe->next) if(oe->distance>=0)
@@ -566,8 +569,11 @@ void rendermapmodels()
         }
         if(rendered && oe->query && !oqmmbb) endmodelquery();
     }
-    rendermapmodelbatches();
+    if(!drawtex) meterend("render/gbuffer/mapmodels/ready");
+    MMMETER("draw", rendermapmodelbatches());
     clearbatchedmapmodels();
+
+    if(!drawtex) meterbegin("render/gbuffer/mapmodels/queries");
 
     bool queried = false;
     loopv(boxqueried)
@@ -599,6 +605,8 @@ void rendermapmodels()
     {
         endbb();
     }
+    if(!drawtex) meterend("render/gbuffer/mapmodels/queries");
+    #undef MMMETER
 }
 
 static inline bool bbinsideva(const ivec &bo, const ivec &br, vtxarray *va)

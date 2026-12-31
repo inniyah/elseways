@@ -2630,11 +2630,15 @@ void gl_drawview()
     ldrscale = 0.5f;
     ldrscaleb = ldrscale/255;
 
+    meterbegin("render/visible");
     visiblecubes();
+    meterend("render/visible");
 
     if(wireframe) glPolygonMode(GL_FRONT_AND_BACK, GL_LINE);
 
+    meterbegin("render/gbuffer");
     rendergbuffer();
+    meterend("render/gbuffer");
 
     extern int showsky;
     if(wireframe) glPolygonMode(GL_FRONT_AND_BACK, GL_FILL);
@@ -2648,19 +2652,27 @@ void gl_drawview()
     GLERROR;
 
     // render grass after AO to avoid disturbing shimmering patterns
+    meterbegin("render/grass");
     generategrass();
     rendergrass();
+    meterend("render/grass");
     GLERROR;
 
     glFlush();
 
+    meterbegin("render/radiance");
     renderradiancehints();
+    meterend("render/radiance");
     GLERROR;
 
+    meterbegin("render/shadows");
     rendershadowatlas();
+    meterend("render/shadows");
     GLERROR;
 
+    meterbegin("render/shade");
     shadegbuffer();
+    meterend("render/shade");
     GLERROR;
 
     renderssr();
@@ -2675,7 +2687,9 @@ void gl_drawview()
         setfog(fogmat, fogbelow, clamp(fogbelow, 0.0f, 1.0f), abovemat);
     }
 
+    meterbegin("render/transparent");
     rendertransparent();
+    meterend("render/transparent");
     GLERROR;
 
     if(fogmat) setfog(fogmat, fogbelow, 1, abovemat);

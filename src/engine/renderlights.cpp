@@ -5275,7 +5275,9 @@ void rendergbuffer(bool depthclear)
         glStencilFuncSeparate_(GL_BACK, GL_ALWAYS, 0x40, 0x40);
         glStencilOp(GL_KEEP, GL_KEEP, GL_REPLACE);
     }
+    if(!drawtex) meterbegin("render/gbuffer/geom");
     rendergeom();
+    if(!drawtex) meterend("render/gbuffer/geom");
     GLERROR;
     // the lids of the cut by storeys, over the back faces (and, drawn
     // facing the camera, clearing their mark: the depth is already on it)
@@ -5306,7 +5308,9 @@ void rendergbuffer(bool depthclear)
     }
     renderdecals();
     GLERROR;
+    if(!drawtex) meterbegin("render/gbuffer/mapmodels");
     rendermapmodels();
+    if(!drawtex) meterend("render/gbuffer/mapmodels");
     GLERROR;
 
     if(drawtex == DRAWTEX_MINIMAP)
@@ -5317,7 +5321,9 @@ void rendergbuffer(bool depthclear)
     }
     else if(!drawtex)
     {
+        meterbegin("render/gbuffer/models");
         rendermodelbatches();
+        meterend("render/gbuffer/models");
         GLERROR;
         renderstains(STAINBUF_OPAQUE, true);
         renderstains(STAINBUF_MAPMODEL, true);
