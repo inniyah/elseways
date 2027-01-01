@@ -275,7 +275,7 @@ their properties. `tools/tiled/world.tmx` is an example to start from.
   `scale` units a pixel is (1), `name` the map's name. The ground's
   materials, by name (see Named materials below): `ground_shore` by the
   water (`sand`), `ground_path` on paths and squares (`dirt`),
-  `ground_slope` on steep slopes (`rock`), `ground` everywhere else
+  `ground_slope` on steep slopes (`scree`, stony earth), `ground` everywhere else
   (`grass`). The land: `relief` how high gentle rises and hollows over
   the tiles' heights are (16, 0 for none; less by the water, none under
   it), `relief_size` how far apart (384); `wild` how much grows in the

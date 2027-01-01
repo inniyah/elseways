@@ -27,7 +27,7 @@ tools/README.md):
                   bigger world); ground: the material of the ground where
                   nothing else is said, grass; ground_shore, by the water,
                   sand; ground_path, on paths and squares, dirt;
-                  ground_slope, on steep slopes, rock; relief: how high
+                  ground_slope, on steep slopes, scree; relief: how high
                   the gentle rises and hollows over the ground are, 16 (0:
                   none); relief_size: how far apart, 384; wild: how much
                   grows in the wild, 0 to 1, 0.5 (groves and meadows, bushes,
@@ -122,7 +122,7 @@ FLOWERS = ["legacy/vini/plants/A", "legacy/vini/plants/B", "legacy/vini/plants/C
 # by the water, on paths and squares, on steep slopes, and everywhere else;
 # the map's properties ground_shore, ground_path, ground_slope and ground
 # change them, and the tiles' ground names one for its tile
-GROUND_ROLES = (("shore", "sand"), ("path", "dirt"), ("slope", "rock"))
+GROUND_ROLES = (("shore", "sand"), ("path", "dirt"), ("slope", "scree"))
 GROUND_BASE = "grass"
 CUTS = {"": "", "auto": "", "never": "never", "always": "always", "no": "never", "yes": "always"}
 
@@ -683,7 +683,7 @@ def build(path, root, name=None, out=print):
         import numpy as np
         gnames = [g for g, _ in ground_materials(src.properties, grounds)]
         rest_k = len(gnames) - 1
-        side_slot = pal(norm(prop(src.properties, "ground_slope", "rock")))
+        side_slot = pal(norm(prop(src.properties, "ground_slope", "scree")))
         G = 16
         nx, ny = W // G + 1, H // G + 1
         cls = np.array([[terrain.pick(i * G, j * G) for i in range(nx)] for j in range(ny)], dtype=np.int16)
@@ -729,6 +729,14 @@ def build(path, root, name=None, out=print):
                 x, y = i * cubes, j * cubes
                 if any(x0 <= x <= x1 and y0 <= y <= y1 for x0, y0, x1, y1, _, _ in terrain.pads):
                     fixed[j, i] = True
+
+        # the bottom of lakes and ponds goes down from the shore at once, as
+        # deep as the world lets it (the ground is no lower than BASE): a
+        # gentle bed made shelves just under the water, the ground's layers
+        # being every cube, and the shallow water over them foamed in
+        # squares. The slope limit below makes the bank from the shore
+        deep = max(water - (BASE + 8), 0.0)
+        Hc = np.where(~fixed & (Hc < water), water - np.minimum((water - Hc) * 3.0, deep), Hc)
 
         def spread(a, op, d1, d2, fill):
             # a cone from each fixed corner: d1 each cube along, d2 across
@@ -1009,7 +1017,7 @@ def build(path, root, name=None, out=print):
         return terrain.near_path(x, y, extra=extra) or insquare(x, y, extra)
 
     def cold(x, y):
-        return ground(x, y) in ("snow", "rock", "wet_rock")
+        return ground(x, y) in ("snow", "rock", "scree", "wet_rock")
 
     for poly in forests:
         xs, ys = [p[0] for p in poly], [p[1] for p in poly]

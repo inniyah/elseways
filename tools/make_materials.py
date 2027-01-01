@@ -590,6 +590,49 @@ def rock(root):
     save(root, "rock", col, h, spec, 8.0)
 
 
+def scree(root):
+    # a hillside: warm earth with broken stones half sunk in it, big and
+    # small, no layers (it goes on slopes of every lean, and layers read
+    # as steps), and tufts of grass in the hollows between them
+    ground = noise(151, 2, 24, 1.1) * 0.5 + 0.5
+    hollows = smooth(0.40, 0.70, noise(152, 2, 10) * 0.5 + 0.5)       # where grass takes
+    # stones: the inside of some cells, angular as broken rock
+    ident, edge, off = voronoi(153, 11, 11, 0.5)
+    cells = 11 * 11
+    keep = per_id(ident, 155, cells) < 0.42 - 0.30 * hollows
+    gap = 8 + 6 * noise(156, 10, 60)
+    rad = 24 + 20 * per_id(ident, 154, cells)
+    r = np.linalg.norm(off * np.array([1.0, 1.25]), axis=-1) * (1 + 0.15 * noise(164, 8, 40))
+    big = np.where(keep, smooth(gap, gap + 4, edge) * smooth(rad, rad - 4, r), 0.0)
+    # and gravel between them
+    gi, ge, go = voronoi(161, 40, 40, 0.5)
+    gkeep = per_id(gi, 162, 1600) < 0.30 * (1 - hollows)
+    gravel = np.where(gkeep, smooth(3, 6, ge), 0.0) * (1 - big)
+    stone = np.maximum(big, gravel)
+    rise = np.clip(edge / 24.0, 0, 1) * big + np.clip(ge / 8.0, 0, 1) * gravel
+    blades = noise(157, 60, 300, 0.4, aniso=(0.22, 1.0)) * 0.5 + 0.5
+    tufts = hollows * smooth(0.35, 0.6, noise(158, 6, 50) * 0.5 + 0.5) * (1 - stone)
+    tufts = tufts * (0.55 + 0.45 * blades)
+    h = np.clip(0.26 + 0.22 * ground + 0.22 * stone + 0.28 * rise + 0.14 * tufts, 0, 1)
+    h = blur(h, 0.8)
+    earth = palette([[128, 104, 78], [146, 120, 90], [164, 138, 104]], ground)
+    rocks = palette([[150, 140, 124], [174, 158, 132], [190, 172, 142], [158, 150, 138]],
+                    per_id(ident, 159, cells))
+    small = palette([[140, 130, 116], [170, 158, 136]], per_id(gi, 163, 1600))
+    rocks = np.where((big >= gravel)[..., None], rocks, small)
+    # lit from above in the painting: the upper side of each stone lighter
+    lit = np.where(big >= gravel, -off[..., 1] / 40.0, -go[..., 1] / 12.0)
+    rocks = rocks * (0.88 + 0.22 * np.clip(lit, -1, 1))[..., None]
+    col = mix(earth, rocks, stone)
+    ring = keep * smooth(rad + 6, rad, r) * smooth(gap - 5, gap, edge) * (1 - big)   # sunk in the earth
+    col = col * (1 - 0.22 * ring)[..., None]
+    grass = palette([[76, 98, 52], [98, 118, 62], [128, 134, 78]], blades)
+    col = mix(col, grass, np.clip(1.2 * tufts, 0, 0.92))
+    col = paint(col, 160, 0.07)
+    spec = 0.03 + 0.10 * stone
+    save(root, "scree", col, h, spec, 6.0)
+
+
 def sand(root):
     # warm sand in soft ripples blown across it, a sparkle of grains
     y, x = np.mgrid[0:N, 0:N].astype(float) + 0.5
@@ -1054,7 +1097,7 @@ def grass_blades(root):
 
 MATERIALS = {"cobbles": cobbles, "brick": brick, "planks": planks, "roof_tiles": roof_tiles,
              "grass": grass, "dirt": dirt, "stone": stone, "wall": wall, "old_wood": old_wood,
-             "varnished_wood": varnished_wood, "bark": bark, "rock": rock, "sand": sand,
+             "varnished_wood": varnished_wood, "bark": bark, "rock": rock, "scree": scree, "sand": sand,
              "snow": snow, "metal": metal, "tiles": tiles, "marble": marble,
              "concrete": concrete, "glass": glass, "shutters": shutters, "lamp": lamp, "cloth": cloth, "ice": ice, "mud": mud,
              "quicksand": quicksand, "embers": embers, "resin": resin, "mushroom": mushroom,

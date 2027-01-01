@@ -390,7 +390,7 @@ def tiled_maps():
     import tiled_world as tw
     got = tw.ground_materials({"ground_path": "cobbles", "ground": "snow"}, [["snow", "snow"], ["sand", "cobbles"]])
     assert got == [("sand", ({"shore"}, {"sand"})), ("cobbles", ({"path"}, {"cobbles"})),
-                   ("rock", ({"slope"}, set())), ("snow", None)], got
+                   ("scree", ({"slope"}, set())), ("snow", None)], got
     for bad in ({"ground": "lava"}, {"ground_path": "cloth", "ground_slope": "metal", "ground": "snow"}):  # unknown; 5
         try:
             tw.ground_materials(bad, [["grass"]])

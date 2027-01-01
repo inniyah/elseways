@@ -40,13 +40,13 @@
  <tile id="6" type="mount">
   <properties>
    <property name="height" type="int" value="264"/>
-   <property name="ground" value="rock"/>
+   <property name="ground" value="scree"/>
   </properties>
  </tile>
  <tile id="7" type="peak">
   <properties>
    <property name="height" type="int" value="320"/>
-   <property name="ground" value="rock"/>
+   <property name="ground" value="scree"/>
   </properties>
  </tile>
  <tile id="8" type="dirt">
@@ -58,7 +58,7 @@
  <tile id="9" type="low rock">
   <properties>
    <property name="height" type="int" value="168"/>
-   <property name="ground" value="rock"/>
+   <property name="ground" value="scree"/>
   </properties>
  </tile>
 </tileset>
