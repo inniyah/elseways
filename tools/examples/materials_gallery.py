@@ -25,12 +25,15 @@ Y = 384
 WIDTH = 64
 BACK, FRONT = Y - WIDTH // 2, Y + WIDTH // 2
 STEP = 72                    # from one column to the next
-SIZE = 2048
 
 with open(os.path.join(HERE, "..", "..", "games", "elseways", "maps", "side-art.cfg")) as f:
     art = f.read()
 pal = materials.Palette(art)
 names = list(materials.names())
+# the map as big as the street needs, the columns and the pool after them
+SIZE = 2048
+while 96 + STEP * len(names) + 32 + 192 + 96 > SIZE:
+    SIZE *= 2
 
 m = lm.Map.new(SIZE)
 m.fill((0, 0, 0), (SIZE, SIZE, GROUND - 16), tex=pal("rock"))

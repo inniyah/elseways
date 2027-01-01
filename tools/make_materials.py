@@ -57,6 +57,18 @@ the slot's scale 1, as for the other textures.
                 glow (lamp_g)
   cloth         canvas for awnings and banners, cream and brick-red stripes,
                 the weave showing
+  ice           pale blue ice, clouded, long cracks, glossy
+  mud           thick warm chocolate mud in lumps and folds, shining wet in
+                the hollows
+  quicksand     wet golden sand in swirling ripples, a wet sheen
+  embers        lumps of grey ash glowing orange and yellow in the cracks
+                (embers_g)
+  resin         deep amber, lighter where thin, drops standing on it
+  mushroom      a mushroom's cap, warm red, raised cream spots
+  window        a window: a painted frame, four panes of old glass
+                reflecting the sky; lit from inside (window_g), warm
+  grass_blades  the blades of the grass (texgrass), a strip of 512 by 128
+                seen from the side, sage and yellowing greens
 """
 
 import math
@@ -857,11 +869,196 @@ def cloth(root):
     save(root, "cloth", col, h, spec, 3.0)
 
 
+def ice(root):
+    # pale blue ice, clouded white in it, a few long straight cracks that
+    # catch the light, and its surface glossy
+    ident, edge, off = voronoi(251, 3, 3, 0.45)
+    crack = smooth(2.0, 0.0, edge + 1.5 * np.abs(noise(252, 6, 40)))
+    crack = crack * smooth(0.0, 0.5, noise(253, 1, 4) * 0.5 + 0.5)
+    fine = smooth(1.2, 0.0, np.abs(noise(254, 4, 30, aniso=(1.0, 0.4))) * 60)
+    cloud = noise(255, 1, 8) * 0.5 + 0.5
+    deep = noise(256, 2, 14) * 0.5 + 0.5
+    col = palette([[150, 196, 222], [190, 222, 238], [226, 240, 248]], 0.3 + 0.6 * cloud)
+    col = mix(col, [120, 170, 204], 0.3 * smooth(0.5, 0.9, deep))
+    col = mix(col, [246, 250, 252], 0.75 * crack + 0.35 * fine)
+    col = paint(col, 257, 0.03)
+    h = np.clip(0.55 + 0.05 * cloud - 0.35 * crack - 0.1 * fine, 0, 1)
+    h = blur(h, 0.8)
+    spec = 0.75 + 0.2 * cloud - 0.3 * crack
+    save(root, "ice", col, h, spec, 4.0)
+
+
+def mud(root):
+    # thick mud, warm chocolate, in lumps and folds, wet and shining in the
+    # hollows where water stands
+    lumps = 0.6 * noise(261, 3, 16) + 0.4 * noise(262, 10, 50)
+    folds = np.sin(noise(263, 2, 10, aniso=(1.0, 0.5)) * 8.0) * 0.5 + 0.5
+    h = np.clip(0.5 + 0.30 * lumps + 0.10 * folds, 0, 1)
+    h = blur(h, 1.2)
+    puddle = smooth(0.38, 0.30, h)
+    col = palette([[84, 56, 36], [108, 74, 46], [128, 92, 58]], 0.25 + 0.7 * smooth(0.3, 0.8, h))
+    col = col * (0.78 + 0.40 * smooth(0.35, 0.75, h))[..., None]     # the lumps lit, the folds in shade
+    col = mix(col, [64, 46, 34], 0.6 * puddle)
+    col = paint(col, 264, 0.05)
+    spec = 0.10 + 0.25 * folds * (1 - puddle) + 0.75 * puddle
+    save(root, "mud", col, h, spec, 7.0)
+
+
+def quicksand(root):
+    # wet sand, darker and golden, in soft swirling ripples, a wet sheen
+    y, x = np.mgrid[0:N, 0:N].astype(float) + 0.5
+    swirl = 80 * noise(271, 1, 4)
+    phase = (y * 0.6 + x * 0.4 + swirl) * (2 * math.pi / (N / 14))
+    ripple = 0.5 + 0.5 * np.sin(phase)
+    h = np.clip(0.4 + 0.25 * ripple + 0.08 * noise(272, 3, 24), 0, 1)
+    h = blur(h, 1.5)
+    col = palette([[142, 112, 70], [164, 132, 84], [182, 150, 98]], noise(273, 1, 6) * 0.5 + 0.5)
+    col = col * (0.92 + 0.12 * ripple)[..., None]
+    col = paint(col, 274, 0.04)
+    spec = 0.35 + 0.35 * (1 - ripple) + 0.2 * smooth(0.5, 0.9, noise(275, 2, 12) * 0.5 + 0.5)
+    save(root, "quicksand", col, h, spec, 4.0)
+
+
+def embers(root):
+    # lumps of soft grey ash and charcoal, glowing orange and yellow in the
+    # cracks between them, warmer at the edges of the lumps
+    ident, edge, off = voronoi(281, 7, 7, 0.45)
+    cells = 49
+    e = edge - 3.5 + 2.0 * noise(282, 6, 40)
+    lump = smooth(0, 14, e)
+    h = np.where(e > 0, 0.35 + 0.45 * lump + 0.05 * noise(283, 20, 100), 0.15)
+    h = np.clip(blur(h, 1.0), 0, 1)
+    ash = palette([[92, 86, 82], [124, 116, 108], [150, 142, 132], [70, 64, 62]], per_id(ident, 284, cells))
+    ash = ash * (0.88 + 0.16 * lump)[..., None]
+    rim = smooth(10, 0, e) * (e > 0)
+    col = mix(ash, [176, 92, 52], 0.5 * rim)
+    col = np.where((e > 0)[..., None], col, np.array([220, 120, 50], float))
+    col = paint(col, 285, 0.05)
+    spec = 0.04 + 0.04 * lump
+    save(root, "embers", col, h, spec, 7.0)
+    # the glow: bright yellow deep in the cracks, orange out to the rims
+    hot = smooth(1.0, -3.0, e)
+    warm = smooth(12.0, 0.0, e) * 0.4
+    glow = mix(np.array([230, 100, 30], float) * warm[..., None], [255, 214, 120], hot)
+    glow = glow * np.maximum(hot, warm)[..., None] / np.maximum(np.maximum(hot, warm), 1e-3)[..., None]
+    save_glow(root, "embers", glow)
+
+
+def resin(root):
+    # resin, thick and sticky: deep amber, lighter where it is thin and the
+    # light comes through, drops standing on it, glossy
+    y, x = np.mgrid[0:N, 0:N].astype(float) + 0.5
+    flow = noise(291, 1, 6, aniso=(0.5, 1.0)) * 0.5 + 0.5
+    ident, edge, off = voronoi(292, 6, 6, 0.5)
+    r = np.linalg.norm(off, axis=-1)
+    size = 18 + 20 * per_id(ident, 293, 36)
+    keep = per_id(ident, 294, 36) > 0.45
+    drop = np.clip(1 - (r / size) ** 2, 0, 1) * keep
+    h = np.clip(0.4 + 0.15 * flow + 0.4 * np.sqrt(drop), 0, 1)
+    h = blur(h, 1.0)
+    col = palette([[120, 58, 14], [170, 92, 22], [214, 142, 46]], 0.2 + 0.6 * flow)
+    col = mix(col, [236, 176, 76], 0.5 * drop)
+    # a bright glint on each drop, up and to the left
+    g = np.hypot(off[..., 0] + size * 0.3, off[..., 1] + size * 0.3)
+    col = mix(col, [255, 236, 190], smooth(size * 0.25, 0.0, g) * keep * 0.8)
+    col = paint(col, 295, 0.03)
+    spec = 0.7 + 0.25 * drop
+    save(root, "resin", col, h, spec, 5.0)
+
+
+def mushroom(root):
+    # a mushroom's cap: warm red, soft cream spots raised on it, each its
+    # own size, the skin a little satiny
+    ident, edge, off = voronoi(301, 5, 5, 0.45)
+    r = np.linalg.norm(off, axis=-1)
+    size = 30 + 34 * per_id(ident, 302, 25)
+    wob = 1 + 0.18 * noise(303, 10, 60)
+    spot = smooth(size * wob, size * wob - 6, r) * (per_id(ident, 304, 25) > 0.2)
+    dome = np.clip(1 - (r / np.maximum(size, 1)) ** 2, 0, 1) * spot
+    skin = noise(305, 2, 16) * 0.5 + 0.5
+    h = np.clip(0.45 + 0.08 * skin + 0.35 * dome, 0, 1)
+    h = blur(h, 1.0)
+    red = palette([[176, 44, 32], [206, 64, 42], [226, 92, 56]], skin)
+    col = mix(red, np.array([240, 228, 204]) * (0.92 + 0.1 * dome)[..., None], spot)
+    col = paint(col, 306, 0.04)
+    spec = 0.25 + 0.15 * skin - 0.15 * spot
+    save(root, "mushroom", col, h, spec, 6.0)
+
+
+def window(root):
+    # a window: a frame of painted wood, soft green as the shutters, four
+    # panes of old glass reflecting the sky, a light streak across them;
+    # lit from inside (window_g), the panes glow warm, brightest in the
+    # middle
+    y, x = np.mgrid[0:N, 0:N].astype(float) + 0.5
+    rim = np.minimum(np.minimum(x, N - x), np.minimum(y, N - y))
+    bar = np.minimum(np.abs(x - N / 2), np.abs(y - N / 2))
+    frame_w, bar_w = 96, 26
+    wood = (rim < frame_w) | (bar < bar_w)
+    bev = np.minimum(rim - frame_w, bar - bar_w)              # inside a pane: > 0
+    grain = noise(311, 30, 300, 0.7, aniso=(1.0, 0.05))
+    paint_c = np.array([110, 146, 116], float) * (0.94 + 0.1 * grain)[..., None]
+    frame_h = 0.75 + 0.1 * smooth(0, 20, np.minimum(rim, frame_w * 2 - rim)) + 0.03 * grain
+    wave = noise(312, 2, 12)
+    streak = smooth(0.12, 0.0, np.abs(((x + y) / N * 1.5) % 1.0 - 0.35)) * 0.6
+    sky = palette([[86, 108, 124], [120, 146, 162], [168, 190, 200]], 0.35 + 0.3 * (1 - y / N) + 0.1 * wave)
+    glass_c = mix(sky, [226, 236, 238], streak)
+    col = np.where(wood[..., None], paint_c, glass_c)
+    # the putty and shadow round each pane
+    col = np.where(((bev > 0) & (bev < 8))[..., None], col * 0.7, col)
+    col = paint(col, 313, 0.03)
+    h = np.where(wood, frame_h, 0.3 + 0.02 * wave)
+    h = np.clip(blur(h, 1.2), 0, 1)
+    spec = np.where(wood, 0.2, 0.9)
+    save(root, "window", col, h, spec, 5.0)
+    cx, cy = (x - N / 2) / (N / 2), (y - N / 2) / (N / 2)
+    light = np.clip(1.0 - 0.6 * (cx * cx + cy * cy), 0, 1)
+    glow = np.where(wood[..., None], 0.0, np.array([255, 200, 130], float) * (0.5 + 0.5 * light)[..., None])
+    save_glow(root, "window", glow)
+
+
+def grass_blades(root):
+    """The blades of the grass that grows on a material (texgrass): a strip
+    of 512 by 128, seen from the side, repeating left to right, the ground
+    at the bottom, transparent where there is none. Sage and yellowing
+    greens, as the lawn."""
+    from PIL import ImageDraw
+    rnd = np.random.default_rng(321)
+    W, H = 512, 128
+    big = 4
+    im = Image.new("RGBA", (W * big, H * big), (0, 0, 0, 0))
+    d = ImageDraw.Draw(im)
+    greens = [(92, 116, 64), (112, 136, 72), (134, 150, 80), (150, 156, 86), (166, 160, 92)]
+    for _ in range(240):
+        x = rnd.uniform(0, W)
+        h = rnd.uniform(0.45, 1.0) * H
+        w = rnd.uniform(2.5, 5.0)
+        lean = rnd.uniform(-0.35, 0.35) * h
+        tipc = np.array(greens[rnd.integers(0, len(greens))], float)
+        basec = tipc * 0.55
+        steps = 12
+        for k in range(steps):
+            t0, t1 = k / steps, (k + 1) / steps
+            def at(t, side):
+                cx = x + lean * t * t
+                half = w * (1 - t) * 0.5
+                return ((cx + side * half) * big, (H - h * t) * big)
+            c = basec + (tipc - basec) * t1
+            fill = tuple(int(v) for v in c) + (255,)
+            for dx in (-W, 0, W):
+                pts = [at(t0, -1), at(t0, 1), at(t1, 1), at(t1, -1)]
+                d.polygon([(px + dx * big, py) for px, py in pts], fill=fill)
+    out = os.path.join(root, "media", "textures", "elseways")
+    im.resize((W, H), Image.LANCZOS).save(os.path.join(out, "grass_blades.png"), optimize=True)
+
+
 MATERIALS = {"cobbles": cobbles, "brick": brick, "planks": planks, "roof_tiles": roof_tiles,
              "grass": grass, "dirt": dirt, "stone": stone, "wall": wall, "old_wood": old_wood,
              "varnished_wood": varnished_wood, "bark": bark, "rock": rock, "sand": sand,
              "snow": snow, "metal": metal, "tiles": tiles, "marble": marble,
-             "concrete": concrete, "glass": glass, "shutters": shutters, "lamp": lamp, "cloth": cloth}
+             "concrete": concrete, "glass": glass, "shutters": shutters, "lamp": lamp, "cloth": cloth, "ice": ice, "mud": mud,
+             "quicksand": quicksand, "embers": embers, "resin": resin, "mushroom": mushroom,
+             "window": window, "grass_blades": grass_blades}
 
 
 def main(argv):

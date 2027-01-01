@@ -615,7 +615,7 @@ and `male` (a low poly man, rigged when it is made). Both CC0.
 ## Grass, rays of light and particles
 
 The material `grass` grows blades of grass on its tops, that sway
-(`texgrass`, blades made by `make_textures.py`; how high, `grassheight` in
+(`texgrass`, blades made by `make_materials.py`; how high, `grassheight` in
 the map's art, and how far they are seen, `grassdist`, in
 `games/elseways.cfg`). Torches show their light's rays in the air
 (volumetric light; `rays` on `torch`, `lantern`, `streetlamp` and `light`
@@ -718,7 +718,7 @@ A material's texture can be of a class: `texsurface CLASS` in
 wet stone grips less), wherever it is, with nothing painted: what looks
 like ice, is. Materials made for it: `mud`, `quicksand`, `embers`
 (glowing), `resin` (sticky) and `mushroom` (a mushroom's cap, that
-bounces), their textures from `make_textures.py`. `/echo (surfacehere)`
+bounces), their textures from `make_materials.py`. `/echo (surfacehere)`
 says what the player is on.
 
 Where else: zones (boxes) of the map, that win over the texture under them
@@ -796,5 +796,5 @@ with gloss 2):
     python3 tools/make_materials.py [ROOT] [NAME ...]
 
 `examples/materials_gallery.py` makes `materials`, a street with a column
-of each material at dusk. `make_textures.py` draws the window textures in
-`media/textures/elseways`.
+of each material at dusk. It draws the window's textures and the
+grass's blades too (`window`, `grass_blades`).
