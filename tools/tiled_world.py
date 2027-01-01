@@ -693,17 +693,20 @@ def build(path, root, name=None, out=print):
         # a column shows two materials at most (its own and its layer's):
         # where three met (a path cut into a bank, a slope by the shore),
         # the third's edge was a column's, square. The slope's ground
-        # (scree) gives way to the rest (grass) a cell round paths and
-        # shores, so that each edge there is with the grass
+        # (scree) gives way a cell round paths and shores to theirs: trodden
+        # earth along a path over a bank, sand by the water
         roles = [set((u or ((), ()))[0]) for _, u in ground_materials(src.properties, grounds)]
         slope_ks = [k for k, r in enumerate(roles) if "slope" in r and k != rest_k]
-        edge_ks = [k for k, r in enumerate(roles) if ("path" in r or "shore" in r) and k != rest_k]
-        if slope_ks and edge_ks:
-            near = np.isin(cls, edge_ks)
-            pad = np.pad(near, 1)
-            near = near | pad[:-2, 1:-1] | pad[2:, 1:-1] | pad[1:-1, :-2] | pad[1:-1, 2:] \
-                | pad[:-2, :-2] | pad[:-2, 2:] | pad[2:, :-2] | pad[2:, 2:]
-            cls[np.isin(cls, slope_ks) & near] = rest_k
+
+        def around(ks):
+            m = np.isin(cls, ks)
+            p = np.pad(m, 1)
+            return m | p[:-2, 1:-1] | p[2:, 1:-1] | p[1:-1, :-2] | p[1:-1, 2:] \
+                | p[:-2, :-2] | p[:-2, 2:] | p[2:, :-2] | p[2:, 2:]
+        for role in ("path", "shore"):
+            ks = [k for k, r in enumerate(roles) if role in r and k != rest_k and k not in slope_ks]
+            if slope_ks and ks:
+                cls[np.isin(cls, slope_ks) & around(ks)] = ks[0]
         # a little unevenness for the edges, on a grid of 8 units
         rng = np.random.default_rng(11)
         rough = rng.random((H // 64 + 2, W // 64 + 2))
