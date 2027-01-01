@@ -716,7 +716,10 @@ def build(path, root, name=None, out=print):
         for cy in range(0, H, cubes):
             for cx in range(0, W, cubes):
                 i0, j0 = cx // G, cy // G
-                win = cls[max(j0 - 1, 0):min(j0 + cubes // G + 2, ny), max(i0 - 1, 0):min(i0 + cubes // G + 2, nx)]
+                # the samples its blend is made of (at its corners, and
+                # between them): not the neighbours', whose third material
+                # it need not blend, and then had shown square
+                win = cls[j0:min(j0 + cubes // G + 1, ny), i0:min(i0 + cubes // G + 1, nx)]
                 ks, counts = np.unique(win, return_counts=True)
                 if len(ks) == 1:
                     tops[(cx, cy)] = pal(gnames[int(ks[0])])
