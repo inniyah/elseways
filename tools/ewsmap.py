@@ -315,6 +315,7 @@ class Map:
         self.extra_entity_size = _RPG_NAME_SIZE
         self.gamedata = bytes([2])  # the RPG's map data: its entity format version
         self.texmru = []        # the editor's recently used textures
+        self.straighten = False # an edit through a deformed cube makes it solid first, not an error
         self.entities = []
         self.vslots = []        # texture slot settings, verbatim
         self.numvslots = 0
@@ -760,6 +761,10 @@ class Map:
         terrain shaped in the editor has it too. Giving minsize (smaller than
         size) splits those cubes in 8 down to that size: the steps get
         smaller and more numerous, and the map grows a lot.
+
+        tex may also be a function of x and y (the middle of each column of
+        cubes) giving the slots of that column: ground of its own material
+        in each place.
         """
         if minsize is None:
             minsize = size
@@ -768,7 +773,8 @@ class Map:
         for v in (size, minsize):
             if v < 1 or v & (v - 1):
                 raise MapError("size and minsize must be powers of two")
-        texs = _expand_tex(tex)
+        texfn = tex if callable(tex) else None
+        texs = None if texfn else _expand_tex(tex)
         self.geometry_changed = True
         cache = {}
 
@@ -795,10 +801,21 @@ class Map:
                         for dx in (0, half):
                             cell(x + dx, y + dy, z + dz, half)
 
+        # each column: solid up to the lowest layer the surface touches and
+        # empty over the highest, in one go; the cubes between shaped
         for x in range(lo[0], hi[0], size):
             for y in range(lo[1], hi[1], size):
-                for z in range(lo[2], hi[2], size):
+                if texfn:
+                    texs = _expand_tex(texfn(x + size / 2.0, y + size / 2.0))
+                corners = [h(x + dx, y + dy) for dy in (0, size) for dx in (0, size)]
+                zlo = lo[2] + max(0, min(hi[2] - lo[2], int((min(corners) - lo[2]) // size) * size))
+                zhi = lo[2] + max(0, min(hi[2] - lo[2], -int(-(max(corners) - lo[2]) // size) * size))
+                if zlo > lo[2]:
+                    self.fill((x, y, lo[2]), (x + size, y + size, zlo), tex=texs)
+                for z in range(zlo, zhi, size):
                     cell(x, y, z, size)
+                if zhi < hi[2]:
+                    self.carve((x, y, zhi), (x + size, y + size, hi[2]))
 
     def level_terrain(self, lo, levels, step=8, size=16, tex=DEFAULT_GEOM, top=None):
         """Terrain made of levels, as in Populous: exact, with no steps.
@@ -982,6 +999,10 @@ class Map:
                         c.rawflags = None
                         partial(c)
                         continue
+                    if c.kind == _NORMAL and self.straighten:
+                        # (ground of cubes under what is built on it: the
+                        # sloped cube made square, then cut)
+                        c.kind, c.edges = _SOLID, None
                     if c.kind == _NORMAL:
                         raise MapError("the box cuts through the deformed cube of size %d at (%d, %d, %d); "
                                        "edit it as a whole" % (size, x, y, z))

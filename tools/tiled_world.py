@@ -36,7 +36,11 @@ tools/README.md):
                   none: always noon); ground_tile: how big the ground's
                   pieces are, 256 (a map up to 2048 a side) or 512 (bigger):
                   each a model the engine draws and culls by itself, so few
-                  big ones cost less in a big world; materials: the set
+                  big ones cost less in a big world; ground_cubes: 0 (the
+                  ground a mesh, as above), or 16, 32 or 64: the ground of
+                  cubes of that size with their corners pushed, as shaped
+                  in the editor, each column of the material of its place
+                  (--cubes=N on the command line does the same); materials: the set
                   of materials (config/materials/SET.cfg), elseways (the
                   game's, by default) or legacy (Lamiae's textures)
   terrain         a tile layer of the terrain.tsx tileset: each tile's
@@ -97,6 +101,7 @@ import tiled
 import tiled_actors
 
 BASE = 96
+GROUND_CUBES = 0      # --cubes=N: the ground of cubes of N, not a mesh
 STONE, WOOD, PLANK = 4, 3, 6
 EXT_FRONT, EXT_BACK = 32, 48    # how far a level's ground goes on, in front and behind, in the world
 TREES = ["legacy/vini/tree", "legacy/wind/trees/tree1", "legacy/wind/trees/green1", "legacy/vini/tree3"]
@@ -650,17 +655,50 @@ def build(path, root, name=None, out=print):
     # the game may load the map while this one is being made)
     gendir = os.path.join(root, "media", "models", "generated", name)
     build = "b%d" % int(time.time() * 1000)
-    models = terrain.write(root, "generated/%s/%s" % (name, build), bottom=BASE + 1)
+    cubes = int(GROUND_CUBES or prop(src.properties, "ground_cubes", 0) or 0)
+    if cubes and cubes not in (16, 32, 64):
+        raise Problem("ground_cubes is 0 (a mesh), 16, 32 or 64 (it is %d)" % cubes)
+    models = [] if cubes else terrain.write(root, "generated/%s/%s" % (name, build), bottom=BASE + 1)
 
     m = lm.Map.new(worldsize)
     m.fill((0, 0, 0), (worldsize, worldsize, BASE), tex=STONE)
-    m.flood(terrain.height, water, floor=BASE)
 
     # the levels along the paths, and their buildings, of cubes on the
     # flattened ground; their props, materials, floors and the rest with
     # the world's
     sideart = base_art()
     pal, material = tiled_building.palette(sideart)
+
+    if cubes:
+        # the ground of cubes: each column the first of the ground's
+        # materials whose place it is (shore, path, slope, tiles painted),
+        # or the rest; its sides of the slope's, where steps show them
+        ground_order = []
+        for gname, layer_ground in ground_materials(src.properties, grounds):
+            slot = pal(gname)
+            if layer_ground is None:
+                rest = slot
+                continue
+            roles, tiles = layer_ground
+            ground_order.append((slot, roles, tiles))
+        side_slot = pal(norm(prop(src.properties, "ground_slope", "rock")))
+
+        def column(x, y):
+            z = terrain.height(x, y)
+            d = cubes / 2.0
+            gx = (terrain.height(x + d, y) - terrain.height(x - d, y)) / (2 * d)
+            gy = (terrain.height(x, y + d) - terrain.height(x, y - d)) / (2 * d)
+            slope = math.degrees(math.atan(math.hypot(gx, gy)))
+            for slot, roles, tiles in ground_order:
+                if ground(x, y) in tiles or any(role_when[r](x, y, z, slope) for r in roles):
+                    return (side_slot, slot)
+            return (side_slot, rest)
+
+        top = max(max(r) for r in rows) + 96
+        top = min(worldsize, -(-int(top) // cubes) * cubes)
+        m.heightfield((0, 0, BASE), (W, H, top), terrain.height, tex=column, size=cubes)
+        m.straighten = True    # the streets and buildings are cut into it
+    m.flood(terrain.height, water, floor=BASE)
     props = lm.Props(seed=7)
     lctx = {"out": out, "root": root, "name": name, "map": m, "props": props, "material": material,
             "glows": set(), "doors": [], "floors": [], "fog": [], "surfaces": [], "count": 0,
@@ -937,8 +975,9 @@ def build(path, root, name=None, out=print):
         f.write(art)
     os.replace(os.path.join(mapdir, name + "-art.cfg.new"), os.path.join(mapdir, name + "-art.cfg"))
     os.replace(os.path.join(mapdir, name + ".ogz.new"), os.path.join(mapdir, name + ".ogz"))
-    # now that nothing uses them, the grounds made before
-    for old in os.listdir(gendir):
+    # now that nothing uses them, the grounds made before (none with a
+    # ground of cubes)
+    for old in (os.listdir(gendir) if os.path.isdir(gendir) else []):
         p = os.path.join(gendir, old)
         if old == build:
             continue
@@ -1126,7 +1165,11 @@ def run(build, argv, doc):
 
 
 def main(argv):
-    return run(build, argv, __doc__)
+    global GROUND_CUBES
+    for a in argv:
+        if a.startswith("--cubes="):
+            GROUND_CUBES = int(a.split("=", 1)[1])
+    return run(build, [a for a in argv if not a.startswith("--cubes=")], __doc__)
 
 
 if __name__ == "__main__":
