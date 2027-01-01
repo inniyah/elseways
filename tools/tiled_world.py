@@ -710,6 +710,7 @@ def build(path, root, name=None, out=print):
         # a little unevenness for the edges, on a grid of 8 units
         rng = np.random.default_rng(11)
         rough = rng.random((H // 64 + 2, W // 64 + 2))
+        threes = {}      # (column x, y) -> the materials of a column where three meet
         tops = {}
         blends = {}      # (column x, y) -> the index of its top material, where two meet
         plain = {}       # (column x, y) -> the index of its one material
@@ -727,6 +728,8 @@ def build(path, root, name=None, out=print):
                     continue
                 # the two most there (three: where a path comes to a shore,
                 # the two it blends rather than the grass beside)
+                if len(ks) >= 3:
+                    threes[(cx, cy)] = [int(k) for k in ks]
                 order = [int(k) for k in ks[np.argsort(-counts, kind="stable")]][:2]
                 top = rest_k if rest_k in order else order[0]
                 under = next(k for k in order if k != top)
@@ -832,6 +835,101 @@ def build(path, root, name=None, out=print):
         top_z = min(worldsize, -(-int(top_z) // cubes) * cubes)
         m.heightfield((0, 0, BASE), (W, H, top_z), ground_height, tex=column, size=cubes)
 
+        # where three materials meet a column can't blend them (a face has
+        # its own and one layer): its corner of the third showed square. It
+        # is made again of small cubes (4, or 8), each of the two materials of its
+        # own corner, the third's square that small. Its corners stay on
+        # the big cube's edges (the neighbours' sides), and each small cube
+        # within a layer of its own size, or it would show a step: where
+        # the ground is too steep for that, the column stays as it was
+        fine = {}        # (small column x, y) -> (top, under) or (k,)
+        finecols = []
+        rng_f = np.random.default_rng(12)
+
+        def weights(ks, x, y):
+            # each material's share at a point, as the blend map's texels
+            # take it (between the samples of the grid of G), a little uneven
+            fx, fy = x / float(G), y / float(G)
+            i, j = min(int(fx), nx - 2), min(int(fy), ny - 2)
+            ax, ay = fx - i, fy - j
+            return {k: (float(cls[j, i] == k) * (1 - ax) * (1 - ay) + float(cls[j, i + 1] == k) * ax * (1 - ay)
+                        + float(cls[j + 1, i] == k) * (1 - ax) * ay + float(cls[j + 1, i + 1] == k) * ax * ay)
+                    for k in ks}
+        finesize = {}    # (column x, y) -> the size of its small cubes
+
+        def fine_heights(cx, cy, FINE):
+            # the small columns' corners, on the big cube's surface; None
+            # where one of them would cross a layer of its own size
+            c00, c10 = Hc[cy // cubes, cx // cubes], Hc[cy // cubes, cx // cubes + 1]
+            c01, c11 = Hc[cy // cubes + 1, cx // cubes], Hc[cy // cubes + 1, cx // cubes + 1]
+            n_ = cubes // FINE
+            hs = {}
+            for b in range(n_ + 1):
+                for a in range(n_ + 1):
+                    u, v = a / float(n_), b / float(n_)
+                    z = c00 * (1 - u) * (1 - v) + c10 * u * (1 - v) + c01 * (1 - u) * v + c11 * u * v
+                    hs[(cx + a * FINE, cy + b * FINE)] = round(z * 8.0 / FINE) * FINE / 8.0
+            for b in range(n_):
+                for a in range(n_):
+                    q = [hs[(cx + (a + da) * FINE, cy + (b + db) * FINE)] for db in (0, 1) for da in (0, 1)]
+                    layer = math.floor((min(q) - BASE) / FINE)
+                    if max(q) > BASE + (layer + 1) * FINE:
+                        return None
+            return hs
+        for (cx, cy), ks in sorted(threes.items()):
+            # as small as the slope lets: 4, or 8 where steeper
+            for FINE in (4, 8):
+                if FINE < cubes:
+                    hs = fine_heights(cx, cy, FINE)
+                    if hs is not None:
+                        break
+            else:
+                continue
+            if hs is None:
+                continue
+            finesize[(cx, cy)] = FINE
+            n_ = cubes // FINE
+            c00, c10 = Hc[cy // cubes, cx // cubes], Hc[cy // cubes, cx // cubes + 1]
+            c01, c11 = Hc[cy // cubes + 1, cx // cubes], Hc[cy // cubes + 1, cx // cubes + 1]
+            for b in range(n_):
+                for a in range(n_):
+                    x, y = cx + a * FINE, cy + b * FINE
+                    share = {k: 0.0 for k in ks}
+                    # how much of each there is over it (its corners and
+                    # middle): the two most, blended, so that even a small
+                    # cube of one has the soft edge of the next
+                    for t in range(9):
+                        w = weights(ks, x + (t % 3) * FINE * 0.5, y + (t // 3) * FINE * 0.5)
+                        for k in ks:
+                            share[k] += w[k]
+                    two = [k for k in sorted(share, key=lambda k: -share[k]) if share[k] > 0.05][:2]
+                    if len(two) == 1:
+                        fine[(x, y)] = (two[0],)
+                    else:
+                        top = rest_k if rest_k in two else two[0]
+                        fine[(x, y)] = (top, two[1] if two[0] == top else two[0])
+            lo_z = BASE + math.floor((min(c00, c10, c01, c11) - BASE) / cubes) * cubes
+            finecols.append(((cx, cy), lo_z, hs))
+
+        def fine_at(x, y):
+            fs = finesize[(int(x) // cubes * cubes, int(y) // cubes * cubes)]
+            return fine[(int(x) // fs * fs, int(y) // fs * fs)]
+
+        def fine_tex(x, y):
+            f = fine_at(x, y)
+            if len(f) == 1:
+                return (side_slot, pal(gnames[f[0]]))
+            return (side_slot, pal.layered(gnames[f[0]], gnames[f[1]]))
+        # (the column's big cube is made over: cut into, it turns solid,
+        # and the small ones are shaped in it)
+        straight = getattr(m, "straighten", False)
+        m.straighten = True
+        for (cx, cy), lo_z, hs in finecols:
+            m.heightfield((cx, cy, lo_z), (cx + cubes, cy + cubes, lo_z + cubes),
+                          lambda x, y, hs=hs: hs.get((int(x), int(y)), ground_height(x, y)), tex=fine_tex,
+                          size=finesize[(cx, cy)])
+        m.straighten = straight
+
         # the blend map: 255 where the column's own material, 0 where its
         # layer's, soft between, over the texels (2 units) of each column
         # where two meet
@@ -875,7 +973,31 @@ def build(path, root, name=None, out=print):
             if block is not None:
                 ox, oy = (cx % 128) // 2, (cy % 128) // 2
                 block[oy:oy + n, ox:ox + n] = 255 if k == rest_k else 0
+        # the columns made finer: each texel its small column's two
+        # materials, as much of each as they have there
+        for (cx, cy), lo_z, hs in finecols:
+            key = (cx // 128, cy // 128)
+            block = blocks.get(key)
+            if block is None:
+                block = blocks[key] = np.full((64, 64), 255, np.uint8)
+            ks = threes[(cx, cy)]
+            for ty in range(cubes // 2):
+                for tx in range(cubes // 2):
+                    x, y = cx + tx * 2 + 1.0, cy + ty * 2 + 1.0
+                    f = fine_at(x, y)
+                    if len(f) == 1:
+                        val = 255 if f[0] == rest_k else 0
+                    else:
+                        w = weights(ks, x, y)
+                        tot = w[f[0]] + w[f[1]]
+                        r = rough[int(y) // 64, int(x) // 64]
+                        a = (w[f[0]] / tot if tot > 0 else 0.5) + 0.35 * (r - 0.5)
+                        a = min(max((a - 0.3) / 0.4, 0.0), 1.0)
+                        val = int(a * a * (3 - 2 * a) * 255 + 0.5)
+                    block[(cy % 128) // 2 + ty, (cx % 128) // 2 + tx] = val
         m.set_blendmap({k: b.tobytes() for k, b in blocks.items()})
+        out("the ground: %d columns where three materials meet, %d of them made of cubes of 4, %d of 8"
+            % (len(threes), sum(1 for v in finesize.values() if v == 4), sum(1 for v in finesize.values() if v == 8)))
         m.straighten = True    # the streets and buildings are cut into it
     if cubes:
         # the ground of cubes hides the water under it: flooded wherever it
