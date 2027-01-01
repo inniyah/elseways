@@ -71,7 +71,10 @@ tools/README.md):
                   of its doors, 0; it faces the square or path nearest,
                   by a path with a doorstep, a little square, to it), yard
                   (a rectangle: an open place off the paths, walked freely,
-                  seen as an area by the chase camera), location (a point:
+                  seen as an area by the chase camera), chase (a
+                  rectangle: open ground, seen from near and low behind
+                  the player: round a castle, a lake to swim in),
+                  location (a point:
                   a place the characters go to, by its name; radius, 24),
                   and the characters and the rest of tools/tiled_actors.py
                   (critter, item, obstacle...)
@@ -934,15 +937,18 @@ def build(path, root, name=None, out=print):
             actors.place(o, kind, (x, y, terrain.height(x, y) + (6 if kind == "item" else 0)))
         elif kind == "building":
             pass        # above, with the squares and the paths
-        elif kind in ("yard", "area"):
+        elif kind in ("yard", "area", "chase"):
             # an open place off the paths, walked freely: an area, the chase
-            # camera; a path goes into it, or a square is by it
+            # camera from above; a path goes into it, or a square is by it.
+            # chase: open ground seen from near and low behind the player
+            # (round a castle's walls, a lake to swim in)
             if o.shape not in ("rectangle", "polygon"):
                 raise Problem("the yard at %s is a rectangle" % where(*o.points()[0]))
             corners = [world(*p) for p in o.points()]
             xs, ys = [c[0] for c in corners], [c[1] for c in corners]
             hs = [terrain.height(x, y) for x in (min(xs), max(xs), sum(xs) / len(xs)) for y in (min(ys), max(ys), sum(ys) / len(ys))]
-            yards.append(((min(xs), min(ys), min(hs) - 32), (max(xs), max(ys), max(hs) + 256)))
+            yards.append(((min(xs), min(ys), min(hs) - 32), (max(xs), max(ys), max(hs) + 256),
+                          "chase" if kind == "chase" else "area"))
         elif kind == "start":
             start = world(*o.points()[0])
         elif kind == "location":
@@ -1101,8 +1107,9 @@ def build(path, root, name=None, out=print):
         graph.append("movezone %d %d %d %d %d %d %d" % (lo[0], lo[1], lo[2], hi[0], hi[1], hi[2], storey))
     # the yards: open places off the paths, and those in its buildings (a
     # castle's courtyard), seen as areas (the chase camera, nothing cut)
-    for lo, hi in yards + lctx.get("yards", []):
-        graph.append('movezone %d %d %d %d %d %d 0 0 0 "area"' % (lo[0], lo[1], lo[2], hi[0], hi[1], hi[2]))
+    for y in yards + lctx.get("yards", []):
+        lo, hi, view = y if len(y) == 3 else (y[0], y[1], "area")
+        graph.append('movezone %d %d %d %d %d %d 0 0 0 "%s"' % (lo[0], lo[1], lo[2], hi[0], hi[1], hi[2], view))
     art += "\n// made by tools/tiled_world.py from %s\n" % os.path.basename(path)
     art += "// the squares and the paths between them (mapscripts/pathlevel.lua)\n"
     art += "mapgraph = [\n\t" + "\n\t".join(graph) + "\n]\n"

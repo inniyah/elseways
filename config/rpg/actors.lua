@@ -1080,7 +1080,8 @@ end
 -- the view (src/rpggame/rpgview.cpp, the view's modes): which it is, and a
 -- script's say in it. The modes are side (a street seen from the side),
 -- path (a path of the world, from beside it), area (a square, a yard),
--- interior (a building by storeys) and map (the whole world from high up);
+-- interior (a building by storeys), chase (open ground, the camera near
+-- and behind the player) and map (the whole world from high up);
 -- the map's sites say which each is, and the view follows the player's
 -- with a margin. A script can ask for one, at once, for a cut scene or
 -- the like:
@@ -1093,13 +1094,13 @@ end
 --   view.set("side", "dist", 400)  one of a mode's variables (pitch, dist,
 --                                height, fov, and the mode's own: sidecut,
 --                                interiorstorey...): side, path, area,
---                                yard, interior, map
+--                                yard, chase, interior, map
 --   view.get("side", "dist")
 -- A new map lets go of what the script asked for.
 
 view = {}
 
-local MODES = { side = true, path = true, area = true, yard = true, interior = true, map = true }
+local MODES = { side = true, path = true, area = true, yard = true, chase = true, interior = true, map = true }
 
 function view.mode()
 	local site = engine.viewsite
@@ -1120,7 +1121,7 @@ function view.map(on)
 end
 
 local function modevar(mode, name)
-	if not MODES[mode] then error("view: no mode '" .. tostring(mode) .. "' (side, path, area, yard, interior, map)", 3) end
+	if not MODES[mode] then error("view: no mode '" .. tostring(mode) .. "' (side, path, area, yard, chase, interior, map)", 3) end
 	-- sidecut as well as cut
 	if string.sub(name, 1, #mode) == mode then return name end
 	return mode .. name

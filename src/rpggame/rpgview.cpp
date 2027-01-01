@@ -29,18 +29,19 @@ namespace view
 	// a view a site of the map says it is seen in (movenode, moveedge,
 	// movezone): one of those it may be, by name; "" (or one it may not be,
 	// with a word on the console): none said, as its shape says
-	static int siteview(const char *name, const char *what, int a, int b)
+	static int siteview(const char *name, const char *what, int a, int b, int c = VIEW_NONE)
 	{
 		if(!name || !*name) return VIEW_NONE;
 		loopi(NUMVIEWS) if(!strcmp(name, viewnames[i]))
 		{
-			if(i == a || i == b) return i;
+			if(i == a || i == b || (c != VIEW_NONE && i == c)) return i;
 			break;
 		}
-		conoutf(CON_WARN, "%s: view \"%s\": it is %s or %s", what, name, viewnames[a], viewnames[b]);
+		if(c != VIEW_NONE) conoutf(CON_WARN, "%s: view \"%s\": it is %s, %s or %s", what, name, viewnames[a], viewnames[b], viewnames[c]);
+		else conoutf(CON_WARN, "%s: view \"%s\": it is %s or %s", what, name, viewnames[a], viewnames[b]);
 		return VIEW_NONE;
 	}
-	SVAR(viewdefault, ""); // the map's view, where the player is on no site of it (no paths): area or interior; "": interior by storeys (interiorstorey), area if not
+	SVAR(viewdefault, ""); // the map's view, where the player is on no site of it (no paths): area, interior or chase; "": interior by storeys (interiorstorey), area if not
 
 	// Camera profiles
 	//   0: engine camera, first or third person (see thirdperson)
@@ -108,6 +109,17 @@ namespace view
 	FVAR(yarddist, 32, 220, 4096);
 	FVAR(yardheight, -1024, 6, 1024);
 	FVAR(yardfov, 0, 75, 150);
+	// chase: a zone of open ground (a lake to swim in, round the walls of a
+	// castle), the chase camera near the player and low, behind it. Turned
+	// or raised by hand (the mouse, the right stick), it goes back behind
+	// the player and to its slope a moment after it is let go (chasewait,
+	// then chaseback, ms); a zone (movezone) may give its own pitch and dist
+	FVAR(chasepitch, -90, -18, 90);
+	FVAR(chasedist, 32, 120, 4096);
+	FVAR(chaseheight, -1024, 6, 1024);
+	FVAR(chasefov, 0, 70, 150);
+	VAR(chasewait, 0, 900, 10000);
+	VAR(chaseback, 1, 700, 10000);
 	// interior: a building by storeys, the chase camera looking down on the
 	// storey the player is on as on a plan; everything higher than
 	// interiorstorey over its floor is cut away (the storeys above, the
@@ -277,7 +289,7 @@ namespace view
 	static int freefwd = 0, freeside = 0; // the keys held, last frame: while they stay, the player keeps going the same way
 	static bool wasfree = false; // the chase camera was the view's, last frame
 	static bool storeyset = false;
-	static int freepitchmillis = 0, storeyseen = 0;
+	static int freepitchmillis = 0, freeturnmillis = 0, storeyseen = 0;
 	static float storeyopen = 1; // by storeys: 0 cut (indoors), 1 not (outdoors), and on the way
 	static float storeyz = -1e6f;
 
@@ -475,7 +487,7 @@ namespace view
 		z.storey = max(*storey, 0.0f);
 		z.pitch = *pitch;
 		z.dist = max(*dist, 0.0f);
-		z.view = siteview(view, "movezone", VIEW_INTERIOR, VIEW_AREA);
+		z.view = siteview(view, "movezone", VIEW_INTERIOR, VIEW_AREA, VIEW_CHASE);
 	});
 
 	// movezonecur: which zone the player is in, counting from 0, -1 none
@@ -604,7 +616,7 @@ namespace view
 
 	// the chase camera's buttons: round the player by 45 degrees; nearer or
 	// further, a step (the wheel) or while held (the triggers)
-	ICOMMAND(freecamround, "f", (float *deg), freeturn += *deg);
+	ICOMMAND(freecamround, "f", (float *deg), { freeturn += *deg; freeturnmillis = lastmillis; });
 	static bool inmapview();
 	ICOMMAND(freecamzoom, "f", (float *steps),
 	{
@@ -614,10 +626,11 @@ namespace view
 	ICOMMAND(freecamnearer, "D", (int *down), freezoom = *down ? -1 : (freezoom < 0 ? 0 : freezoom));
 	ICOMMAND(freecamfurther, "D", (int *down), freezoom = *down ? 1 : (freezoom > 0 ? 0 : freezoom));
 
-	// off the paths, with moveprofile 3: the chase camera
+	// off the paths, with moveprofile 3, or in the chase view: the chase camera
+	static bool inchaseview();
 	static bool infree()
 	{
-		return freecam && camprofile == 1 && moveprofile == 3 && !onpath();
+		return freecam && camprofile == 1 && moveprofile == 3 && (!onpath() || inchaseview());
 	}
 
 	bool mousemove(int &dx, int &dy, float &cursens)
@@ -636,8 +649,10 @@ namespace view
 			// round the player, and up and down
 			freeturn += dx * cursens * freecamturn;
 			freepitch = clamp(freepitch - dy * cursens * freecamturn, -80.0f, 10.0f);
-			// by storeys, let go of it, it goes back to its slope
+			// by storeys, let go of it, it goes back to its slope (and the
+			// chase view, behind the player too)
 			if(dy) freepitchmillis = lastmillis;
+			if(dx) freeturnmillis = lastmillis;
 			return true;
 		}
 
@@ -925,7 +940,7 @@ namespace view
 				// no site: the map's view (viewdefault), or, a building of
 				// its own by storeys (interiorstorey), interior
 				{
-					int def = siteview(viewdefault, "viewdefault", VIEW_INTERIOR, VIEW_AREA);
+					int def = siteview(viewdefault, "viewdefault", VIEW_INTERIOR, VIEW_AREA, VIEW_CHASE);
 					if(def) return def;
 				}
 				return interiorstorey > 0 ? VIEW_INTERIOR : VIEW_AREA;
@@ -934,6 +949,8 @@ namespace view
 			default: return VIEW_CHASE;
 		}
 	}
+
+	static bool inchaseview() { return curview == VIEW_CHASE; }
 
 	static void setsvar(char *&var, const char *val)
 	{
@@ -997,8 +1014,8 @@ namespace view
 		int v = VIEW_NONE;
 		if(*mode)
 		{
-			loopi(NUMVIEWS) if(i > VIEW_CHASE && !strcmp(mode, viewnames[i])) v = i;
-			if(!v) { conoutf(CON_WARN, "viewforce: no view \"%s\" (side, path, area, interior, map)", mode); return; }
+			loopi(NUMVIEWS) if(i >= VIEW_CHASE && !strcmp(mode, viewnames[i])) v = i;
+			if(!v) { conoutf(CON_WARN, "viewforce: no view \"%s\" (chase, side, path, area, interior, map)", mode); return; }
 		}
 		if(v == VIEW_MAP && forcedview != VIEW_MAP) { mapyaw = lastposeset ? lastpose.yaw : camyaw; }
 		forcedview = v;
@@ -1030,7 +1047,7 @@ namespace view
 	// otherwise, in a square too (from higher up: areapitch, areadist)
 	static bool chaseview()
 	{
-		return curview == VIEW_INTERIOR || (curview == VIEW_AREA && !onpath());
+		return curview == VIEW_INTERIOR || (curview == VIEW_AREA && !onpath()) || (curview == VIEW_CHASE && moveprofile == 3);
 	}
 
 	// The camera of each mode, from its variables: how far it looks down,
@@ -1060,6 +1077,15 @@ namespace view
 					}
 					v.dist = clamp(v.dist * chasezoom, 32.0f, 4096.0f);
 				}
+				break;
+			case VIEW_CHASE:
+				v = { chasepitch, chasedist, chaseheight, chasefov, 0 };
+				if(zones.inrange(curzone))
+				{
+					if(zones[curzone].pitch) v.pitch = zones[curzone].pitch;
+					if(zones[curzone].dist > 0) v.dist = zones[curzone].dist;
+				}
+				v.dist = clamp(v.dist * chasezoom, 32.0f, 4096.0f);
 				break;
 			case VIEW_INTERIOR:
 				v = { interiorpitch, interiordist, interiorheight, interiorfov, interiorstorey };
@@ -1525,6 +1551,18 @@ namespace view
 			// camera goes back slowly to its slope
 			if(vs.storey > 0 && lastmillis - freepitchmillis > 700)
 				freepitch += (vs.pitch - freepitch) * (1 - expf(-float(curtime) / 900.0f));
+			// the chase view: a moment after it is let go, back to its slope,
+			// and round behind the player, the way it faces
+			if(curview == VIEW_CHASE)
+			{
+				float back = 1 - expf(-float(curtime) / chaseback);
+				if(lastmillis - freepitchmillis > chasewait) freepitch += (vs.pitch - freepitch) * back;
+				if(!freeturn && lastmillis - freeturnmillis > chasewait)
+				{
+					float now = atan2f(off.y, off.x) / RAD, want = atan2f(-cosf(d->yaw * RAD), sinf(d->yaw * RAD)) / RAD;
+					off.rotate_around_z(angleto(now, want) * back * RAD);
+				}
+			}
 			float tilt = max(freepitch - freeup, -80.0f);
 			float flat = off.magnitude(), want = vs.dist * cosf(tilt * RAD);
 			// by storeys, no slack: the plan stays put round the player,
