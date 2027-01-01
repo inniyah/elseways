@@ -45,6 +45,18 @@ the slot's scale 1, as for the other textures.
                 glittering
   metal         painted iron plates, blue-green, riveted, worn to bright
                 metal at their edges, a little rust
+  tiles         glazed floor tiles in a chequer, cream and terracotta
+  marble        big polished slabs of cream marble, soft veins
+  concrete      a grey beige lime render, smoothed by the trowel, a few
+                hairline cracks
+  glass         leaded window glass, diamond panes, pale green; and its
+                glow, lit from behind (glass_g)
+  shutters      wooden shutters painted soft green, boards and a Z brace,
+                worn to the wood
+  lamp          a lantern's frosted pane in an iron frame, and its warm
+                glow (lamp_g)
+  cloth         canvas for awnings and banners, cream and brick-red stripes,
+                the weave showing
 """
 
 import math
@@ -645,10 +657,211 @@ def metal(root):
     save(root, "metal", col, h, spec, 6.0)
 
 
+def save_glow(root, name, glow):
+    """A glow map (texture g): the colour each point gives off, black
+    where it gives off nothing."""
+    out = os.path.join(root, "media", "textures", "elseways")
+    Image.fromarray(np.clip(glow, 0, 255).astype(np.uint8), "RGB").save(
+        os.path.join(out, name + "_g.png"), optimize=True)
+
+
+def squares(n, gap, seed, wobble=0.0):
+    """A grid of n by n tiles: which tile, and the distance inside it from
+    its nearest edge (negative in the joints)."""
+    y, x = np.mgrid[0:N, 0:N].astype(float) + 0.5
+    size = N / n
+    cx, cy = np.floor(x / size), np.floor(y / size)
+    fx, fy = x - cx * size, y - cy * size
+    e = np.minimum(np.minimum(fx, size - fx), np.minimum(fy, size - fy)) - gap / 2
+    if wobble:
+        e = e + wobble * noise(seed, 8, 60)
+    return (cy * n + cx).astype(int), e, size
+
+
+def tiles(root):
+    # glazed floor tiles in a chequer, cream and terracotta, each glaze a
+    # little uneven, pooled thicker in the middle, the edges rounded
+    ident, e, size = squares(8, 5, 181, 0.6)
+    n = 8
+    cx, cy = ident % n, ident // n
+    chequer = (cx + cy) % 2
+    face = smooth(0, 6, e)
+    h = np.where(e > 0, 0.55 + 0.30 * face + 0.03 * noise(182, 4, 30), 0.25)
+    h = np.clip(blur(h, 0.8), 0, 1)
+    tone = per_id(ident, 183, n * n)
+    cream = palette([[226, 212, 182], [236, 222, 192], [230, 208, 172]], tone)
+    terra = palette([[188, 104, 66], [200, 118, 74], [176, 98, 62]], tone)
+    base = np.where((chequer == 1)[..., None], terra, cream)
+    glaze = 0.94 + 0.08 * noise(184, 2, 12) + 0.04 * face
+    col = base * glaze[..., None]
+    grout = np.array([188, 180, 164], float) * (0.9 + 0.1 * noise(185, 10, 60))[..., None]
+    col = np.where((e > 0)[..., None], col, grout)
+    col = paint(col, 186, 0.04)
+    spec = np.where(e > 0, 0.55 + 0.35 * face, 0.05)
+    save(root, "tiles", col, h, spec, 5.0)
+
+
+def marble(root):
+    # big polished slabs of cream marble, soft grey and honey veins, thin
+    # joints
+    ident, e, size = squares(4, 2.5, 191)
+    face = smooth(0, 3, e)
+    y, x = np.mgrid[0:N, 0:N].astype(float) + 0.5
+    # veins: where a warped field crosses its zero lines
+    warp = 60 * noise(192, 1, 6) + 30 * noise(193, 4, 20)
+    field = np.sin((x * 0.6 + y * 0.8 + warp) * 0.02 + per_id(ident, 194, 16) * 6)
+    vein = smooth(0.12, 0.0, np.abs(field)) * (0.5 + 0.5 * smooth(-0.2, 0.5, noise(195, 2, 10)))
+    fine = smooth(0.05, 0.0, np.abs(np.sin((x * 0.9 - y * 0.4 + 2 * warp) * 0.035))) * 0.4
+    cloud = noise(196, 1, 8) * 0.5 + 0.5
+    base = palette([[230, 222, 204], [240, 234, 220], [226, 214, 192]], cloud)
+    base = base * (0.96 + 0.06 * per_id(ident, 197, 16))[..., None]
+    col = mix(base, [168, 160, 150], 0.55 * vein)
+    col = mix(col, [196, 168, 122], 0.45 * fine)
+    col = np.where((e > 0)[..., None], col, np.array([176, 170, 158], float))
+    col = paint(col, 198, 0.02)
+    h = np.where(e > 0, 0.6 + 0.1 * face, 0.4)
+    spec = np.where(e > 0, 0.85 - 0.2 * vein, 0.1)
+    save(root, "marble", col, h, spec, 3.0)
+
+
+def concrete(root):
+    # a lime render, grey beige, smoothed by the trowel in broad arcs, a
+    # few hairline cracks
+    y, x = np.mgrid[0:N, 0:N].astype(float) + 0.5
+    arcs = noise(201, 6, 30, 0.8, aniso=(1.0, 0.4))
+    swirl = np.sin(arcs * 9.0)
+    trowel = smooth(0.6, 1.0, swirl) * 0.5
+    ident, edge, off = voronoi(202, 3, 3, 0.45)
+    crack = smooth(1.2, 0.0, edge + 2.0 * np.abs(noise(203, 8, 60)))
+    crack = crack * smooth(0.0, 0.4, noise(204, 1, 5) * 0.5 + 0.5)
+    h = 0.5 + 0.06 * arcs + 0.05 * trowel + 0.03 * noise(205, 40, 200, 0.5) - 0.25 * crack
+    h = np.clip(blur(h, 0.8), 0, 1)
+    base = palette([[176, 170, 158], [192, 186, 172], [204, 196, 180]], noise(206, 1, 6) * 0.5 + 0.5)
+    col = base * (0.97 + 0.06 * trowel + 0.04 * arcs)[..., None]
+    col = col * (1 - 0.35 * crack)[..., None]
+    col = paint(col, 207, 0.05)
+    spec = 0.06 + 0.08 * trowel
+    save(root, "concrete", col, h, spec, 4.0)
+
+
+def leaded(seed):
+    """Diamond panes of leaded glass: the distance to the lead, and which
+    pane."""
+    y, x = np.mgrid[0:N, 0:N].astype(float) + 0.5
+    k = N / 6
+    u, v = (x + y * 0.5) / k, (x - y * 0.5) / k      # (whole diamonds across the tile both ways)
+    fu, fv = u - np.floor(u), v - np.floor(v)
+    d = np.minimum(np.minimum(fu, 1 - fu), np.minimum(fv, 1 - fv)) * k
+    ident = (np.floor(u) * 31 + np.floor(v) * 7).astype(int) % 64
+    return d, ident
+
+
+def glass(root):
+    # leaded window glass: diamond panes, pale green and clear, a little
+    # wavy, between dark lead came
+    d, ident = leaded(211)
+    lead = smooth(5.0, 3.0, d)
+    wavy = noise(212, 3, 20)
+    tint = palette([[196, 222, 214], [214, 232, 226], [186, 214, 212], [222, 230, 214]], per_id(ident, 213, 64))
+    col = tint * (0.95 + 0.08 * wavy)[..., None]
+    col = mix(col, [70, 72, 76], lead)
+    h = 0.5 + 0.08 * wavy + 0.25 * lead
+    h = np.clip(blur(h, 0.8), 0, 1)
+    spec = 0.9 - 0.6 * lead
+    save(root, "glass", col, h, spec, 4.0)
+    # lit from behind (lit_glass): the panes glow, the lead doesn't
+    glow = (tint * (0.85 + 0.15 * wavy)[..., None]) * (1 - lead)[..., None]
+    save_glow(root, "glass", glow)
+
+
+def shutters(root):
+    # wooden shutters painted a soft green, closed: two leaves of boards
+    # held by a frame and a Z brace, the paint worn to the wood at edges
+    y, x = np.mgrid[0:N, 0:N].astype(float) + 0.5
+    leaf = N / 2
+    lx = x % leaf
+    nb = 5
+    bw = leaf / nb
+    fxb = lx % bw
+    board = np.minimum(fxb, bw - fxb) - 1.5
+    frame = np.minimum(np.minimum(lx, leaf - lx), np.minimum(y, N - y))
+    rail = np.minimum(np.abs(y - N * 0.15), np.abs(y - N * 0.85))
+    # the brace, from the bottom rail up to the top one
+    t = (y - N * 0.15) / (N * 0.7)
+    brace_x = leaf * 0.12 + t * leaf * 0.76
+    brace = np.abs(lx - brace_x) * 0.75
+    inbrace = (t > 0) & (t < 1)
+    batten = np.minimum(rail - 24, np.where(inbrace, brace - 20, 1e3))
+    onbatten = batten < 0
+    grain = noise(221, 30, 300, 0.7, aniso=(0.05, 1.0))
+    h = 0.45 + 0.3 * smooth(0, 4, board) + 0.05 * grain
+    h = np.where(onbatten, 0.85 + 0.05 * grain, h)
+    h = np.where(frame < 6, 0.3, h)
+    h = np.clip(blur(h, 0.8), 0, 1)
+    paint_c = np.array([118, 150, 118], float) * (0.95 + 0.08 * noise(222, 1, 6))[..., None]
+    wood = np.array([172, 156, 128], float) * (0.9 + 0.15 * grain)[..., None]   # bare wood, weathered pale
+    edge = np.minimum(np.where(onbatten, -batten, 1e3), np.abs(board) + 0.5)
+    wear = smooth(0.74, 0.86, noise(223, 3, 24) * 0.5 + 0.5 + 0.3 * smooth(6, 0, edge))
+    col = mix(paint_c, wood, wear)
+    col = col * (0.75 + 0.25 * smooth(-1, 4, board))[..., None]
+    # the battens stand out: lit on top, a shadow under them
+    below = np.roll(onbatten, 10, axis=0) & ~onbatten
+    col = np.where(onbatten[..., None], col * 1.12, col)
+    col = np.where(below[..., None], col * 0.72, col)
+    col = np.where((frame < 6)[..., None], col * 0.6, col)
+    col = paint(col, 224, 0.05)
+    spec = 0.10 + 0.15 * (1 - wear)
+    save(root, "shutters", col, h, spec, 6.0)
+
+
+def lamp(root):
+    # a lantern's pane: frosted glass in a dark iron frame, a warm light
+    # behind it, brightest in the middle
+    y, x = np.mgrid[0:N, 0:N].astype(float) + 0.5
+    cx, cy = (x - N / 2) / (N / 2), (y - N / 2) / (N / 2)
+    # four panes in the frame
+    bar = np.minimum(np.abs(x - N / 2), np.abs(y - N / 2))
+    rim = np.minimum(np.minimum(x, N - x), np.minimum(y, N - y))
+    iron = (bar < 14) | (rim < 28)
+    frost = noise(231, 10, 80, 0.6)
+    r = np.hypot(cx, cy)
+    light = np.clip(1.0 - 0.55 * r ** 2, 0, 1)
+    pane = np.array([246, 226, 180], float) * (0.85 + 0.1 * frost + 0.1 * light)[..., None]
+    ironc = np.array([54, 50, 48], float) * (0.9 + 0.2 * noise(232, 6, 40))[..., None]
+    col = np.where(iron[..., None], ironc, pane)
+    col = paint(col, 233, 0.03)
+    h = np.where(iron, 0.8, 0.45 + 0.03 * frost)
+    h = np.clip(blur(h, 1.0), 0, 1)
+    spec = np.where(iron, 0.35, 0.6)
+    save(root, "lamp", col, h, spec, 5.0)
+    glow = np.where(iron[..., None], 0.0, np.array([255, 214, 150], float) * (0.55 + 0.45 * light)[..., None])
+    save_glow(root, "lamp", glow)
+
+
+def cloth(root):
+    # canvas for awnings and banners: broad stripes of cream and brick red,
+    # the weave showing, soft folds
+    y, x = np.mgrid[0:N, 0:N].astype(float) + 0.5
+    stripes = 8
+    sx = (x / (N / stripes)) % 1.0
+    red = smooth(0.47, 0.5, sx) * smooth(1.0, 0.97, sx) + smooth(0.03, 0.0, sx)
+    weave = 0.5 + 0.25 * np.sin(x * math.pi / 2.5) * np.sin(y * math.pi / 2.5)
+    folds = noise(241, 1, 5, 1.0, aniso=(0.4, 1.0))
+    cream = np.array([236, 224, 198], float)
+    brick = np.array([188, 82, 62], float)
+    col = mix(cream, brick, red)
+    col = col * (0.94 + 0.08 * weave + 0.10 * folds)[..., None]
+    col = paint(col, 242, 0.04)
+    h = np.clip(0.5 + 0.12 * weave + 0.25 * folds, 0, 1)
+    spec = 0.05 + 0.04 * weave
+    save(root, "cloth", col, h, spec, 3.0)
+
+
 MATERIALS = {"cobbles": cobbles, "brick": brick, "planks": planks, "roof_tiles": roof_tiles,
              "grass": grass, "dirt": dirt, "stone": stone, "wall": wall, "old_wood": old_wood,
              "varnished_wood": varnished_wood, "bark": bark, "rock": rock, "sand": sand,
-             "snow": snow, "metal": metal}
+             "snow": snow, "metal": metal, "tiles": tiles, "marble": marble,
+             "concrete": concrete, "glass": glass, "shutters": shutters, "lamp": lamp, "cloth": cloth}
 
 
 def main(argv):
