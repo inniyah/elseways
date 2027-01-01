@@ -579,6 +579,17 @@ static bool previewblends(cube *c, const ivec &co, int size, const ivec &bo, con
     return changed;
 }
 
+// a map with a blend map but made outside the editor (ewsmap) has no
+// surfaces saved that say which faces blend: work them out as it loads, for
+// the faces whose texture has a layer (as when painting the blend map)
+void calcblendsurfaces()
+{
+    extern uchar shouldsaveblendmap();
+    if(!shouldsaveblendmap()) return;
+    updateblendtextures();
+    previewblends(worldroot, ivec(0, 0, 0), worldsize/2, ivec(0, 0, 0), ivec(worldsize, worldsize, worldsize));
+}
+
 void previewblends(const ivec &bo, const ivec &bs)
 {
     updateblendtextures(bo.x, bo.y, bo.x+bs.x, bo.y+bs.y);

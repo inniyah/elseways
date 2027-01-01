@@ -179,6 +179,7 @@ EWS_VERSION = 6   # 5: materials of 32 bits, in a palette; 6: with the names of 
 TESSERACT_VERSION = 1
 
 _EMPTY, _SOLID, _NORMAL = 1, 2, 3
+BLEND_IMAGE = 64       # the blend map's blocks, in texels of 2 units (BM_IMAGE_SIZE)
 _CHILDREN = 0
 _ID_VAR, _ID_FVAR, _ID_SVAR = 0, 1, 2
 _VSLOT_SHPARAM, _VSLOT_SCALE, _VSLOT_ROTATION, _VSLOT_OFFSET, _VSLOT_SCROLL, \
@@ -1013,6 +1014,36 @@ class Map:
                 visit(c.children, x, y, z, size >> 1)
 
         visit(self.root, 0, 0, 0, self.worldsize >> 1)
+
+    # ---------------------------------------------------------- blend map
+
+    def set_blendmap(self, blocks):
+        """The blend map: how much of each face's own texture shows (255)
+        against its layer's (0; a slot's texlayer), in texels of 2 units
+        seen from above. blocks maps (bx, by), each 128 units a side, to
+        its 64 by 64 values as bytes, row by row (y, then x); the rest is
+        255, the face's own texture, as with no blend map."""
+        size = BLEND_IMAGE
+
+        def node(x, y, n):       # n: its side in texels
+            if n == size:
+                data = blocks.get((x // size, y // size))
+                if data is None:
+                    return b"\x01\xff"
+                if len(data) != size * size:
+                    raise MapError("a block of the blend map has %d values, not %d" % (len(data), size * size))
+                return b"\x02" + bytes(data)
+            half = n // 2
+            if not any(x // size <= bx < (x + n) // size and y // size <= by < (y + n) // size for bx, by in blocks):
+                return b"\x01\xff"
+            # children: x, then y (as the engine: ((y bit) << 1) | x bit)
+            return b"\x00" + b"".join(node(x + dx * half, y + dy * half, half) for dy in (0, 1) for dx in (0, 1))
+
+        if not blocks:
+            self.blendmap, self.blenddata = 0, b""
+            return
+        self.blenddata = node(0, 0, self.worldsize // 2)
+        self.blendmap = 1
 
     # ---------------------------------------------------------- entities
 

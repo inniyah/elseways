@@ -36,11 +36,12 @@ tools/README.md):
                   none: always noon); ground_tile: how big the ground's
                   pieces are, 256 (a map up to 2048 a side) or 512 (bigger):
                   each a model the engine draws and culls by itself, so few
-                  big ones cost less in a big world; ground_cubes: 0 (the
-                  ground a mesh, as above), or 16, 32 or 64: the ground of
-                  cubes of that size with their corners pushed, as shaped
-                  in the editor, each column of the material of its place
-                  (--cubes=N on the command line does the same); materials: the set
+                  big ones cost less in a big world; ground_cubes: the
+                  ground of cubes of that size, 32 (or 16 or 64), with their
+                  corners pushed, as shaped in the editor, its materials
+                  blended at their edges (the blend map) and the grass's
+                  blades on the grass; 0: the ground a mesh, as above
+                  (--cubes=N on the command line, whatever the map says); materials: the set
                   of materials (config/materials/SET.cfg), elseways (the
                   game's, by default) or legacy (Lamiae's textures)
   terrain         a tile layer of the terrain.tsx tileset: each tile's
@@ -101,7 +102,7 @@ import tiled
 import tiled_actors
 
 BASE = 96
-GROUND_CUBES = 0      # --cubes=N: the ground of cubes of N, not a mesh
+GROUND_CUBES = None   # --cubes=N: the ground of cubes of N (0: a mesh), whatever the map says
 STONE, WOOD, PLANK = 4, 3, 6
 EXT_FRONT, EXT_BACK = 32, 48    # how far a level's ground goes on, in front and behind, in the world
 TREES = ["legacy/vini/tree", "legacy/wind/trees/tree1", "legacy/wind/trees/green1", "legacy/vini/tree3"]
@@ -655,7 +656,7 @@ def build(path, root, name=None, out=print):
     # the game may load the map while this one is being made)
     gendir = os.path.join(root, "media", "models", "generated", name)
     build = "b%d" % int(time.time() * 1000)
-    cubes = int(GROUND_CUBES or prop(src.properties, "ground_cubes", 0) or 0)
+    cubes = int(GROUND_CUBES if GROUND_CUBES is not None else prop(src.properties, "ground_cubes", 32))
     if cubes and cubes not in (16, 32, 64):
         raise Problem("ground_cubes is 0 (a mesh), 16, 32 or 64 (it is %d)" % cubes)
     models = [] if cubes else terrain.write(root, "generated/%s/%s" % (name, build), bottom=BASE + 1)
@@ -670,33 +671,93 @@ def build(path, root, name=None, out=print):
     pal, material = tiled_building.palette(sideart)
 
     if cubes:
-        # the ground of cubes: each column the first of the ground's
-        # materials whose place it is (shore, path, slope, tiles painted),
-        # or the rest; its sides of the slope's, where steps show them
-        ground_order = []
-        for gname, layer_ground in ground_materials(src.properties, grounds):
-            slot = pal(gname)
-            if layer_ground is None:
-                rest = slot
-                continue
-            roles, tiles = layer_ground
-            ground_order.append((slot, roles, tiles))
+        # the ground of cubes. Its materials (those of the mesh, in the same
+        # order: shore, path, slope, tiles painted, and the rest) on a grid
+        # of 16 units; a column on one material has its slot; one where two
+        # meet, the first (the rest, if it is one of them) with the other as
+        # its layer, and the blend map, at 2 units, says which shows where:
+        # soft edges as the mesh's, and the grass's blades only where the
+        # grass is. The sides of the slope's material, where steps show them
+        import numpy as np
+        gnames = [g for g, _ in ground_materials(src.properties, grounds)]
+        rest_k = len(gnames) - 1
         side_slot = pal(norm(prop(src.properties, "ground_slope", "rock")))
+        G = 16
+        nx, ny = W // G + 1, H // G + 1
+        cls = np.array([[terrain.pick(i * G, j * G) for i in range(nx)] for j in range(ny)], dtype=np.int16)
+        # a little unevenness for the edges, on a grid of 8 units
+        rng = np.random.default_rng(11)
+        rough = rng.random((H // 64 + 2, W // 64 + 2))
+        tops = {}
+        blends = {}      # (column x, y) -> the index of its top material, where two meet
+        plain = {}       # (column x, y) -> the index of its one material
+        for cy in range(0, H, cubes):
+            for cx in range(0, W, cubes):
+                i0, j0 = cx // G, cy // G
+                win = cls[max(j0 - 1, 0):min(j0 + cubes // G + 2, ny), max(i0 - 1, 0):min(i0 + cubes // G + 2, nx)]
+                ks, counts = np.unique(win, return_counts=True)
+                if len(ks) == 1:
+                    tops[(cx, cy)] = pal(gnames[int(ks[0])])
+                    plain[(cx, cy)] = int(ks[0])
+                    continue
+                order = [int(k) for k in ks[np.argsort(-counts)]]
+                top = rest_k if rest_k in order else order[0]
+                under = next(k for k in order if k != top)
+                tops[(cx, cy)] = pal.layered(gnames[top], gnames[under])
+                blends[(cx, cy)] = top
 
         def column(x, y):
-            z = terrain.height(x, y)
-            d = cubes / 2.0
-            gx = (terrain.height(x + d, y) - terrain.height(x - d, y)) / (2 * d)
-            gy = (terrain.height(x, y + d) - terrain.height(x, y - d)) / (2 * d)
-            slope = math.degrees(math.atan(math.hypot(gx, gy)))
-            for slot, roles, tiles in ground_order:
-                if ground(x, y) in tiles or any(role_when[r](x, y, z, slope) for r in roles):
-                    return (side_slot, slot)
-            return (side_slot, rest)
+            c = (int(x) // cubes * cubes, int(y) // cubes * cubes)
+            return (side_slot, tops.get(c, pal(gnames[rest_k])))
 
-        top = max(max(r) for r in rows) + 96
-        top = min(worldsize, -(-int(top) // cubes) * cubes)
-        m.heightfield((0, 0, BASE), (W, H, top), terrain.height, tex=column, size=cubes)
+        top_z = max(max(r) for r in rows) + 96
+        top_z = min(worldsize, -(-int(top_z) // cubes) * cubes)
+        m.heightfield((0, 0, BASE), (W, H, top_z), terrain.height, tex=column, size=cubes)
+
+        # the blend map: 255 where the column's own material, 0 where its
+        # layer's, soft between, over the texels (2 units) of each column
+        # where two meet
+        blocks = {}
+        n = cubes // 2
+        t = (np.arange(n) * 2 + 1.0)
+        for (cx, cy), top in blends.items():
+            fx = (cx + t) / G
+            fy = (cy + t) / G
+            ix = np.clip(np.floor(fx).astype(int), 0, nx - 2)
+            iy = np.clip(np.floor(fy).astype(int), 0, ny - 2)
+            ax, ay = fx - ix, fy - iy
+            ind = (cls == top).astype(np.float32)
+            w = (ind[iy[:, None], ix[None, :]] * (1 - ax[None, :]) * (1 - ay[:, None])
+                 + ind[iy[:, None], ix[None, :] + 1] * ax[None, :] * (1 - ay[:, None])
+                 + ind[iy[:, None] + 1, ix[None, :]] * (1 - ax[None, :]) * ay[:, None]
+                 + ind[iy[:, None] + 1, ix[None, :] + 1] * ax[None, :] * ay[:, None])
+            # uneven, as trodden ground is
+            gx, gy = (cx + t) / 64.0, (cy + t) / 64.0
+            rx, ry = np.floor(gx).astype(int), np.floor(gy).astype(int)
+            bx_, by_ = gx - rx, gy - ry
+            r = (rough[ry[:, None], rx[None, :]] * (1 - bx_[None, :]) * (1 - by_[:, None])
+                 + rough[ry[:, None], rx[None, :] + 1] * bx_[None, :] * (1 - by_[:, None])
+                 + rough[ry[:, None] + 1, rx[None, :]] * (1 - bx_[None, :]) * by_[:, None]
+                 + rough[ry[:, None] + 1, rx[None, :] + 1] * bx_[None, :] * by_[:, None])
+            w = w + 0.35 * (r - 0.5)
+            v = np.clip((w - 0.3) / 0.4, 0, 1)
+            v = (v * v * (3 - 2 * v) * 255 + 0.5).astype(np.uint8)
+            key = (cx // 128, cy // 128)
+            block = blocks.get(key)
+            if block is None:
+                block = blocks[key] = np.full((64, 64), 255, np.uint8)
+            ox, oy = (cx % 128) // 2, (cy % 128) // 2
+            block[oy:oy + n, ox:ox + n] = v
+        # the columns of one material in those blocks: as a column where two
+        # meet would have them, the rest its own texture and the others its
+        # layer's; the blend map is filtered from one texel to the next, and
+        # a blending column beside one would take the wrong side of it
+        for (cx, cy), k in plain.items():
+            block = blocks.get((cx // 128, cy // 128))
+            if block is not None:
+                ox, oy = (cx % 128) // 2, (cy % 128) // 2
+                block[oy:oy + n, ox:ox + n] = 255 if k == rest_k else 0
+        m.set_blendmap({k: b.tobytes() for k, b in blocks.items()})
         m.straighten = True    # the streets and buildings are cut into it
     m.flood(terrain.height, water, floor=BASE)
     props = lm.Props(seed=7)

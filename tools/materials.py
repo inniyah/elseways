@@ -120,6 +120,16 @@ class Palette:
             self.used.append(name)
         return self.first + self.used.index(name)
 
+    def layered(self, top, under):
+        """A slot of material top with under as its layer (texlayer): where
+        the map's blend map says so, under shows through it."""
+        self(under)
+        info(top)
+        key = top + ">" + under
+        if key not in self.used:
+            self.used.append(key)
+        return self.first + self.used.index(key)
+
     def alpha(self, name):
         return info(name)["alpha"]
 
@@ -129,7 +139,9 @@ class Palette:
         # and matslot_<name>: the slot it is in, for scripts (texparam)
         return ("\n// named materials (%s), from slot %d\n" % (source(), self.first)
                 + 'exec "%s"\n' % source()
-                + "".join("mat_%s; matslot_%s = %d\n" % (n, n, self.first + i) for i, n in enumerate(self.used))
+                + "".join(("mat_%s; matslot_%s = %d\n" % (n, n, self.first + i)) if ">" not in n else
+                          ("mat_%s; texlayer %d\n" % (n.split(">")[0], self.first + self.used.index(n.split(">")[1])))
+                          for i, n in enumerate(self.used))
                 # aliases outlive the map: those of materials this map hasn't
                 # are emptied, so that scripts don't touch another's slot
                 + "".join('matslot_%s = ""\n' % n for n in names() if n not in self.used))

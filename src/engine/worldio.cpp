@@ -1547,6 +1547,8 @@ bool load_world(const char *mname, const char *cname)
 
         entitiesinoctanodes();
         attachentities();
+        extern void calcblendsurfaces();
+        calcblendsurfaces();
         allchanged(true);
         startmap(cname ? cname : mname);
         control::mapload(cname ? cname : mname);
