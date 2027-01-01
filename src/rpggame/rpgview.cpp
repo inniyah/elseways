@@ -1465,6 +1465,13 @@ namespace view
 			right.normalize();
 			up.cross(right, dir).normalize();
 			float limit = dist;
+			// on paths and streets, trees don't pull it in: those between it
+			// and the player aren't drawn, and one behind it, where the camera
+			// would be in its branches, is a moment's leaves as it goes by,
+			// not a reason to rush in to the player and out again. Only the
+			// ground's models (mdlnocut) count, as when it rises over a hill
+			bool groundonly = curview == VIEW_PATH || curview == VIEW_SIDE;
+			if(groundonly) raymodelground = true;
 			loopi(5)
 			{
 				vec to = vec(back).mul(dist);
@@ -1474,6 +1481,7 @@ namespace view
 				float hit = raycube(camfocus, to.div(len), len, RAY_CLIPMAT|RAY_POLY);
 				if(hit < len && !occluder(camfocus, to, len, hit)) limit = min(limit, dist*hit/len);
 			}
+			if(groundonly) raymodelground = false;
 			dist = clamp(limit - 2, 0.0f, dist);
 		}
 
