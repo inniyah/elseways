@@ -715,10 +715,12 @@ def build(path, root, name=None, out=print):
         # the heights at the cubes' corners, no steeper than slope_cubes
         # degrees (37) between them: cubes can't lean more than 45 without a
         # step, and the ground round a flattened plot or a path cut into a
-        # slope would be a wall. What is free rises a little (a bank round
-        # the plot, the path beside it going up to it too); what is built
-        # on stays: the plots and the streets flattened for it
+        # slope would be a wall. What is built on stays (the plots, squares
+        # and streets flattened for it); the ground round it comes to it,
+        # up as a bank where it is lower, down as a cutting where higher;
+        # then what is still too steep rises a little
         rise = cubes * math.tan(math.radians(float(prop(src.properties, "slope_cubes", 37))))
+        diag = rise * math.sqrt(2)
         cxs, cys = W // cubes + 1, H // cubes + 1
         Hc = np.array([[terrain.height(i * cubes, j * cubes) for i in range(cxs)] for j in range(cys)])
         fixed = np.zeros_like(Hc, dtype=bool)
@@ -727,8 +729,23 @@ def build(path, root, name=None, out=print):
                 x, y = i * cubes, j * cubes
                 if any(x0 <= x <= x1 and y0 <= y <= y1 for x0, y0, x1, y1, _, _ in terrain.pads):
                     fixed[j, i] = True
-        diag = rise * math.sqrt(2)
-        for _ in range(64):
+
+        def spread(a, op, d1, d2, fill):
+            # a cone from each fixed corner: d1 each cube along, d2 across
+            for _ in range(cxs + cys):
+                pad = np.pad(a, 1, mode="constant", constant_values=fill)
+                new = op.reduce([a, pad[1:-1, :-2] + d1, pad[1:-1, 2:] + d1, pad[:-2, 1:-1] + d1, pad[2:, 1:-1] + d1,
+                                 pad[:-2, :-2] + d2, pad[:-2, 2:] + d2, pad[2:, :-2] + d2, pad[2:, 2:] + d2])
+                if np.array_equal(new, a):
+                    break
+                a = new
+            return a
+        if fixed.any():
+            hi_ = spread(np.where(fixed, Hc, np.inf), np.minimum, rise, diag, np.inf)
+            lo_ = spread(np.where(fixed, Hc, -np.inf), np.maximum, -rise, -diag, -np.inf)
+            # two plots too close for a slope between them: halfway
+            Hc = np.where(fixed, Hc, np.where(lo_ > hi_, (lo_ + hi_) / 2, np.clip(Hc, lo_, hi_)))
+        for _ in range(256):
             pad = np.pad(Hc, 1, mode="edge")
             lift = np.maximum.reduce([pad[1:-1, :-2] - rise, pad[1:-1, 2:] - rise, pad[:-2, 1:-1] - rise, pad[2:, 1:-1] - rise,
                                       pad[:-2, :-2] - diag, pad[:-2, 2:] - diag, pad[2:, :-2] - diag, pad[2:, 2:] - diag])
@@ -736,6 +753,37 @@ def build(path, root, name=None, out=print):
             if np.allclose(new, Hc):
                 break
             Hc = new
+
+        # each cube's corners within one layer of cubes: where the ground
+        # went through a layer's floor inside a cube, the cube above could
+        # only slope from its own floor, over the whole cube, and the ground
+        # came out in steps. The corners nearest that floor go onto it (those
+        # of the side that moves less; not those of a plot): the line where
+        # the ground crosses a layer goes along the cubes' edges
+        Hc = np.round(Hc * 8.0 / cubes) * cubes / 8.0    # the engine's eighths
+        for _ in range(16):
+            moved = False
+            for j in range(cys - 1):
+                for i in range(cxs - 1):
+                    cs = [(j, i), (j, i + 1), (j + 1, i), (j + 1, i + 1)]
+                    hs = [Hc[c] for c in cs]
+                    lo_l = math.floor((min(hs) - BASE) / cubes)
+                    if max(hs) <= BASE + (lo_l + 1) * cubes:
+                        continue
+                    b = BASE + (lo_l + 1) * cubes    # the lowest floor it goes through
+                    under = [c for c in cs if Hc[c] < b]
+                    over = [c for c in cs if Hc[c] > b]
+                    can_u = not any(fixed[c] for c in under)
+                    can_o = not any(fixed[c] for c in over)
+                    if not (can_u or can_o):
+                        continue
+                    cost_u = sum(b - Hc[c] for c in under)
+                    cost_o = sum(Hc[c] - b for c in over)
+                    for c in (under if can_u and (cost_u <= cost_o or not can_o) else over):
+                        Hc[c] = b
+                    moved = True
+            if not moved:
+                break
 
         def ground_height(x, y):
             fx = min(max(x / float(cubes), 0.0), cxs - 1.000001)
@@ -799,13 +847,18 @@ def build(path, root, name=None, out=print):
     if cubes:
         # the ground of cubes hides the water under it: flooded wherever it
         # comes near the water's level at all, the shore is where the ground
-        # meets the water, not the edge of a cell
+        # meets the water, not the edge of a cell. By whole cubes of the
+        # ground: a cube's top is two triangles, not the curve between its
+        # corners, and a cell going by that curve left the water's side
+        # standing over the sand where the triangle was lower
         # (not where it was flattened to build on: a street or a house lower
         # than the water is dry)
         def wet(x, y):
             if any(x0 - 4 <= x <= x1 + 4 and y0 - 4 <= y <= y1 + 4 for x0, y0, x1, y1, _, _ in terrain.pads):
                 return water + 1
-            return min(terrain.height(x + dx, y + dy) for dx in (-4, 4) for dy in (-4, 4)) - 2
+            i = min(max(int(x // cubes), 0), cxs - 2)
+            j = min(max(int(y // cubes), 0), cys - 2)
+            return float(Hc[j:j + 2, i:i + 2].min()) - 2
         m.flood(wet, water, floor=BASE)
     else:
         m.flood(terrain.height, water, floor=BASE)
