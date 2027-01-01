@@ -726,6 +726,7 @@ static void flushinstances(model *m)
 VAR(maxmodelradiusdistance, 10, 200, 1000);
 FVAR(modelfade, 0, 0.2f, 1); // map models far off fade out over the last of the way to where they go (0: gone at once)
 FVAR(modelcutmin, 0, 24, 1000); // map models in front of the player (modelcut) go if at least this big: not grass
+FVAR(modelcutclear, -1000, 4, 1000); // and if their top comes this near the line from the camera to the player (or over it)
 
 static inline void enablecullmodelquery()
 {
@@ -1155,8 +1156,18 @@ void rendermapmodel(int idx, int anim, const vec &o, float yaw, float pitch, flo
     if(radius >= modelcutmin && radius <= 160 && !drawtex && (modelcut > 0 || modelcutover))
     {
         bool out = false;
-        // what stands in front of the player, from a little further than the cut
-        if(modelcut > 0 && vec(camera1->yaw*RAD, 0.0f).dot(vec(center).sub(camera1->o)) < modelcut) out = true;
+        // what stands in front of the player, from a little further than the
+        // cut, and high enough to come up to the line from the camera to the
+        // player: not a stone or a bush by the way, which hides nothing, and
+        // whose going looked odd
+        if(modelcut > 0 && vec(camera1->yaw*RAD, 0.0f).dot(vec(center).sub(camera1->o)) < modelcut)
+        {
+            vec ray = vec(modelcutpos).sub(camera1->o);
+            float len2 = ray.squaredlen();
+            float t = len2 > 0 ? clamp(vec(center).sub(camera1->o).dot(ray) / len2, 0.0f, 1.0f) : 0;
+            float line = camera1->o.z + ray.z * t, top = center.z + max(bbradius.z * size, 1.0f);
+            if(len2 <= 0 || top > line - modelcutclear) out = true;
+        }
         // seen from high up, what stands across the line from the camera to
         // the player, by its box (a slim tree is narrow), not its round bound
         if(modelcutover)

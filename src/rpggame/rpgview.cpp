@@ -1424,11 +1424,8 @@ namespace view
 			// camera is high, as in a square, where the player can be anywhere,
 			// those that stand across the line from the camera to the player
 			modelcut = stripcut;
-			if(curview == VIEW_AREA && !free)
-			{
-				modelcutover = true;
-				modelcutpos = vec(d->o).sub(vec(0, 0, d->eyeheight / 2));
-			}
+			modelcutpos = vec(d->o).sub(vec(0, 0, d->eyeheight / 2));
+			if(curview == VIEW_AREA && !free) modelcutover = true;
 		}
 
 		// in a building (its zone), from its door on: its own cut, level, by

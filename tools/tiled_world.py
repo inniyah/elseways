@@ -690,6 +690,20 @@ def build(path, root, name=None, out=print):
         G = 16
         nx, ny = W // G + 1, H // G + 1
         cls = np.array([[terrain.pick(i * G, j * G) for i in range(nx)] for j in range(ny)], dtype=np.int16)
+        # a column shows two materials at most (its own and its layer's):
+        # where three met (a path cut into a bank, a slope by the shore),
+        # the third's edge was a column's, square. The slope's ground
+        # (scree) gives way to the rest (grass) a cell round paths and
+        # shores, so that each edge there is with the grass
+        roles = [set((u or ((), ()))[0]) for _, u in ground_materials(src.properties, grounds)]
+        slope_ks = [k for k, r in enumerate(roles) if "slope" in r and k != rest_k]
+        edge_ks = [k for k, r in enumerate(roles) if ("path" in r or "shore" in r) and k != rest_k]
+        if slope_ks and edge_ks:
+            near = np.isin(cls, edge_ks)
+            pad = np.pad(near, 1)
+            near = near | pad[:-2, 1:-1] | pad[2:, 1:-1] | pad[1:-1, :-2] | pad[1:-1, 2:] \
+                | pad[:-2, :-2] | pad[:-2, 2:] | pad[2:, :-2] | pad[2:, 2:]
+            cls[np.isin(cls, slope_ks) & near] = rest_k
         # a little unevenness for the edges, on a grid of 8 units
         rng = np.random.default_rng(11)
         rough = rng.random((H // 64 + 2, W // 64 + 2))
@@ -705,7 +719,9 @@ def build(path, root, name=None, out=print):
                     tops[(cx, cy)] = pal(gnames[int(ks[0])])
                     plain[(cx, cy)] = int(ks[0])
                     continue
-                order = [int(k) for k in ks[np.argsort(-counts)]]
+                # the two most there (three: where a path comes to a shore,
+                # the two it blends rather than the grass beside)
+                order = [int(k) for k in ks[np.argsort(-counts, kind="stable")]][:2]
                 top = rest_k if rest_k in order else order[0]
                 under = next(k for k in order if k != top)
                 tops[(cx, cy)] = pal.layered(gnames[top], gnames[under])
