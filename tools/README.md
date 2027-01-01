@@ -469,7 +469,7 @@ building's box as a place off the paths (`movezone` in `mapgraph`).
 ## The ground of a world map: cubes, or a mesh
 
 `tiled_world.py` makes the ground of cubes by default (the map property
-`ground_cubes`, 32; or 16, 64), shaped as in the editor with their corners
+`ground_cubes`, 16; or 32, 64), shaped as in the editor with their corners
 pushed: the same height as the mesh (relief, paths made level, squares and
 plots flattened). Each column is of the material of its place; where two
 meet, of the first with the other as its layer (`texlayer`), and the map's
@@ -477,8 +477,12 @@ blend map says, every 2 units, which of them shows: soft, uneven edges, as
 the mesh's. The grass grows its blades on it (`texgrass`), only where it
 shows. The engine works out which faces blend as the map loads
 (`calcblendsurfaces`), as a map made outside the editor has none saved.
-In `bigcounty8` (8192 a side) it takes about 3 minutes to make and writes
-no ground models (the mesh: 12 minutes and 262 MB). `ground_cubes 0`, or
+Each cube's corners stay within one layer of cubes (where the ground goes
+through a layer, the line follows the cubes' edges), so the ground has no
+steps; with cubes of 16 those lines and the banks round lakes and plots are
+half as square as with 32. In `bigcounty8` (8192 a side) it takes about 4
+minutes to make and writes no ground models (the mesh: 12 minutes and
+262 MB). `ground_cubes 0`, or
 `--cubes=0` on the command line, makes the ground a mesh, as before: for
 the ground that cubes can't shape, such as rocks.
 

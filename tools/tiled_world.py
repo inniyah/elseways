@@ -37,7 +37,7 @@ tools/README.md):
                   pieces are, 256 (a map up to 2048 a side) or 512 (bigger):
                   each a model the engine draws and culls by itself, so few
                   big ones cost less in a big world; ground_cubes: the
-                  ground of cubes of that size, 32 (or 16 or 64), with their
+                  ground of cubes of that size, 16 (or 32 or 64), with their
                   corners pushed, as shaped in the editor, its materials
                   blended at their edges (the blend map) and the grass's
                   blades on the grass; 0: the ground a mesh, as above
@@ -658,7 +658,7 @@ def build(path, root, name=None, out=print):
     # the game may load the map while this one is being made)
     gendir = os.path.join(root, "media", "models", "generated", name)
     build = "b%d" % int(time.time() * 1000)
-    cubes = int(GROUND_CUBES if GROUND_CUBES is not None else prop(src.properties, "ground_cubes", 32))
+    cubes = int(GROUND_CUBES if GROUND_CUBES is not None else prop(src.properties, "ground_cubes", 16))
     if cubes and cubes not in (16, 32, 64):
         raise Problem("ground_cubes is 0 (a mesh), 16, 32 or 64 (it is %d)" % cubes)
     models = [] if cubes else terrain.write(root, "generated/%s/%s" % (name, build), bottom=BASE + 1)
