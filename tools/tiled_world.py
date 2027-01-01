@@ -41,7 +41,9 @@ tools/README.md):
                   corners pushed, as shaped in the editor, its materials
                   blended at their edges (the blend map) and the grass's
                   blades on the grass; 0: the ground a mesh, as above
-                  (--cubes=N on the command line, whatever the map says); materials: the set
+                  (--cubes=N on the command line, whatever the map says);
+                  slope_cubes: how steep the ground of cubes may be, 37
+                  degrees (round plots and paths, a bank); materials: the set
                   of materials (config/materials/SET.cfg), elseways (the
                   game's, by default) or legacy (Lamiae's textures)
   terrain         a tile layer of the terrain.tsx tileset: each tile's
@@ -710,9 +712,44 @@ def build(path, root, name=None, out=print):
             c = (int(x) // cubes * cubes, int(y) // cubes * cubes)
             return (side_slot, tops.get(c, pal(gnames[rest_k])))
 
-        top_z = max(max(r) for r in rows) + 96
+        # the heights at the cubes' corners, no steeper than slope_cubes
+        # degrees (37) between them: cubes can't lean more than 45 without a
+        # step, and the ground round a flattened plot or a path cut into a
+        # slope would be a wall. What is free rises a little (a bank round
+        # the plot, the path beside it going up to it too); what is built
+        # on stays: the plots and the streets flattened for it
+        rise = cubes * math.tan(math.radians(float(prop(src.properties, "slope_cubes", 37))))
+        cxs, cys = W // cubes + 1, H // cubes + 1
+        Hc = np.array([[terrain.height(i * cubes, j * cubes) for i in range(cxs)] for j in range(cys)])
+        fixed = np.zeros_like(Hc, dtype=bool)
+        for j in range(cys):
+            for i in range(cxs):
+                x, y = i * cubes, j * cubes
+                if any(x0 <= x <= x1 and y0 <= y <= y1 for x0, y0, x1, y1, _, _ in terrain.pads):
+                    fixed[j, i] = True
+        diag = rise * math.sqrt(2)
+        for _ in range(64):
+            pad = np.pad(Hc, 1, mode="edge")
+            lift = np.maximum.reduce([pad[1:-1, :-2] - rise, pad[1:-1, 2:] - rise, pad[:-2, 1:-1] - rise, pad[2:, 1:-1] - rise,
+                                      pad[:-2, :-2] - diag, pad[:-2, 2:] - diag, pad[2:, :-2] - diag, pad[2:, 2:] - diag])
+            new = np.where(fixed, Hc, np.maximum(Hc, lift))
+            if np.allclose(new, Hc):
+                break
+            Hc = new
+
+        def ground_height(x, y):
+            fx = min(max(x / float(cubes), 0.0), cxs - 1.000001)
+            fy = min(max(y / float(cubes), 0.0), cys - 1.000001)
+            i, j = int(fx), int(fy)
+            ax, ay = fx - i, fy - j
+            return float(Hc[j, i] * (1 - ax) * (1 - ay) + Hc[j, i + 1] * ax * (1 - ay)
+                         + Hc[j + 1, i] * (1 - ax) * ay + Hc[j + 1, i + 1] * ax * ay)
+
+        # from here on the ground is the cubes' ground: water, trees, people
+        terrain.height = ground_height
+        top_z = float(Hc.max()) + 96
         top_z = min(worldsize, -(-int(top_z) // cubes) * cubes)
-        m.heightfield((0, 0, BASE), (W, H, top_z), terrain.height, tex=column, size=cubes)
+        m.heightfield((0, 0, BASE), (W, H, top_z), ground_height, tex=column, size=cubes)
 
         # the blend map: 255 where the column's own material, 0 where its
         # layer's, soft between, over the texels (2 units) of each column
@@ -759,7 +796,19 @@ def build(path, root, name=None, out=print):
                 block[oy:oy + n, ox:ox + n] = 255 if k == rest_k else 0
         m.set_blendmap({k: b.tobytes() for k, b in blocks.items()})
         m.straighten = True    # the streets and buildings are cut into it
-    m.flood(terrain.height, water, floor=BASE)
+    if cubes:
+        # the ground of cubes hides the water under it: flooded wherever it
+        # comes near the water's level at all, the shore is where the ground
+        # meets the water, not the edge of a cell
+        # (not where it was flattened to build on: a street or a house lower
+        # than the water is dry)
+        def wet(x, y):
+            if any(x0 - 4 <= x <= x1 + 4 and y0 - 4 <= y <= y1 + 4 for x0, y0, x1, y1, _, _ in terrain.pads):
+                return water + 1
+            return min(terrain.height(x + dx, y + dy) for dx in (-4, 4) for dy in (-4, 4)) - 2
+        m.flood(wet, water, floor=BASE)
+    else:
+        m.flood(terrain.height, water, floor=BASE)
     props = lm.Props(seed=7)
     lctx = {"out": out, "root": root, "name": name, "map": m, "props": props, "material": material,
             "glows": set(), "doors": [], "floors": [], "fog": [], "surfaces": [], "count": 0,
