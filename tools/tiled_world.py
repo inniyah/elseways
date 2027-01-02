@@ -707,6 +707,22 @@ def build(path, root, name=None, out=print):
             ks = [k for k, r in enumerate(roles) if role in r and k != rest_k and k not in slope_ks]
             if slope_ks and ks:
                 cls[np.isin(cls, slope_ks) & around(ks)] = ks[0]
+        # the map's own ground (the rest: grass, snow in the mountains, sand
+        # in a desert) comes between any two others: a column blends two
+        # materials, its own and its layer's, and where three met the
+        # third's corner showed square. Where two others touch, the lesser
+        # gives way a cell to it: a path's earth over the shore's sand, the
+        # shore's over what the tiles paint, those over the slope's scree
+        order = [k for role in ("path", "shore") for k, r in enumerate(roles) if role in r and k != rest_k]
+        order += [k for k in range(len(roles)) if k not in order and k != rest_k and k not in slope_ks]
+        order += [k for k in slope_ks if k not in order]
+        seen = []
+        for k in order:
+            if k in seen:
+                continue
+            if seen:
+                cls[(cls == k) & around(seen)] = rest_k
+            seen.append(k)
         # a little unevenness for the edges, on a grid of 8 units
         rng = np.random.default_rng(11)
         rough = rng.random((H // 64 + 2, W // 64 + 2))
