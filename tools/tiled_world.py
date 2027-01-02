@@ -662,6 +662,7 @@ def build(path, root, name=None, out=print):
     gendir = os.path.join(root, "media", "models", "generated", name)
     build = "b%d" % int(time.time() * 1000)
     cubes = int(GROUND_CUBES if GROUND_CUBES is not None else prop(src.properties, "ground_cubes", 16))
+    ground_corners = []   # where three grounds meet still: (x, y, on a slope), to cover
     if cubes and cubes not in (16, 32, 64):
         raise Problem("ground_cubes is 0 (a mesh), 16, 32 or 64 (it is %d)" % cubes)
     models = [] if cubes else terrain.write(root, "generated/%s/%s" % (name, build), bottom=BASE + 1)
@@ -712,7 +713,11 @@ def build(path, root, name=None, out=print):
         # materials, its own and its layer's, and where three met the
         # third's corner showed square. Where two others touch, the lesser
         # gives way a cell to it: a path's earth over the shore's sand, the
-        # shore's over what the tiles paint, those over the slope's scree
+        # shore's over what the tiles paint, those over the slope's scree.
+        # But a path and the scree of the slope it climbs touch (a strip of
+        # grass along it up a bank looked like a garden): where they meet
+        # the grass too, a stone or a bush covers the corner (below)
+        path_ks = [k for k, r in enumerate(roles) if "path" in r and k != rest_k]
         order = [k for role in ("path", "shore") for k, r in enumerate(roles) if role in r and k != rest_k]
         order += [k for k in range(len(roles)) if k not in order and k != rest_k and k not in slope_ks]
         order += [k for k in slope_ks if k not in order]
@@ -721,12 +726,15 @@ def build(path, root, name=None, out=print):
             if k in seen:
                 continue
             if seen:
-                cls[(cls == k) & around(seen)] = rest_k
+                keep_by = [q for q in seen if not (k in slope_ks and q in path_ks)]
+                if keep_by:
+                    cls[(cls == k) & around(keep_by)] = rest_k
             seen.append(k)
         # a little unevenness for the edges, on a grid of 8 units
         rng = np.random.default_rng(11)
         rough = rng.random((H // 64 + 2, W // 64 + 2))
         threes = {}      # (column x, y) -> the materials of a column where three meet
+        ground_corners.clear()
         tops = {}
         blends = {}      # (column x, y) -> the index of its top material, where two meet
         plain = {}       # (column x, y) -> the index of its one material
@@ -746,6 +754,13 @@ def build(path, root, name=None, out=print):
                 # the two it blends rather than the grass beside)
                 if len(ks) >= 3:
                     threes[(cx, cy)] = [int(k) for k in ks]
+                    # the corner away from the path, for what covers it
+                    off = [(a, b) for b in range(win.shape[0]) for a in range(win.shape[1])
+                           if int(win[b, a]) not in path_ks]
+                    ax = sum(a for a, _ in off) / float(len(off)) if off else 0.5
+                    ay = sum(b for _, b in off) / float(len(off)) if off else 0.5
+                    ground_corners.append((i0 * G + ax * G, j0 * G + ay * G,
+                                           any(int(k) in slope_ks for k in ks)))
                 order = [int(k) for k in ks[np.argsort(-counts, kind="stable")]][:2]
                 top = rest_k if rest_k in order else order[0]
                 under = next(k for k in order if k != top)
@@ -1035,6 +1050,13 @@ def build(path, root, name=None, out=print):
     else:
         m.flood(terrain.height, water, floor=BASE)
     props = lm.Props(seed=7)
+    # a stone (on a slope) or a bush over each corner where three grounds
+    # meet, which a column can't blend: where a path climbs a bank of scree
+    # out of the grass
+    for n, (x, y, steep) in enumerate(ground_corners):
+        names = ROCKS if steep else BUSHES
+        props.place(names[n % len(names)], x, y, terrain.height(x, y) - 2,
+                    scale=(26 + 4 * (n % 4)) if steep else (45 + 6 * (n % 4)), room=28)
     lctx = {"out": out, "root": root, "name": name, "map": m, "props": props, "material": material,
             "glows": set(), "doors": [], "floors": [], "fog": [], "surfaces": [], "count": 0,
             "lights": 0, "built": 0, "ext": (EXT_FRONT, EXT_BACK)}
