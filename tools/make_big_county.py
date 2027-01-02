@@ -6,8 +6,9 @@ tools/tiled/county.tmx again N x N times, side by side, joined by paths
     python3 tools/make_big_county.py N OUT.tmx [name]
 
 N 4 makes a world 8192 units a side (about 800 m), N 8, 16384. Only the
-first county keeps the street level (the path with "level"), the
-start and the townsfolk; the others' squares and buildings get their
+first county keeps the street level (the path with "level", and what
+has "once": the chase zones round its castle), the start and the
+townsfolk; the others' squares and buildings get their
 place in their names ("village 2,1"). Then, as any world:
 
     python3 tools/tiled_world.py OUT.tmx ROOT
@@ -66,7 +67,9 @@ def main():
                 for o in objs:
                     props = o.find("properties")
                     pnames = {p.get("name") for p in props} if props is not None else set()
-                    if o.get("type") in ("start", "critter") or "level" in pnames:
+                    # (once: what goes with the street level, as the
+                    # chase zones round its castle)
+                    if o.get("type") in ("start", "critter") or "level" in pnames or "once" in pnames:
                         continue
                     c = copy.deepcopy(o)
                     c.set("id", str(nextid))

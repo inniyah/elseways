@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<map version="1.10" tiledversion="1.10.2" orientation="orthogonal" renderorder="right-down" width="64" height="64" tilewidth="32" tileheight="32" infinite="0" nextlayerid="5" nextobjectid="26">
+<map version="1.10" tiledversion="1.10.2" orientation="orthogonal" renderorder="right-down" width="64" height="64" tilewidth="32" tileheight="32" infinite="0" nextlayerid="5" nextobjectid="30">
  <properties>
   <property name="water" type="int" value="144"/>
   <property name="width" type="int" value="32"/>
@@ -137,5 +137,21 @@
   <object id="23" name="innkeeper" type="critter" x="300" y="1100"><point/></object>
   <object id="24" name="trader" type="critter" x="1600" y="1100"><point/></object>
   <object id="25" name="bern" type="critter" x="580" y="1580"><point/></object>
+  <object id="26" name="the lake" type="chase" x="80" y="1528" width="448" height="472"/>
+  <object id="27" name="below the castle" type="chase" x="528" y="1616" width="732" height="132">
+   <properties>
+    <property name="once" type="bool" value="true"/>
+   </properties>
+  </object>
+  <object id="28" name="west of the castle" type="chase" x="560" y="1148" width="64" height="380">
+   <properties>
+    <property name="once" type="bool" value="true"/>
+   </properties>
+  </object>
+  <object id="29" name="east of the castle" type="chase" x="1232" y="1136" width="68" height="612">
+   <properties>
+    <property name="once" type="bool" value="true"/>
+   </properties>
+  </object>
  </objectgroup>
 </map>
