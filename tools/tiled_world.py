@@ -837,7 +837,7 @@ def build(path, root, name=None, out=print):
 
         # where three materials meet a column can't blend them (a face has
         # its own and one layer): its corner of the third showed square. It
-        # is made again of small cubes (4, or 8), each of the two materials of its
+        # is made again of small cubes (2, 4 or 8), each of the two materials of its
         # own corner, the third's square that small. Its corners stay on
         # the big cube's edges (the neighbours' sides), and each small cube
         # within a layer of its own size, or it would show a step: where
@@ -877,8 +877,9 @@ def build(path, root, name=None, out=print):
                         return None
             return hs
         for (cx, cy), ks in sorted(threes.items()):
-            # as small as the slope lets: 4, or 8 where steeper
-            for FINE in (4, 8):
+            # as small as the slope lets: 2 (a texel of the blend map each,
+            # its own two materials), 4, or 8 where steeper
+            for FINE in (2, 4, 8):
                 if FINE < cubes:
                     hs = fine_heights(cx, cy, FINE)
                     if hs is not None:
@@ -996,8 +997,8 @@ def build(path, root, name=None, out=print):
                         val = int(a * a * (3 - 2 * a) * 255 + 0.5)
                     block[(cy % 128) // 2 + ty, (cx % 128) // 2 + tx] = val
         m.set_blendmap({k: b.tobytes() for k, b in blocks.items()})
-        out("the ground: %d columns where three materials meet, %d of them made of cubes of 4, %d of 8"
-            % (len(threes), sum(1 for v in finesize.values() if v == 4), sum(1 for v in finesize.values() if v == 8)))
+        out("the ground: %d columns where three materials meet, made of cubes of %s"
+            % (len(threes), ", ".join("%d: %d" % (f, sum(1 for v in finesize.values() if v == f)) for f in (2, 4, 8))))
         m.straighten = True    # the streets and buildings are cut into it
     if cubes:
         # the ground of cubes hides the water under it: flooded wherever it
